@@ -116,12 +116,12 @@ class TestFNMatcherPort:
 
 
 @pytest.fixture(params=[True, False])
-def ns_param(request: pytest.FixtureRequest) -> bool:
+def ns_param(request: pytest.FixtureRequest[bool]) -> bool:
     """
     Simple parametrized fixture for tests which call import_path() with consider_namespace_packages
     using True and False.
     """
-    return bool(request.param)
+    return request.param
 
 
 class TestImportPath:

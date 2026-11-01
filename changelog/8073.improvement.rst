@@ -1,0 +1,1 @@
+:class:`pytest.FixtureRequest` now accepts the type of ``request.param`` as a type argument, for example ``pytest.FixtureRequest[str]``.
