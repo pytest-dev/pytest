@@ -1238,9 +1238,10 @@ class Pytester:
             if str(x).startswith("--basetemp"):
                 break
         else:
-            new_args.append(
-                "--basetemp={}".format(self.path.parent.joinpath("basetemp"))
-            )
+            # Use a directory private to this Pytester instance: a directory
+            # shared by all pytester tests would make inner runs of different
+            # tests share the same tmp_path (#12731).
+            new_args.append("--basetemp={}".format(self._test_tmproot / "basetemp"))
         return new_args
 
     def parseconfig(self, *args: str | os.PathLike[str]) -> Config:

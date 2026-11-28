@@ -894,3 +894,28 @@ def test_pytester_subprocess_with_non_string_plugins(pytester: Pytester) -> None
 
     with pytest.raises(ValueError, match="plugins as objects is not supported"):
         pytester.runpytest_subprocess()
+
+
+def test_runpytest_basetemp_not_shared_between_tests(pytester: Pytester) -> None:
+    """runpytest() in different tests must not share the same --basetemp (#12731)."""
+    pytester.makepyfile(
+        """
+        import pytest
+
+        pytest_plugins = ["pytester"]
+
+        INNER = '''
+        def test_inner(tmp_path, tmp_path_factory):
+            marker = tmp_path_factory.getbasetemp().parent / "marker"
+            assert not marker.exists(), tmp_path
+            marker.touch()
+        '''
+
+        @pytest.mark.parametrize("i", [1, 2])
+        def test_outer(pytester, i):
+            pytester.makepyfile(test_inner=INNER)
+            pytester.runpytest().assert_outcomes(passed=1)
+        """
+    )
+    result = pytester.runpytest()
+    result.assert_outcomes(passed=2)

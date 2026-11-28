@@ -1,0 +1,1 @@
+:meth:`pytest.Pytester.runpytest` no longer passes a ``--basetemp`` shared by all tests using :fixture:`pytester`, so inner runs of different tests no longer get the same :fixture:`tmp_path` and :fixture:`tmp_path_factory` base directory.
