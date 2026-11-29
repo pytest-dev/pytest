@@ -1415,6 +1415,28 @@ def test_large_option_breaks_initial_conftests(pytester: Pytester) -> None:
     assert result.ret == 0
 
 
+@pytest.mark.parametrize(
+    ("arg", "typed", "on_disk"),
+    [
+        ("Suite/test_sample.py::test_sample", "Suite", "suite"),
+        ("suite/TEST_sample.py::test_sample", "TEST_sample.py", "test_sample.py"),
+    ],
+)
+def test_collect_wrong_case_path(
+    pytester: Pytester, arg: str, typed: str, on_disk: str
+) -> None:
+    pytester.makepyfile(**{"suite/test_sample.py": "def test_sample(): pass"})
+    path = pytester.path / arg.split("::", maxsplit=1)[0]
+    if path == pytester.path / "suite/test_sample.py" or not path.exists():
+        pytest.skip(
+            "requires case-sensitive Path comparison on a case-insensitive filesystem"
+        )
+
+    result = pytester.runpytest(arg)
+    assert result.ret == ExitCode.USAGE_ERROR
+    result.stderr.fnmatch_lines([f"*use {on_disk!r} instead of {typed!r}*"])
+
+
 def test_collect_symlink_file_arg(pytester: Pytester) -> None:
     """Collect a direct symlink works even if it does not match python_files (#4325)."""
     real = pytester.makepyfile(
