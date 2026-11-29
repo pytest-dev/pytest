@@ -1,0 +1,1 @@
+Fixed a passing test being reported as failed with ``--keep-duplicates`` when an earlier execution of the same test had a failed subtest.
