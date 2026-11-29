@@ -740,6 +740,33 @@ def test_popen_stdin_bytes_child_exits_without_reading(pytester: Pytester) -> No
     assert proc.returncode == 7
 
 
+def test_run_stdin_bytes_timeout_with_inherited_stdin(pytester: Pytester) -> None:
+    import threading
+    import time
+
+    launcher = """
+import subprocess, sys, time
+subprocess.Popen(
+    [sys.executable, "-c", "import time; time.sleep(4)"],
+    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+)
+time.sleep(4)
+"""
+    start = time.monotonic()
+    with pytest.raises(pytester.TimeoutExpired):
+        pytester.run(
+            sys.executable,
+            "-c",
+            launcher,
+            stdin=b"x" * 2**20,
+            timeout=0.5,
+        )
+    elapsed = time.monotonic() - start
+    writers = [t for t in threading.enumerate() if "_write_stdin_bytes" in t.name]
+    assert elapsed < 3
+    assert not writers
+
+
 def test_run_utf8_output(pytester: Pytester) -> None:
     """UTF-8 output from a command is decoded as UTF-8"""
     p1 = pytester.makepyfile(

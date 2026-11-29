@@ -22,10 +22,13 @@ import os
 from pathlib import Path
 import platform
 import re
+import errno
+import select
 import shutil
 import subprocess
 import sys
 import threading
+import time
 import traceback
 from typing import Any
 from typing import Final
@@ -1360,12 +1363,49 @@ class Pytester:
         return None
 
     @staticmethod
-    def _write_stdin_bytes(stdin_file: IO[bytes], input_bytes: bytes) -> None:
+    def _write_stdin_bytes(
+        stdin_file: IO[bytes],
+        input_bytes: bytes,
+        cancel_event: threading.Event | None = None,
+    ) -> None:
         try:
-            stdin_file.write(input_bytes)
+            fd = stdin_file.fileno()
+        except Exception:
+            fd = -1
+        try:
+            if cancel_event is None or fd < 0:
+                stdin_file.write(input_bytes)
+                return
+            try:
+                import os
+
+                os.set_blocking(fd, False)
+            except Exception:
+                stdin_file.write(input_bytes)
+                return
+            view = memoryview(input_bytes)
+            pos = 0
+            while pos < len(view):
+                if cancel_event.is_set():
+                    break
+                try:
+                    n = os.write(fd, view[pos:])
+                except BlockingIOError:
+                    try:
+                        select.select([], [fd], [], 0.1)
+                    except Exception:
+                        cancel_event.wait(0.1)
+                    continue
+                except InterruptedError:
+                    continue
+                except OSError:
+                    # Child exited without reading stdin (BrokenPipeError /
+                    # ConnectionResetError on Windows).
+                    break
+                if n <= 0:
+                    break
+                pos += n
         except OSError:
-            # Child exited without reading stdin (BrokenPipeError /
-            # ConnectionResetError on Windows).
             pass
         finally:
             with contextlib.suppress(OSError):
@@ -1472,31 +1512,32 @@ class Pytester:
                 stderr=f2,
             )
             stdin_writer: threading.Thread | None = None
+            stdin_cancel: threading.Event | None = None
             if isinstance(stdin, bytes):
                 assert popen.stdin is not None
                 stdin_file = popen.stdin
                 # Prevent accidental writes/closes from racing with the writer.
                 popen.stdin = None
+                stdin_cancel = threading.Event()
                 stdin_writer = threading.Thread(
                     target=self._write_stdin_bytes,
-                    args=(stdin_file, stdin),
+                    args=(stdin_file, stdin, stdin_cancel),
                     daemon=True,
                 )
                 stdin_writer.start()
             elif popen.stdin is not None:
                 popen.stdin.close()
 
-            def handle_timeout() -> None:
-                __tracebackhide__ = True
+            def _join_stdin_writer(deadline: float | None) -> None:
+                if stdin_writer is None:
+                    return
+                if deadline is None:
+                    stdin_writer.join()
+                    return
+                remaining = max(0.0, deadline - time.monotonic())
+                stdin_writer.join(timeout=remaining)
 
-                timeout_message = f"{timeout} second timeout expired running: {cmdargs}"
-
-                popen.kill()
-                popen.wait()
-                if stdin_writer is not None:
-                    stdin_writer.join(timeout=1)
-                raise self.TimeoutExpired(timeout_message)
-
+            timed_out = False
             try:
                 if timeout is None:
                     ret = popen.wait()
@@ -1504,10 +1545,21 @@ class Pytester:
                     try:
                         ret = popen.wait(timeout)
                     except subprocess.TimeoutExpired:
-                        handle_timeout()
+                        timed_out = True
+                        timeout_message = (
+                            f"{timeout} second timeout expired running: {cmdargs}"
+                        )
+                        if stdin_cancel is not None:
+                            stdin_cancel.set()
+                        popen.kill()
+                        popen.wait()
+                        _join_stdin_writer(time.monotonic() + 1)
+                        raise self.TimeoutExpired(timeout_message)
             finally:
-                if stdin_writer is not None:
-                    stdin_writer.join(timeout=1)
+                if not timed_out:
+                    if stdin_cancel is not None:
+                        stdin_cancel.set()
+                    _join_stdin_writer(None if timeout is None else time.monotonic() + 1)
             f1.flush()
             f2.flush()
 
