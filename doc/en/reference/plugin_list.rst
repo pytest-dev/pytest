@@ -27,16 +27,17 @@ please refer to `the update script <https://github.com/pytest-dev/pytest/blob/ma
    creating a PDF, because otherwise the table gets far too wide for the
    page.
 
-This list contains 2180 plugins.
+This list contains 2238 plugins.
 
 .. only:: not latex
 
    =======================================================  ======================================================================================================================================================================================================================================================================================================================================================================================  ==============  =====================  ================================================
    name                                                     summary                                                                                                                                                                                                                                                                                                                                                                                 last_release    status                 requires
    =======================================================  ======================================================================================================================================================================================================================================================================================================================================================================================  ==============  =====================  ================================================
-   :pypi:`databricks-labs-pytester`                         Python Testing for Databricks                                                                                                                                                                                                                                                                                                                                                           Oct 17, 2025    4 - Beta               pytest>=8.3
-   :pypi:`logassert`                                        Simple but powerful assertion and verification of logged lines                                                                                                                                                                                                                                                                                                                          Aug 14, 2025    5 - Production/Stable  pytest; extra == "dev"
-   :pypi:`logot`                                            Test whether your code is logging correctly 🪵                                                                                                                                                                                                                                                                                                                                          Mar 31, 2026    5 - Production/Stable  pytest<10,>=7; extra == "pytest"
+   :pypi:`agentverify`                                      Deterministic testing for AI agents. Assert agent actions, not vibes.                                                                                                                                                                                                                                                                                                                   Nov 06, 2026    3 - Alpha              pytest>=7
+   :pypi:`databricks-labs-pytester`                         Python Testing for Databricks                                                                                                                                                                                                                                                                                                                                                           Nov 06, 2026    4 - Beta               pytest<9.2.0,>=9.0.2
+   :pypi:`logassert`                                        Simple but powerful assertion and verification of logged lines                                                                                                                                                                                                                                                                                                                          Nov 19, 2026    5 - Production/Stable  pytest; extra == "dev"
+   :pypi:`logot`                                            Test whether your code is logging correctly 🪵                                                                                                                                                                                                                                                                                                                                          Nov 02, 2026    5 - Production/Stable  pytest<10,>=7; extra == "pytest"
    :pypi:`nuts`                                             Network Unit Testing System                                                                                                                                                                                                                                                                                                                                                             May 17, 2026    N/A                    pytest>=9.0
    :pypi:`pytest-abort`                                     Pytest plugin + helpers for attributing hard crashes (SIGSEGV/SIGABRT) to the last running test and keeping pytest-html reports mergeable.                                                                                                                                                                                                                                              Feb 11, 2026    3 - Alpha              pytest>=7.0
    :pypi:`pytest-abq`                                       Pytest integration for the ABQ universal test runner.                                                                                                                                                                                                                                                                                                                                   Apr 07, 2023    N/A                    N/A
@@ -45,7 +46,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-acereports`                                Ace Reports for pytest: zero-setup HTML test reports that automatically capture every API request and response, flaky tests, screenshots on failure, logs, and retries.                                                                                                                                                                                                                 Oct 10, 2026    5 - Production/Stable  pytest>=7.0
    :pypi:`pytest-adaptavist`                                pytest plugin for generating test execution results within Jira Test Management (tm4j)                                                                                                                                                                                                                                                                                                  Oct 13, 2022    N/A                    pytest (>=5.4.0)
    :pypi:`pytest-adaptavist-fixed`                          pytest plugin for generating test execution results within Jira Test Management (tm4j)                                                                                                                                                                                                                                                                                                  Jan 17, 2025    N/A                    pytest>=5.4.0
-   :pypi:`pytest-adbc-replay`                               pytest plugin to record and replay ADBC database queries                                                                                                                                                                                                                                                                                                                                Oct 14, 2026    5 - Production/Stable  pytest>=8.0
+   :pypi:`pytest-adbc-replay`                               pytest plugin to record and replay ADBC database queries                                                                                                                                                                                                                                                                                                                                Oct 27, 2026    5 - Production/Stable  pytest>=8.0
    :pypi:`pytest-addons-test`                               用于测试pytest的插件                                                                                                                                                                                                                                                                                                                                                                    Aug 02, 2021    N/A                    pytest (>=6.2.4,<7.0.0)
    :pypi:`pytest-adf`                                       Pytest plugin for writing Azure Data Factory integration tests                                                                                                                                                                                                                                                                                                                          May 10, 2021    4 - Beta               pytest (>=3.5.0)
    :pypi:`pytest-adf-azure-identity`                        Pytest plugin for writing Azure Data Factory integration tests                                                                                                                                                                                                                                                                                                                          Mar 06, 2021    4 - Beta               pytest (>=3.5.0)
@@ -54,9 +55,13 @@ This list contains 2180 plugins.
    :pypi:`pytest-adversarial`                               Generate adversarial pytest tests using LLM                                                                                                                                                                                                                                                                                                                                             Jan 22, 2026    N/A                    pytest>=7.0.0
    :pypi:`pytest-affected`                                                                                                                                                                                                                                                                                                                                                                                                                          Nov 06, 2023    N/A                    N/A
    :pypi:`pytest-agent`                                     Service that exposes a REST API that can be used to interract remotely with Pytest. It is shipped with a dashboard that enables running tests in a more convenient way.                                                                                                                                                                                                                 Nov 25, 2021    N/A                    N/A
+   :pypi:`pytest-agent-bdd`                                 Behavioral acceptance testing for AI agents with Gherkin and pytest-bdd.                                                                                                                                                                                                                                                                                                                Nov 28, 2026    2 - Pre-Alpha          pytest>=8
+   :pypi:`pytest-agent-behavior`                            Deterministic pytest assertions for AI agent tool calls, approval ordering, and repeated-call limits.                                                                                                                                                                                                                                                                                   Oct 29, 2026    4 - Beta               pytest<10,>=8.3
+   :pypi:`pytest-agent-chaos`                               Deterministic chaos engineering and fault-injection plugin for multi-agent LLM workflows and tool-calling pipelines.                                                                                                                                                                                                                                                                    Nov 03, 2026    N/A                    pytest>=8.2.0
    :pypi:`pytest-agent-check`                               A pytest plugin for evaluating and testing AI agents — record, replay, and assert agent behavior                                                                                                                                                                                                                                                                                        Jul 30, 2026    3 - Alpha              pytest>=8.0
    :pypi:`pytest-agentcontract`                             Deterministic CI tests for LLM agent trajectories — record once, replay offline, assert contracts                                                                                                                                                                                                                                                                                       Feb 18, 2026    3 - Alpha              pytest>=7.0
    :pypi:`pytest-agent-digest`                              A Pytest plugin to generate a Markdown report for AI Agents                                                                                                                                                                                                                                                                                                                             May 02, 2026    4 - Beta               pytest>=7.0
+   :pypi:`pytest-agentest`                                  pytest helpers for AiEnsured agentest, an Agentic AI Testing platform. The pytest plugin ships inside agentest-ai 3.8.0 and later; this package depends on it and keeps the 0.1.0 options.                                                                                                                                                                                              Nov 28, 2026    N/A                    pytest>=7.0
    :pypi:`pytest-agent-eval`                                A pytest plugin for LLM evaluation tests with threshold-based pass/fail                                                                                                                                                                                                                                                                                                                 Jul 21, 2026    3 - Alpha              pytest>=7.4
    :pypi:`pytest-agent-evals`                               Pytest plugin for evaluating AI Agents                                                                                                                                                                                                                                                                                                                                                  Mar 13, 2026    4 - Beta               pytest>=7.0
    :pypi:`pytest-agentharness`                              Open-source test harness for AI agents that take real-world actions.                                                                                                                                                                                                                                                                                                                    Apr 20, 2026    3 - Alpha              pytest>=7.0
@@ -79,16 +84,17 @@ This list contains 2180 plugins.
    :pypi:`pytest-aiohttp`                                   Pytest plugin for aiohttp support                                                                                                                                                                                                                                                                                                                                                       Jun 07, 2026    4 - Beta               pytest>=6.1.0
    :pypi:`pytest-aiohttp-client`                            Pytest \`client\` fixture for the Aiohttp                                                                                                                                                                                                                                                                                                                                               Jan 10, 2023    N/A                    pytest (>=7.2.0,<8.0.0)
    :pypi:`pytest-aiohttp-mock`                              Send responses to aiohttp.                                                                                                                                                                                                                                                                                                                                                              Sep 13, 2025    3 - Alpha              pytest>=8
-   :pypi:`pytest-aiohutils`                                 Pytest plugin providing fixtures and configuration for aiohutils projects (offline, record, cleanup modes).                                                                                                                                                                                                                                                                             Oct 09, 2026    N/A                    pytest
+   :pypi:`pytest-aiohutils`                                 Pytest plugin providing fixtures and configuration for aiohutils projects (offline, record, cleanup modes).                                                                                                                                                                                                                                                                             Oct 30, 2026    N/A                    pytest>=9.2.0
    :pypi:`pytest-aiomoto`                                   pytest-aiomoto                                                                                                                                                                                                                                                                                                                                                                          Jun 24, 2023    N/A                    pytest (>=7.0,<8.0)
    :pypi:`pytest-aioresponses`                              py.test integration for aioresponses                                                                                                                                                                                                                                                                                                                                                    Jan 02, 2025    4 - Beta               pytest>=3.5.0
    :pypi:`pytest-aioworkers`                                A plugin to test aioworkers project with pytest                                                                                                                                                                                                                                                                                                                                         Dec 26, 2024    5 - Production/Stable  pytest>=8.3.4
    :pypi:`pytest-airflow`                                   pytest support for airflow.                                                                                                                                                                                                                                                                                                                                                             Apr 03, 2019    3 - Alpha              pytest (>=4.4.0)
    :pypi:`pytest-airflow-in-a-box`                          Pytest infrastructure for testing Apache Airflow DAGs without a live deployment                                                                                                                                                                                                                                                                                                         Aug 31, 2026    3 - Alpha              pytest>=8
    :pypi:`pytest-airflow-utils`                                                                                                                                                                                                                                                                                                                                                                                                                     Nov 15, 2021    N/A                    N/A
-   :pypi:`pytest-alembic`                                   A pytest plugin for verifying alembic migrations.                                                                                                                                                                                                                                                                                                                                       Oct 02, 2026    N/A                    pytest>=7.0
+   :pypi:`pytest-alembic`                                   A pytest plugin for verifying alembic migrations.                                                                                                                                                                                                                                                                                                                                       Oct 28, 2026    N/A                    pytest>=7.0
    :pypi:`pytest-alerts`                                    A pytest plugin for sending test results to Slack and Telegram                                                                                                                                                                                                                                                                                                                          Feb 21, 2025    4 - Beta               pytest>=7.4.0
    :pypi:`pytest-allclose`                                  Pytest fixture extending Numpy's allclose function                                                                                                                                                                                                                                                                                                                                      Jul 30, 2019    5 - Production/Stable  pytest
+   :pypi:`pytest-allpair`                                   Constraint-aware n-way parametrization for pytest                                                                                                                                                                                                                                                                                                                                       Nov 25, 2026    N/A                    pytest<10,>=8.4
    :pypi:`pytest-allure-adaptor`                            Plugin for py.test to generate allure xml reports                                                                                                                                                                                                                                                                                                                                       Jan 10, 2018    N/A                    pytest (>=2.7.3)
    :pypi:`pytest-allure-adaptor2`                           Plugin for py.test to generate allure xml reports                                                                                                                                                                                                                                                                                                                                       Oct 14, 2020    N/A                    pytest (>=2.7.3)
    :pypi:`pytest-allure-collection`                         pytest plugin to collect allure markers without running any tests                                                                                                                                                                                                                                                                                                                       Apr 13, 2023    N/A                    pytest
@@ -108,7 +114,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-anki2`                                     A pytest plugin for testing Anki add-ons                                                                                                                                                                                                                                                                                                                                                Jun 10, 2026    5 - Production/Stable  pytest>=7.0
    :pypi:`pytest-annotate`                                  pytest-annotate: Generate PyAnnotate annotations from your pytest tests.                                                                                                                                                                                                                                                                                                                Jun 07, 2022    3 - Alpha              pytest (<8.0.0,>=3.2.0)
    :pypi:`pytest-annotated`                                 Pytest plugin to allow use of Annotated in tests to resolve fixtures                                                                                                                                                                                                                                                                                                                    Sep 30, 2024    N/A                    pytest>=8.3.3
-   :pypi:`pytest-ansible`                                   Plugin for pytest to simplify calling ansible modules from tests or fixtures                                                                                                                                                                                                                                                                                                            Oct 12, 2026    5 - Production/Stable  pytest>=6
+   :pypi:`pytest-ansible`                                   Plugin for pytest to simplify calling ansible modules from tests or fixtures                                                                                                                                                                                                                                                                                                            Nov 05, 2026    5 - Production/Stable  pytest>=6
    :pypi:`pytest-ansible-playbook`                          Pytest fixture which runs given ansible playbook file.                                                                                                                                                                                                                                                                                                                                  Mar 08, 2019    4 - Beta               N/A
    :pypi:`pytest-ansible-playbook-runner`                   Pytest fixture which runs given ansible playbook file.                                                                                                                                                                                                                                                                                                                                  Dec 02, 2020    4 - Beta               pytest (>=3.1.0)
    :pypi:`pytest-ansible-units`                             A pytest plugin for running unit tests within an ansible collection                                                                                                                                                                                                                                                                                                                     Apr 14, 2022    N/A                    N/A
@@ -117,10 +123,11 @@ This list contains 2180 plugins.
    :pypi:`pytest-anything`                                  Pytest fixtures to assert anything and something                                                                                                                                                                                                                                                                                                                                        Jan 18, 2024    N/A                    pytest
    :pypi:`pytest-aoc`                                       Downloads puzzle inputs for Advent of Code and synthesizes PyTest fixtures                                                                                                                                                                                                                                                                                                              Dec 02, 2023    5 - Production/Stable  pytest ; extra == 'test'
    :pypi:`pytest-aoreporter`                                pytest report                                                                                                                                                                                                                                                                                                                                                                           Jun 27, 2022    N/A                    N/A
+   :pypi:`pytest-apex`                                      Shared pytest fixtures                                                                                                                                                                                                                                                                                                                                                                  Nov 20, 2026    N/A                    pytest
    :pypi:`pytest-api`                                       An ASGI middleware to populate OpenAPI Specification examples from pytest functions                                                                                                                                                                                                                                                                                                     May 12, 2022    N/A                    pytest (>=7.1.1,<8.0.0)
    :pypi:`pytest-apibean`                                   Pytest plugin providing apibean-based API testing fixtures integrated with apibean-client, designed for testing apibean REST services and datacore backends.                                                                                                                                                                                                                            Dec 30, 2025    N/A                    pytest
    :pypi:`pytest-api-contract`                              pytest plugin for automated API contract testing from OpenAPI specs                                                                                                                                                                                                                                                                                                                     Jun 05, 2026    N/A                    pytest>=7.0
-   :pypi:`pytest-api-core`                                  Pytest API automation framework with custom HTML reporting, reusable fixtures, and fluent assertions                                                                                                                                                                                                                                                                                    Jul 05, 2026    5 - Production/Stable  pytest<10.0,>=7.4
+   :pypi:`pytest-api-core`                                  Pytest API automation framework with custom HTML reporting, reusable fixtures, and fluent assertions                                                                                                                                                                                                                                                                                    Nov 21, 2026    5 - Production/Stable  pytest<10.0,>=7.4
    :pypi:`pytest-api-cov`                                   Pytest Plugin to provide API Coverage statistics for Python Web Frameworks                                                                                                                                                                                                                                                                                                              Jul 08, 2026    4 - Beta               pytest>=7.0.0
    :pypi:`pytest-api-coverage`                              Pytest plugin for API test coverage analysis                                                                                                                                                                                                                                                                                                                                            Mar 24, 2026    3 - Alpha              pytest>=7.0.0
    :pypi:`pytest-api-gateway`                               A simple pytest plugin to let you interact with your pytest suite using http request                                                                                                                                                                                                                                                                                                    Jun 26, 2026    N/A                    pytest>=9.0.3
@@ -136,7 +143,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-approvaltests-geo`                         Extension for ApprovalTests.Python specific to geo data verification                                                                                                                                                                                                                                                                                                                    Apr 29, 2026    5 - Production/Stable  pytest
    :pypi:`pytest-archon`                                    Rule your architecture like a real developer                                                                                                                                                                                                                                                                                                                                            Sep 19, 2025    5 - Production/Stable  pytest>=7.2
    :pypi:`pytest-argus`                                     pyest results colection plugin                                                                                                                                                                                                                                                                                                                                                          Jun 24, 2021    5 - Production/Stable  pytest (>=6.2.4)
-   :pypi:`pytest-argus-reporter`                            A simple plugin to report results of test into argus                                                                                                                                                                                                                                                                                                                                    Sep 28, 2026    4 - Beta               pytest~=9.0.0; extra == "dev"
+   :pypi:`pytest-argus-reporter`                            A simple plugin to report results of test into argus                                                                                                                                                                                                                                                                                                                                    Nov 25, 2026    4 - Beta               pytest~=9.0.0; extra == "dev"
    :pypi:`pytest-argus-server`                              A plugin that provides a running Argus API server for tests                                                                                                                                                                                                                                                                                                                             Sep 08, 2026    4 - Beta               pytest>=7.2.2
    :pypi:`pytest-arrakis`                                   Pytest plugin providing Arrakis fixtures for testing                                                                                                                                                                                                                                                                                                                                    Jul 24, 2026    3 - Alpha              pytest
    :pypi:`pytest-arraydiff`                                 pytest plugin to help with comparing array output from tests                                                                                                                                                                                                                                                                                                                            Jun 02, 2026    4 - Beta               pytest>=6.2
@@ -160,9 +167,9 @@ This list contains 2180 plugins.
    :pypi:`pytest-astropy-header`                            pytest plugin to add diagnostic information to the header of the test output                                                                                                                                                                                                                                                                                                            Sep 06, 2022    3 - Alpha              pytest (>=4.6)
    :pypi:`pytest-ast-transformer`                                                                                                                                                                                                                                                                                                                                                                                                                   May 04, 2019    3 - Alpha              pytest
    :pypi:`pytest_async`                                     pytest-async - Run your coroutine in event loop without decorator                                                                                                                                                                                                                                                                                                                       Feb 26, 2020    N/A                    N/A
-   :pypi:`pytest-async-benchmark`                           pytest-async-benchmark: Modern pytest benchmarking for async code. 🚀                                                                                                                                                                                                                                                                                                                   May 28, 2025    N/A                    pytest>=8.3.5
+   :pypi:`pytest-async-benchmark`                           pytest-async-benchmark: Modern pytest benchmarking for async code. 🚀                                                                                                                                                                                                                                                                                                                   Nov 12, 2026    N/A                    pytest>=8.3.5
    :pypi:`pytest-async-generators`                          Pytest fixtures for async generators                                                                                                                                                                                                                                                                                                                                                    Jul 05, 2023    N/A                    N/A
-   :pypi:`pytest-asyncio`                                   Pytest support for asyncio                                                                                                                                                                                                                                                                                                                                                              May 26, 2026    5 - Production/Stable  pytest<10,>=8.4
+   :pypi:`pytest-asyncio`                                   Pytest support for asyncio                                                                                                                                                                                                                                                                                                                                                              Nov 13, 2026    5 - Production/Stable  pytest>=8.4
    :pypi:`pytest-asyncio-concurrent`                        Pytest plugin to execute python async tests concurrently.                                                                                                                                                                                                                                                                                                                               Apr 09, 2026    4 - Beta               pytest>=6.2.0
    :pypi:`pytest-asyncio-concurrent-fork`                   Temporary pytest compatibility fork of pytest-asyncio-concurrent.                                                                                                                                                                                                                                                                                                                       Sep 14, 2026    4 - Beta               pytest>=6.2.0
    :pypi:`pytest-asyncio-cooperative`                       Run all your asynchronous tests cooperatively.                                                                                                                                                                                                                                                                                                                                          Jun 24, 2025    N/A                    N/A
@@ -177,17 +184,17 @@ This list contains 2180 plugins.
    :pypi:`pytest-attributes`                                A plugin that allows users to add attributes to their tests. These attributes can then be referenced by fixtures or the test itself.                                                                                                                                                                                                                                                    Jun 24, 2024    4 - Beta               pytest>=6.2.0
    :pypi:`pytest-audioeval`                                 Pytest plugin for STT/TTS integration testing with httpx, metrics, and embedded audio samples.                                                                                                                                                                                                                                                                                          Mar 18, 2026    4 - Beta               pytest>=8.0
    :pypi:`pytest-austin`                                    Austin plugin for pytest                                                                                                                                                                                                                                                                                                                                                                Oct 11, 2020    4 - Beta               N/A
-   :pypi:`pytest-authz-matrix`                              Authorization contract testing for Python web APIs                                                                                                                                                                                                                                                                                                                                      Aug 22, 2026    4 - Beta               pytest>=7.4
+   :pypi:`pytest-authz-matrix`                              Authorization contract testing for Python web APIs                                                                                                                                                                                                                                                                                                                                      Nov 22, 2026    3 - Alpha              pytest>=7.4
    :pypi:`pytest-auto-api2-cli`                             CLI for generating and running pytest-auto-api2 test cases.                                                                                                                                                                                                                                                                                                                             Mar 26, 2026    N/A                    pytest==8.4.1
    :pypi:`pytest-autocap`                                   automatically capture test & fixture stdout/stderr to files                                                                                                                                                                                                                                                                                                                             May 15, 2022    N/A                    pytest (<7.2,>=7.1.2)
    :pypi:`pytest-autochecklog`                              automatically check condition and log all the checks                                                                                                                                                                                                                                                                                                                                    Apr 25, 2015    4 - Beta               N/A
-   :pypi:`pytest-autofixture`                               simplify pytest fixtures                                                                                                                                                                                                                                                                                                                                                                Oct 22, 2026    N/A                    pytest>=8.4
+   :pypi:`pytest-autofixture`                               simplify pytest fixtures                                                                                                                                                                                                                                                                                                                                                                Oct 27, 2026    N/A                    pytest>=8.4
    :pypi:`pytest-autofocus`                                 Auto-focus plugin: run only @pytest.mark.focus tests when --auto-focus is set                                                                                                                                                                                                                                                                                                           Dec 02, 2025    4 - Beta               pytest>=7.0.0
    :pypi:`pytest-automation`                                pytest plugin for building a test suite, using YAML files to extend pytest parameterize functionality.                                                                                                                                                                                                                                                                                  Apr 24, 2024    N/A                    pytest>=7.0.0
    :pypi:`pytest-automock`                                  Pytest plugin for automatical mocks creation                                                                                                                                                                                                                                                                                                                                            May 16, 2023    N/A                    pytest ; extra == 'dev'
    :pypi:`pytest-auto-parametrize`                          pytest plugin: avoid repeating arguments in parametrize                                                                                                                                                                                                                                                                                                                                 Oct 02, 2016    3 - Alpha              N/A
    :pypi:`pytest-auto-param-fixtures`                       Pytest plugin to auto generate parameter fixtures for your pytests                                                                                                                                                                                                                                                                                                                      Aug 27, 2026    N/A                    N/A
-   :pypi:`pytest-autoprofile`                               \`line_profiler.autoprofile\`-ing your \`pytest\` test suite                                                                                                                                                                                                                                                                                                                            Aug 22, 2026    4 - Beta               pytest>=7.0
+   :pypi:`pytest-autoprofile`                               \`line_profiler.autoprofile\`-ing your \`pytest\` test suite                                                                                                                                                                                                                                                                                                                            Nov 16, 2026    4 - Beta               pytest>=7.0
    :pypi:`pytest-autotest`                                  This fixture provides a configured "driver" for Android Automated Testing, using uiautomator2.                                                                                                                                                                                                                                                                                          Aug 25, 2021    N/A                    pytest
    :pypi:`pytest-aviator`                                   Aviator's Flakybot pytest plugin that automatically reruns flaky tests.                                                                                                                                                                                                                                                                                                                 Nov 04, 2022    4 - Beta               pytest
    :pypi:`pytest-avoidance`                                 Makes pytest skip tests that don not need rerunning                                                                                                                                                                                                                                                                                                                                     May 23, 2019    4 - Beta               pytest (>=3.5.0)
@@ -207,31 +214,33 @@ This list contains 2180 plugins.
    :pypi:`pytest-base-url`                                  pytest plugin for URL based testing                                                                                                                                                                                                                                                                                                                                                     Jan 31, 2024    5 - Production/Stable  pytest>=7.0.0
    :pypi:`pytest-bashdoctest`                               A pytest plugin for testing bash command examples in markdown documentation                                                                                                                                                                                                                                                                                                             Oct 03, 2025    4 - Beta               pytest>=7.0.0
    :pypi:`pytest-batch-regression`                          A pytest plugin to repeat the entire test suite in batches.                                                                                                                                                                                                                                                                                                                             May 08, 2024    N/A                    pytest>=6.0.0
-   :pypi:`pytest-bazel`                                     A pytest runner with bazel support                                                                                                                                                                                                                                                                                                                                                      Oct 31, 2025    4 - Beta               pytest
-   :pypi:`pytest-bdd`                                       BDD for pytest                                                                                                                                                                                                                                                                                                                                                                          Sep 30, 2026    6 - Mature             pytest>=7.0.0
+   :pypi:`pytest-bazel`                                     A pytest runner with bazel support                                                                                                                                                                                                                                                                                                                                                      Nov 19, 2026    5 - Production/Stable  pytest>=7
+   :pypi:`pytest-bdd`                                       BDD for pytest                                                                                                                                                                                                                                                                                                                                                                          Oct 31, 2026    6 - Mature             pytest>=7.0.0
    :pypi:`pytest-bdd-html`                                  pytest plugin to display BDD info in HTML test report                                                                                                                                                                                                                                                                                                                                   Nov 22, 2022    3 - Alpha              pytest (!=6.0.0,>=5.0)
    :pypi:`pytest-bdd-language-server`                       Language server for Gherkin .feature files backed by pytest-bdd step definitions                                                                                                                                                                                                                                                                                                        Sep 15, 2026    N/A                    N/A
    :pypi:`pytest-bdd-md-report`                             Markdown test report formatter for pytest-bdd with pytest-playwright screenshot support                                                                                                                                                                                                                                                                                                 Feb 07, 2026    4 - Beta               pytest>=7.0.0
    :pypi:`pytest-bdd-ng`                                    BDD for pytest                                                                                                                                                                                                                                                                                                                                                                          Nov 26, 2024    4 - Beta               pytest>=5.2
-   :pypi:`pytest-bdd-property`                              Property-based testing plugin for pytest-bdd — express universal invariants in standard Gherkin, executed by Hypothesis                                                                                                                                                                                                                                                                 Mar 12, 2026    3 - Alpha              pytest>=8.0
+   :pypi:`pytest-bdd-property`                              Property-based testing plugin for pytest-bdd — express universal invariants in standard Gherkin, executed by Hypothesis                                                                                                                                                                                                                                                                 Nov 09, 2026    3 - Alpha              pytest>=8.0
    :pypi:`pytest-bdd-report`                                A pytest-bdd plugin for generating useful and informative BDD test reports                                                                                                                                                                                                                                                                                                              Dec 29, 2025    N/A                    pytest>=7.1.3
    :pypi:`pytest-bdd-reporter`                              Enterprise-grade BDD test reporting with interactive dashboards, suite management, and comprehensive email integration                                                                                                                                                                                                                                                                  Oct 14, 2025    5 - Production/Stable  pytest>=6.0.0
    :pypi:`pytest-bdd-splinter`                              Common steps for pytest bdd and splinter integration                                                                                                                                                                                                                                                                                                                                    Aug 12, 2019    5 - Production/Stable  pytest (>=4.0.0)
    :pypi:`pytest-bdd-web`                                   A simple plugin to use with pytest                                                                                                                                                                                                                                                                                                                                                      Jan 02, 2020    4 - Beta               pytest (>=3.5.0)
    :pypi:`pytest-bdd-wrappers`                                                                                                                                                                                                                                                                                                                                                                                                                      Feb 11, 2020    2 - Pre-Alpha          N/A
-   :pypi:`pytest-beacon`                                    Highly customizable pytest reporting plugin combining AI-optimized CTRF reports and rich test metrics                                                                                                                                                                                                                                                                                   May 11, 2026    3 - Alpha              pytest>=9.0.0
+   :pypi:`pytest-beacon`                                    Highly customizable pytest reporting plugin combining AI-optimized CTRF reports and rich test metrics                                                                                                                                                                                                                                                                                   Nov 24, 2026    3 - Alpha              pytest>=9.0.0
    :pypi:`pytest-beakerlib`                                 A pytest plugin that reports test results to the BeakerLib framework                                                                                                                                                                                                                                                                                                                    Mar 17, 2017    5 - Production/Stable  pytest
    :pypi:`pytest-beartype`                                  Pytest plugin type-checking tests, fixtures, and/or your codebase with beartype: the unbearably fast near-real-time pure-Python runtime-static type-checker.                                                                                                                                                                                                                            Sep 30, 2026    N/A                    pytest>=9.1.0
    :pypi:`pytest-beartype-tests`                            Pytest plugin that applies @beartype to every collected test function.                                                                                                                                                                                                                                                                                                                  Aug 16, 2026    4 - Beta               pytest>=8
-   :pypi:`pytest-bec-e2e`                                   BEC pytest plugin for end-to-end tests                                                                                                                                                                                                                                                                                                                                                  Oct 21, 2026    3 - Alpha              pytest
+   :pypi:`pytest-bec-e2e`                                   BEC pytest plugin for end-to-end tests                                                                                                                                                                                                                                                                                                                                                  Nov 27, 2026    3 - Alpha              pytest
    :pypi:`pytest-beds`                                      Fixtures for testing Google Appengine (GAE) apps                                                                                                                                                                                                                                                                                                                                        Jun 07, 2016    4 - Beta               N/A
    :pypi:`pytest-beehave`                                   A pytest plugin that generates test stubs from Gherkin feature files, checks consistency, and displays BDD steps in pytest output                                                                                                                                                                                                                                                       May 20, 2026    5 - Production/Stable  pytest>=9.0.3; extra == "dev"
    :pypi:`pytest-beeprint`                                  use icdiff for better error messages in pytest assertions                                                                                                                                                                                                                                                                                                                               Jul 04, 2023    4 - Beta               N/A
    :pypi:`pytest-bench`                                     Benchmark utility that plugs into pytest.                                                                                                                                                                                                                                                                                                                                               Jul 21, 2014    3 - Alpha              N/A
-   :pypi:`pytest-benchmark`                                 A \`\`pytest\`\` fixture for benchmarking code. It will group the tests into rounds that are calibrated to the chosen timer.                                                                                                                                                                                                                                                            Aug 23, 2026    5 - Production/Stable  pytest>=8.1
+   :pypi:`pytest-benchmark`                                 A \`\`pytest\`\` fixture for benchmarking code. It will group the tests into rounds that are calibrated to the chosen timer.                                                                                                                                                                                                                                                            Nov 01, 2026    5 - Production/Stable  pytest>=8.1
    :pypi:`pytest-benchmem`                                  Memory benchmarking for Python, on the pytest-benchmark suites you already time: a memray peak-memory pass on the same tests, plus param-driven plots and cross-version sweeps.                                                                                                                                                                                                         Aug 26, 2026    3 - Alpha              pytest>=7
+   :pypi:`pytest-best-tempmail`                             pytest fixtures for real disposable email inboxes: receive mail and read verification codes in your tests.                                                                                                                                                                                                                                                                              Nov 23, 2026    5 - Production/Stable  pytest>=8.0
    :pypi:`pytest-better-datadir`                            A small example package                                                                                                                                                                                                                                                                                                                                                                 Mar 13, 2023    N/A                    N/A
    :pypi:`pytest-better-parametrize`                        Better description of parametrized test cases                                                                                                                                                                                                                                                                                                                                           Mar 05, 2024    4 - Beta               pytest >=6.2.0
+   :pypi:`pytest-better-report`                             A pytest plugin that writes structured JSON (and optional Markdown) reports of every run, with CI metadata and a CLI to compare two runs.                                                                                                                                                                                                                                               Nov 08, 2026    5 - Production/Stable  pytest>=9.2.0
    :pypi:`pytest-bg-process`                                Pytest plugin to initialize background process                                                                                                                                                                                                                                                                                                                                          Jan 24, 2022    4 - Beta               pytest (>=3.5.0)
    :pypi:`pytest-bigchaindb`                                A BigchainDB plugin for pytest.                                                                                                                                                                                                                                                                                                                                                         Jan 24, 2022    4 - Beta               N/A
    :pypi:`pytest-big-dill`                                  pytest plugin for the Big Dill test runner                                                                                                                                                                                                                                                                                                                                              Sep 15, 2026    N/A                    pytest>=7
@@ -279,23 +288,24 @@ This list contains 2180 plugins.
    :pypi:`pytest-bugzilla-notifier`                         A plugin that allows you to execute create, update, and read information from BugZilla bugs                                                                                                                                                                                                                                                                                             Jun 15, 2018    4 - Beta               pytest (>=2.9.2)
    :pypi:`pytest-buildkite`                                 Plugin for pytest that automatically publishes coverage and pytest report annotations to Buildkite.                                                                                                                                                                                                                                                                                     Jul 13, 2019    4 - Beta               pytest (>=3.5.0)
    :pypi:`pytest-builtin-types`                                                                                                                                                                                                                                                                                                                                                                                                                     Nov 17, 2021    N/A                    pytest
+   :pypi:`pytest-busy`                                      Parallel pytest runs (xdist -n) on one machine take turns instead of thrashing it: the next run waits for a free slot (flock). Plus a \`pytest-busy\` command showing what is running.                                                                                                                                                                                                  Nov 27, 2026    4 - Beta               pytest>=7
    :pypi:`pytest-bwrap`                                     Run your tests in Bubblewrap sandboxes                                                                                                                                                                                                                                                                                                                                                  Feb 25, 2024    3 - Alpha              N/A
    :pypi:`pytest-cache`                                     pytest plugin with mechanisms for caching across test runs                                                                                                                                                                                                                                                                                                                              Jun 04, 2013    3 - Alpha              N/A
    :pypi:`pytest-cache-assert`                              Cache assertion data to simplify regression testing of complex serializable data                                                                                                                                                                                                                                                                                                        Aug 14, 2023    5 - Production/Stable  pytest (>=6.0.0)
    :pypi:`pytest-cagoule`                                   Pytest plugin to only run tests affected by changes                                                                                                                                                                                                                                                                                                                                     Jan 01, 2020    3 - Alpha              N/A
    :pypi:`pytest-cairo`                                     Pytest support for cairo-lang and starknet                                                                                                                                                                                                                                                                                                                                              Apr 17, 2022    N/A                    pytest
-   :pypi:`pytest-calendar-chaos`                            Run marked pytest tests across tricky calendar moments (leap day, month end, year end, midnight, DST) with the clock frozen by time-machine.                                                                                                                                                                                                                                            Oct 23, 2026    3 - Alpha              pytest>=8.0
+   :pypi:`pytest-calendar-chaos`                            Run marked pytest tests across tricky calendar moments (leap day, month end, year end, midnight, DST) with the clock frozen by time-machine.                                                                                                                                                                                                                                            Oct 31, 2026    3 - Alpha              pytest>=8.0
    :pypi:`pytest-call-checker`                              Small pytest utility to easily create test doubles                                                                                                                                                                                                                                                                                                                                      Oct 16, 2022    4 - Beta               pytest (>=7.1.3,<8.0.0)
    :pypi:`pytest-camel-collect`                             Enable CamelCase-aware pytest class collection                                                                                                                                                                                                                                                                                                                                          Aug 02, 2020    N/A                    pytest (>=2.9)
    :pypi:`pytest-canonical-data`                            A plugin which allows to compare results with canonical results, based on previous runs                                                                                                                                                                                                                                                                                                 May 08, 2020    2 - Pre-Alpha          pytest (>=3.5.0)
-   :pypi:`pytest-canvas`                                    A minimal pytest plugin that streamlines testing for projects using the Canvas SDK.                                                                                                                                                                                                                                                                                                     Jul 22, 2025    N/A                    pytest<9,>=8.4
+   :pypi:`pytest-canvas`                                    A minimal pytest plugin that streamlines testing for projects using the Canvas SDK.                                                                                                                                                                                                                                                                                                     Oct 29, 2026    N/A                    pytest<9,>=8.4
    :pypi:`pytest-capquery`                                  A pytest fixture for high-precision SQL testing in SQLAlchemy.                                                                                                                                                                                                                                                                                                                          Apr 04, 2026    N/A                    pytest
    :pypi:`pytest-caprng`                                    A plugin that replays pRNG state on failure.                                                                                                                                                                                                                                                                                                                                            May 02, 2018    4 - Beta               N/A
    :pypi:`pytest-capsqlalchemy`                             Pytest plugin to allow capturing SQLAlchemy queries.                                                                                                                                                                                                                                                                                                                                    Mar 19, 2025    4 - Beta               N/A
    :pypi:`pytest-capture-deprecatedwarnings`                pytest plugin to capture all deprecatedwarnings and put them in one file                                                                                                                                                                                                                                                                                                                Apr 30, 2019    N/A                    N/A
    :pypi:`pytest-capture-warnings`                          pytest plugin to capture all warnings and put them in one file of your choice                                                                                                                                                                                                                                                                                                           May 03, 2022    N/A                    pytest
    :pypi:`pytest-case`                                      A clean, modern, wrapper for pytest.mark.parametrize                                                                                                                                                                                                                                                                                                                                    Nov 25, 2024    N/A                    pytest<9.0.0,>=8.3.3
-   :pypi:`pytest-casebook`                                  A pytest plugin that runs test cases written in YAML (preconditions, a CLI / function / HTTP action, expected results) and writes an HTML test specification sheet with categories and subcategories                                                                                                                                                                                    Oct 24, 2026    3 - Alpha              pytest>=8.0.0
+   :pypi:`pytest-casebook`                                  A pytest plugin that runs test cases written in YAML (preconditions, a CLI / function / HTTP action, expected results) and writes an HTML test specification sheet with categories and subcategories                                                                                                                                                                                    Nov 21, 2026    3 - Alpha              pytest>=8.0.0
    :pypi:`pytest-case-provider`                             Advanced pytest parametrization plugin that generates test case instances from sync or async factories.                                                                                                                                                                                                                                                                                 Dec 15, 2025    3 - Alpha              pytest>=8
    :pypi:`pytest-cases`                                     Separate test code from test cases in pytest.                                                                                                                                                                                                                                                                                                                                           Mar 02, 2026    5 - Production/Stable  pytest
    :pypi:`pytest-case-start-from`                           A pytest plugin to start test execution from a specific test case                                                                                                                                                                                                                                                                                                                       Oct 28, 2025    4 - Beta               pytest>=6.0.0
@@ -315,10 +325,12 @@ This list contains 2180 plugins.
    :pypi:`pytest-changed`                                   Run pytest for tests related to staged Python files in pre-commit.                                                                                                                                                                                                                                                                                                                      May 28, 2026    3 - Alpha              pytest>=8.0
    :pypi:`pytest-change-demo`                               turn . into √，turn F into x                                                                                                                                                                                                                                                                                                                                                            Mar 02, 2022    N/A                    pytest
    :pypi:`pytest-change-report`                             turn . into √，turn F into x                                                                                                                                                                                                                                                                                                                                                            Sep 14, 2020    N/A                    pytest
+   :pypi:`pytest-changes`                                   Assert value changes                                                                                                                                                                                                                                                                                                                                                                    Nov 28, 2026    3 - Alpha              pytest>=8.4
    :pypi:`pytest-change-xds`                                turn . into √，turn F into x                                                                                                                                                                                                                                                                                                                                                            Apr 16, 2022    N/A                    pytest
-   :pypi:`pytest-charisma`                                  A pytest plugin that streams test results to the Charisma ingestion API as tests execute.                                                                                                                                                                                                                                                                                               Oct 23, 2026    3 - Alpha              pytest<10.0,>=7.0
+   :pypi:`pytest-channelstack`                              pytest fixtures and expect(...) checks for channelstack: test the apps and agents you build for Slack, GitHub, Linear, Notion, Resend, Gmail and Discord, and their OpenAI model.                                                                                                                                                                                                       Nov 28, 2026    3 - Alpha              pytest<9,>=8.4.2
+   :pypi:`pytest-charisma`                                  A pytest plugin that streams test results to the Charisma ingestion API as tests execute.                                                                                                                                                                                                                                                                                               Nov 24, 2026    3 - Alpha              pytest<10.0,>=7.0
    :pypi:`pytest-chdir`                                     A pytest fixture for changing current working directory                                                                                                                                                                                                                                                                                                                                 Jul 10, 2026    N/A                    pytest<10.0.0,>=9.1.0
-   :pypi:`pytest-check`                                     A pytest plugin that allows multiple failures per test.                                                                                                                                                                                                                                                                                                                                 Oct 14, 2026    5 - Production/Stable  pytest>=7.0.0
+   :pypi:`pytest-check`                                     A pytest plugin that allows multiple failures per test.                                                                                                                                                                                                                                                                                                                                 Nov 18, 2026    5 - Production/Stable  pytest>=7.0.0
    :pypi:`pytest-checkdocs`                                 check the README when running tests                                                                                                                                                                                                                                                                                                                                                     Dec 26, 2025    5 - Production/Stable  pytest!=8.1.*,>=6; extra == "test"
    :pypi:`pytest-checkers`                                  Pytest Plugin for dry-run checks LSPs, Type Checkers, Linters, and Formatters during testing                                                                                                                                                                                                                                                                                            Dec 27, 2025    N/A                    pytest>=9.0.2
    :pypi:`pytest-checkipdb`                                 plugin to check if there are ipdb debugs left                                                                                                                                                                                                                                                                                                                                           Dec 04, 2023    5 - Production/Stable  pytest >=2.9.2
@@ -327,12 +339,12 @@ This list contains 2180 plugins.
    :pypi:`pytest-check-links`                               Check links in files                                                                                                                                                                                                                                                                                                                                                                    Jul 29, 2020    N/A                    pytest<9,>=7.0
    :pypi:`pytest-checklist`                                 Pytest plugin to track and report unit/function coverage.                                                                                                                                                                                                                                                                                                                               May 23, 2025    N/A                    N/A
    :pypi:`pytest-check-mk`                                  pytest plugin to test Check_MK checks                                                                                                                                                                                                                                                                                                                                                   Nov 19, 2015    4 - Beta               pytest
-   :pypi:`pytest-checkpoint`                                Restore a checkpoint in pytest                                                                                                                                                                                                                                                                                                                                                          Oct 04, 2025    N/A                    pytest>=8.0.0
+   :pypi:`pytest-checkpoint`                                Restore a checkpoint in pytest                                                                                                                                                                                                                                                                                                                                                          Oct 31, 2026    N/A                    pytest>=8.0.0
    :pypi:`pytest-ch-framework`                              My pytest framework                                                                                                                                                                                                                                                                                                                                                                     Apr 17, 2024    N/A                    pytest==8.0.1
    :pypi:`pytest-chic-report`                               Simple pytest plugin for generating and sending report to messengers.                                                                                                                                                                                                                                                                                                                   Nov 01, 2024    N/A                    pytest>=6.0
    :pypi:`pytest-chinesereport`                                                                                                                                                                                                                                                                                                                                                                                                                     Apr 16, 2025    4 - Beta               pytest>=3.5.0
    :pypi:`pytest-choose`                                    Provide the pytest with the ability to collect use cases based on rules in text files                                                                                                                                                                                                                                                                                                   Feb 04, 2024    N/A                    pytest >=7.0.0
-   :pypi:`pytest-chronicle`                                 Reusable pytest results ingestion tooling with database export and CLI helpers.                                                                                                                                                                                                                                                                                                         Dec 15, 2025    N/A                    pytest>=8.0; extra == "dev"
+   :pypi:`pytest-chronicle`                                 Reusable pytest results ingestion tooling with database export and CLI helpers.                                                                                                                                                                                                                                                                                                         Oct 28, 2026    N/A                    pytest>=8.0; extra == "dev"
    :pypi:`pytest-chunks`                                    Run only a chunk of your test suite                                                                                                                                                                                                                                                                                                                                                     Jul 05, 2022    N/A                    pytest (>=6.0.0)
    :pypi:`pytest_cid`                                       Compare data structures containing matching CIDs of different versions and encoding                                                                                                                                                                                                                                                                                                     Sep 01, 2023    4 - Beta               pytest >= 5.0, < 7.0
    :pypi:`pytest-circleci`                                  py.test plugin for CircleCI                                                                                                                                                                                                                                                                                                                                                             May 03, 2019    N/A                    N/A
@@ -351,12 +363,12 @@ This list contains 2180 plugins.
    :pypi:`pytest_cleanup`                                   Automated, comprehensive and well-organised pytest test cases.                                                                                                                                                                                                                                                                                                                          Jan 28, 2020    N/A                    N/A
    :pypi:`pytest-cleanuptotal`                              A cleanup plugin for pytest                                                                                                                                                                                                                                                                                                                                                             Jul 22, 2025    5 - Production/Stable  N/A
    :pypi:`pytest-clerk`                                     A set of pytest fixtures to help with integration testing with Clerk.                                                                                                                                                                                                                                                                                                                   Feb 04, 2026    N/A                    pytest<10.0.0,>=8.0.0
-   :pypi:`pytest-clerk-mock`                                A pytest plugin for mocking Clerk authentication                                                                                                                                                                                                                                                                                                                                        Jul 06, 2026    N/A                    N/A
+   :pypi:`pytest-clerk-mock`                                A pytest plugin for mocking Clerk authentication                                                                                                                                                                                                                                                                                                                                        Nov 28, 2026    N/A                    N/A
    :pypi:`pytest-cli2-ansible`                                                                                                                                                                                                                                                                                                                                                                                                                      Mar 05, 2025    N/A                    N/A
-   :pypi:`pytest-click`                                     Pytest plugin for Click                                                                                                                                                                                                                                                                                                                                                                 Feb 11, 2022    5 - Production/Stable  pytest (>=5.0)
+   :pypi:`pytest-click`                                     Pytest plugin for Click                                                                                                                                                                                                                                                                                                                                                                 Nov 20, 2026    5 - Production/Stable  pytest>=7.0
    :pypi:`pytest-clickhouse-mock`                           Pytest fixtures that mock clickhouse-driver Client for unit tests.                                                                                                                                                                                                                                                                                                                      May 29, 2026    4 - Beta               pytest>=8.0
    :pypi:`pytest-cli-fixtures`                              Automatically register fixtures for custom CLI arguments                                                                                                                                                                                                                                                                                                                                Jul 28, 2022    N/A                    pytest (~=7.0)
-   :pypi:`pytest-clld`                                                                                                                                                                                                                                                                                                                                                                                                                              Oct 23, 2024    N/A                    pytest>=3.9
+   :pypi:`pytest-clld`                                      Pytest plugin to simplify testing of clld apps.                                                                                                                                                                                                                                                                                                                                         Nov 15, 2026    5 - Production/Stable  pytest>=9
    :pypi:`pytest-cloud`                                     Distributed tests planner plugin for pytest testing framework.                                                                                                                                                                                                                                                                                                                          Oct 05, 2020    6 - Mature             N/A
    :pypi:`pytest-cloudflare-worker`                         pytest plugin for testing cloudflare workers                                                                                                                                                                                                                                                                                                                                            Mar 30, 2021    4 - Beta               pytest (>=6.0.0)
    :pypi:`pytest-cloudist`                                  Distribute tests to cloud machines without fuss                                                                                                                                                                                                                                                                                                                                         Sep 02, 2022    4 - Beta               pytest (>=7.1.2,<8.0.0)
@@ -369,16 +381,16 @@ This list contains 2180 plugins.
    :pypi:`pytest-cocotb-cov`                                Pytest plugin for measuring HDL coverage.                                                                                                                                                                                                                                                                                                                                               Nov 09, 2025    5 - Production/Stable  pytest
    :pypi:`pytest-cocotb-fusesoc`                            Pytest plugin to integrate FuseSoC with Cocotb.                                                                                                                                                                                                                                                                                                                                         Jan 07, 2026    5 - Production/Stable  pytest
    :pypi:`pytest-cocotb-pyuvm`                              Pytest plugin that enables using pytest as the regression manager for running pyuvm tests.                                                                                                                                                                                                                                                                                              Nov 09, 2025    5 - Production/Stable  pytest
-   :pypi:`pytest-codeblock`                                 Pytest plugin to collect and test code blocks in reStructuredText and Markdown files.                                                                                                                                                                                                                                                                                                   Sep 24, 2026    4 - Beta               pytest
+   :pypi:`pytest-codeblock`                                 Pytest plugin to collect and test code blocks in reStructuredText and Markdown files.                                                                                                                                                                                                                                                                                                   Oct 30, 2026    4 - Beta               pytest
    :pypi:`pytest-codeblocks`                                Test code blocks in your READMEs                                                                                                                                                                                                                                                                                                                                                        Jun 15, 2026    5 - Production/Stable  pytest>=7.0.0
    :pypi:`pytest-codecarbon`                                Pytest plugin for measuring carbon emissions                                                                                                                                                                                                                                                                                                                                            Jun 15, 2022    N/A                    pytest
    :pypi:`pytest-codecheckers`                              pytest plugin to add source code sanity checks (pep8 and friends)                                                                                                                                                                                                                                                                                                                       Feb 13, 2010    N/A                    N/A
-   :pypi:`pytest-codecov`                                   Pytest plugin for uploading pytest-cov results to codecov.io                                                                                                                                                                                                                                                                                                                            Mar 25, 2025    4 - Beta               pytest>=4.6.0
+   :pypi:`pytest-codecov`                                   Pytest plugin for uploading pytest-cov results to codecov.io                                                                                                                                                                                                                                                                                                                            Oct 28, 2026    4 - Beta               pytest>=4.6.0
    :pypi:`pytest-codegen`                                   Automatically create pytest test signatures                                                                                                                                                                                                                                                                                                                                             Aug 23, 2020    2 - Pre-Alpha          N/A
    :pypi:`pytest-codeowners`                                Pytest plugin for selecting tests by GitHub CODEOWNERS.                                                                                                                                                                                                                                                                                                                                 Mar 30, 2022    4 - Beta               pytest (>=6.0.0)
    :pypi:`pytest-codestyle`                                 pytest plugin to run pycodestyle                                                                                                                                                                                                                                                                                                                                                        Mar 23, 2020    3 - Alpha              N/A
    :pypi:`pytest-codex`                                     Test Codex behavior with pytest fixtures, offline record/replay, and pass-rate checks.                                                                                                                                                                                                                                                                                                  Oct 23, 2026    3 - Alpha              pytest>=7
-   :pypi:`pytest-codspeed`                                  Pytest plugin to create CodSpeed benchmarks                                                                                                                                                                                                                                                                                                                                             May 22, 2026    5 - Production/Stable  pytest>=3.8
+   :pypi:`pytest-codspeed`                                  Pytest plugin to create CodSpeed benchmarks                                                                                                                                                                                                                                                                                                                                             Oct 31, 2026    5 - Production/Stable  pytest>=3.8
    :pypi:`pytest-collect-appoint-info`                      set your encoding                                                                                                                                                                                                                                                                                                                                                                       Aug 03, 2023    N/A                    pytest
    :pypi:`pytest-collect-formatter`                         Formatter for pytest collect output                                                                                                                                                                                                                                                                                                                                                     Mar 29, 2021    5 - Production/Stable  N/A
    :pypi:`pytest-collect-formatter2`                        Formatter for pytest collect output                                                                                                                                                                                                                                                                                                                                                     May 31, 2021    5 - Production/Stable  N/A
@@ -411,15 +423,16 @@ This list contains 2180 plugins.
    :pypi:`pytest-cookies`                                   The pytest plugin for your Cookiecutter templates. 🍪                                                                                                                                                                                                                                                                                                                                   Mar 22, 2023    5 - Production/Stable  pytest (>=3.9.0)
    :pypi:`pytest-copie`                                     The pytest plugin for your copier templates 📒                                                                                                                                                                                                                                                                                                                                          Sep 29, 2025    3 - Alpha              pytest
    :pypi:`pytest-copier`                                    A pytest plugin to help testing Copier templates                                                                                                                                                                                                                                                                                                                                        Dec 11, 2023    4 - Beta               pytest>=7.3.2
+   :pypi:`pytest-copilot`                                   Run GitHub Copilot tasks in pytest. Check results with your own assertions.                                                                                                                                                                                                                                                                                                             Nov 19, 2026    4 - Beta               pytest>=9.2.0
    :pypi:`pytest-couchdbkit`                                py.test extension for per-test couchdb databases using couchdbkit                                                                                                                                                                                                                                                                                                                       Apr 17, 2012    N/A                    N/A
    :pypi:`pytest-count`                                     count erros and send email                                                                                                                                                                                                                                                                                                                                                              Jan 12, 2018    4 - Beta               N/A
    :pypi:`pytest-cov`                                       Pytest plugin for measuring coverage.                                                                                                                                                                                                                                                                                                                                                   Mar 21, 2026    5 - Production/Stable  pytest>=7
    :pypi:`pytest-cov-affected`                              Run pytest and report coverage only for git-affected modules.                                                                                                                                                                                                                                                                                                                           May 03, 2026    N/A                    pytest>=8
-   :pypi:`pytest-cov-container`                             Pytest plugin to collect code coverage from applications running inside Docker containers                                                                                                                                                                                                                                                                                               Sep 26, 2026    3 - Alpha              pytest>=9.1.1
+   :pypi:`pytest-cov-container`                             Pytest plugin to collect code coverage from applications running inside Docker containers                                                                                                                                                                                                                                                                                               Nov 14, 2026    3 - Alpha              pytest>=9.1.1
    :pypi:`pytest-cover`                                     Pytest plugin for measuring coverage. Forked from \`pytest-cov\`.                                                                                                                                                                                                                                                                                                                       Aug 01, 2015    5 - Production/Stable  N/A
    :pypi:`pytest-coverage`                                                                                                                                                                                                                                                                                                                                                                                                                          Jun 17, 2015    N/A                    N/A
    :pypi:`pytest-coverage-context`                          Coverage dynamic context support for PyTest, including sub-processes                                                                                                                                                                                                                                                                                                                    Jun 28, 2023    4 - Beta               N/A
-   :pypi:`pytest-coverage-gate`                             A pre-commit hook that enforces a coverage quality gate using coverage.xml and a baseline file                                                                                                                                                                                                                                                                                          Apr 14, 2026    5 - Production/Stable  N/A
+   :pypi:`pytest-coverage-gate`                             A pre-commit hook that enforces a coverage quality gate using coverage.xml and a baseline file                                                                                                                                                                                                                                                                                          Oct 27, 2026    5 - Production/Stable  N/A
    :pypi:`pytest-coverage-impact`                           Sensoria: High-fidelity coverage impact analysis for Python.                                                                                                                                                                                                                                                                                                                            Jan 16, 2026    3 - Alpha              pytest>=7.0.0
    :pypi:`pytest-coveragemarkers`                           Using pytest markers to track functional coverage and filtering of tests                                                                                                                                                                                                                                                                                                                May 15, 2025    N/A                    pytest<8.0.0,>=7.1.2
    :pypi:`pytest-cov-exclude`                               Pytest plugin for excluding tests based on coverage data                                                                                                                                                                                                                                                                                                                                Apr 29, 2016    4 - Beta               pytest (>=2.8.0,<2.9.0); extra == 'dev'
@@ -439,7 +452,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-cricri`                                    A Cricri plugin for pytest.                                                                                                                                                                                                                                                                                                                                                             Jan 27, 2018    N/A                    pytest
    :pypi:`pytest-crontab`                                   add crontab task in crontab                                                                                                                                                                                                                                                                                                                                                             Dec 09, 2019    N/A                    N/A
    :pypi:`pytest-csv`                                       CSV output for pytest.                                                                                                                                                                                                                                                                                                                                                                  Apr 22, 2021    N/A                    pytest (>=6.0)
-   :pypi:`pytest-csv-params`                                Pytest plugin for Test Case Parametrization with CSV files                                                                                                                                                                                                                                                                                                                              Oct 22, 2026    5 - Production/Stable  pytest<10,>=8.3
+   :pypi:`pytest-csv-params`                                Pytest plugin for Test Case Parametrization with CSV files                                                                                                                                                                                                                                                                                                                              Nov 11, 2026    5 - Production/Stable  pytest<10,>=8.3
    :pypi:`pytest-culprit`                                   Find the last Git commit where a pytest test started failing                                                                                                                                                                                                                                                                                                                            May 15, 2025    N/A                    N/A
    :pypi:`pytest-curio`                                     Pytest support for curio.                                                                                                                                                                                                                                                                                                                                                               Oct 06, 2024    N/A                    pytest
    :pypi:`pytest-curl-report`                               pytest plugin to generate curl command line report                                                                                                                                                                                                                                                                                                                                      Dec 11, 2016    4 - Beta               N/A
@@ -457,10 +470,10 @@ This list contains 2180 plugins.
    :pypi:`pytest-dash`                                      pytest fixtures to run dash applications.                                                                                                                                                                                                                                                                                                                                               Mar 18, 2019    N/A                    N/A
    :pypi:`pytest-dashboard`                                                                                                                                                                                                                                                                                                                                                                                                                         Jun 02, 2025    N/A                    pytest<8.0.0,>=7.4.3
    :pypi:`pytest-data`                                      Useful functions for managing data for pytest fixtures                                                                                                                                                                                                                                                                                                                                  Nov 01, 2016    5 - Production/Stable  N/A
-   :pypi:`pytest-databases`                                 Reusable database fixtures for any and all databases.                                                                                                                                                                                                                                                                                                                                   May 23, 2026    4 - Beta               pytest
+   :pypi:`pytest-databases`                                 Reusable database fixtures for any and all databases.                                                                                                                                                                                                                                                                                                                                   Nov 12, 2026    4 - Beta               pytest
    :pypi:`pytest-databricks`                                Pytest plugin for remote Databricks notebooks testing                                                                                                                                                                                                                                                                                                                                   Jul 29, 2020    N/A                    pytest
-   :pypi:`pytest-databricks-lakeflow`                       Run Lakeflow Jobs from a Databricks Asset Bundle as throwaway jobs inside pytest tests.                                                                                                                                                                                                                                                                                                 Oct 21, 2026    4 - Beta               pytest>=8
-   :pypi:`pytest-datadir`                                   pytest plugin for test data directories and files                                                                                                                                                                                                                                                                                                                                       Jul 30, 2025    5 - Production/Stable  pytest>=7.0
+   :pypi:`pytest-databricks-lakeflow`                       Run Lakeflow Jobs from a Databricks Asset Bundle as throwaway jobs inside pytest tests.                                                                                                                                                                                                                                                                                                 Nov 20, 2026    4 - Beta               pytest>=8
+   :pypi:`pytest-datadir`                                   pytest plugin for test data directories and files                                                                                                                                                                                                                                                                                                                                       Nov 03, 2026    5 - Production/Stable  pytest>=7.0
    :pypi:`pytest-datadir-mgr`                               Manager for test data: downloads, artifact caching, and a tmpdir context.                                                                                                                                                                                                                                                                                                               Apr 06, 2023    5 - Production/Stable  pytest (>=7.1)
    :pypi:`pytest-datadir-ng`                                Fixtures for pytest allowing test functions/methods to easily retrieve test resources from the local filesystem.                                                                                                                                                                                                                                                                        Dec 25, 2019    5 - Production/Stable  pytest
    :pypi:`pytest-datadir-nng`                               Fixtures for pytest allowing test functions/methods to easily retrieve test resources from the local filesystem.                                                                                                                                                                                                                                                                        Nov 09, 2022    5 - Production/Stable  pytest (>=7.0.0,<8.0.0)
@@ -472,7 +485,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-datafixtures`                              Data fixtures for pytest made simple.                                                                                                                                                                                                                                                                                                                                                   May 15, 2025    5 - Production/Stable  N/A
    :pypi:`pytest-data-from-files`                           pytest plugin to provide data from files loaded automatically                                                                                                                                                                                                                                                                                                                           Oct 13, 2021    4 - Beta               pytest
    :pypi:`pytest-dataguard`                                 Data validation and integrity testing for your datasets using pytest.                                                                                                                                                                                                                                                                                                                   Oct 08, 2025    N/A                    pytest>=8.4.2
-   :pypi:`pytest-data-loader`                               Pytest plugin for loading test data for data-driven testing (DDT)                                                                                                                                                                                                                                                                                                                       Oct 02, 2026    4 - Beta               pytest<10,>=7.0.0
+   :pypi:`pytest-data-loader`                               Pytest plugin for loading test data for data-driven testing (DDT)                                                                                                                                                                                                                                                                                                                       Nov 04, 2026    4 - Beta               pytest<10,>=7.0.0
    :pypi:`pytest-dataplugin`                                A pytest plugin for managing an archive of test data.                                                                                                                                                                                                                                                                                                                                   Sep 16, 2017    1 - Planning           N/A
    :pypi:`pytest-datarecorder`                              A py.test plugin recording and comparing test output.                                                                                                                                                                                                                                                                                                                                   Jul 31, 2024    5 - Production/Stable  pytest
    :pypi:`pytest-dataset`                                   Plugin for loading different datasets for pytest by prefix from json or yaml files                                                                                                                                                                                                                                                                                                      Sep 01, 2023    5 - Production/Stable  N/A
@@ -487,24 +500,27 @@ This list contains 2180 plugins.
    :pypi:`pytest-dbt-conventions`                           A pytest plugin for linting a dbt project's conventions                                                                                                                                                                                                                                                                                                                                 Mar 02, 2022    N/A                    pytest (>=6.2.5,<7.0.0)
    :pypi:`pytest-dbt-core`                                  Pytest extension for dbt.                                                                                                                                                                                                                                                                                                                                                               Jun 04, 2024    N/A                    pytest>=6.2.5; extra == "test"
    :pypi:`pytest-dbt-duckdb`                                Fearless testing for dbt models, powered by DuckDB.                                                                                                                                                                                                                                                                                                                                     Aug 25, 2026    4 - Beta               pytest>=8.3.4
+   :pypi:`pytest-dbt-macros`                                Unit-test dbt macros (Jinja) with pytest, without dbt-core, an adapter, profiles.yml or a database.                                                                                                                                                                                                                                                                                     Nov 03, 2026    N/A                    pytest>=7
    :pypi:`pytest-dbt-postgres`                              Pytest tooling to unittest DBT & Postgres models                                                                                                                                                                                                                                                                                                                                        Sep 03, 2024    N/A                    pytest<9.0.0,>=8.3.2
    :pypi:`pytest-dbus-notification`                         D-BUS notifications for pytest results.                                                                                                                                                                                                                                                                                                                                                 Mar 05, 2014    5 - Production/Stable  N/A
    :pypi:`pytest-dbx`                                       Pytest plugin to run unit tests for dbx (Databricks CLI extensions) related code                                                                                                                                                                                                                                                                                                        Nov 29, 2022    N/A                    pytest (>=7.1.3,<8.0.0)
    :pypi:`pytest-dc`                                        Manages Docker containers during your integration tests                                                                                                                                                                                                                                                                                                                                 Aug 16, 2023    5 - Production/Stable  pytest >=3.3
-   :pypi:`pytest-deadfixtures`                              A simple plugin to list unused fixtures in pytest                                                                                                                                                                                                                                                                                                                                       Jan 15, 2026    5 - Production/Stable  pytest>=7.0.0
-   :pypi:`pytest-deck`                                      Interactive browser dashboard for pytest                                                                                                                                                                                                                                                                                                                                                Sep 04, 2026    N/A                    pytest>=8.0
-   :pypi:`pytest-deduplicate`                               Identifies duplicate unit tests                                                                                                                                                                                                                                                                                                                                                         Aug 12, 2023    4 - Beta               pytest
+   :pypi:`pytest-deadfixtures`                              A simple plugin to list unused fixtures in pytest                                                                                                                                                                                                                                                                                                                                       Oct 29, 2026    5 - Production/Stable  pytest>=9.0
+   :pypi:`pytest-deck`                                      Interactive browser dashboard for pytest                                                                                                                                                                                                                                                                                                                                                Nov 18, 2026    N/A                    pytest>=8.0
+   :pypi:`pytest_deduplicate`                               Reports observed test coverage overlap with optional stability and mutation checks                                                                                                                                                                                                                                                                                                      Nov 28, 2026    4 - Beta               pytest>=7.4.4
    :pypi:`pytest-deepassert`                                A pytest plugin for enhanced assertion reporting with detailed diffs                                                                                                                                                                                                                                                                                                                    Nov 04, 2025    3 - Alpha              pytest>=7.0.0
    :pypi:`pytest-deepcov`                                   deepcov                                                                                                                                                                                                                                                                                                                                                                                 Mar 30, 2021    N/A                    N/A
    :pypi:`pytest_defer`                                     A 'defer' fixture for pytest                                                                                                                                                                                                                                                                                                                                                            Nov 13, 2024    N/A                    pytest>=8.3
    :pypi:`pytest-delta`                                     Run only tests impacted by your code changes (delta-based selection) for pytest.                                                                                                                                                                                                                                                                                                        Feb 12, 2026    4 - Beta               pytest<10.0.0,>=9.0.2
    :pypi:`pytest-deltatest`                                 Run only the tests affected by your code changes.                                                                                                                                                                                                                                                                                                                                       Jul 12, 2026    3 - Alpha              pytest>=7.0.0
    :pypi:`pytest-demo-plugin`                               pytest示例插件                                                                                                                                                                                                                                                                                                                                                                          May 15, 2021    N/A                    N/A
+   :pypi:`pytest-denpex`                                    Pytest plugin for automatic GPU, CUDA, PyTorch, NCCL, and vLLM test failure root-cause analysis with Denpex.                                                                                                                                                                                                                                                                            Nov 19, 2026    4 - Beta               N/A
    :pypi:`pytest-dependency`                                Manage dependencies of tests                                                                                                                                                                                                                                                                                                                                                            Feb 15, 2026    4 - Beta               N/A
    :pypi:`pytest-depends`                                   Tests that depend on other tests                                                                                                                                                                                                                                                                                                                                                        Apr 05, 2020    5 - Production/Stable  pytest (>=3)
-   :pypi:`pytest-depends-on`                                A Python package for managing test dependencies in pytest.                                                                                                                                                                                                                                                                                                                              Oct 20, 2026    5 - Production/Stable  pytest>=9.0.1
+   :pypi:`pytest-depends-on`                                A Python package for managing test dependencies in pytest.                                                                                                                                                                                                                                                                                                                              Nov 22, 2026    5 - Production/Stable  pytest>=9.0.1
    :pypi:`pytest-depper`                                    Smart test selection based on AST-level code dependency analysis                                                                                                                                                                                                                                                                                                                        Oct 23, 2025    4 - Beta               pytest>=7.0.0
    :pypi:`pytest-deprecate`                                 Mark tests as testing a deprecated feature with a warning note.                                                                                                                                                                                                                                                                                                                         Jul 01, 2019    N/A                    N/A
+   :pypi:`pytest-deprecation-radar`                         See every deprecation your code depends on, grouped by library, before the upgrade breaks it.                                                                                                                                                                                                                                                                                           Oct 29, 2026    4 - Beta               pytest>=7.0
    :pypi:`pytest-deprecator`                                A simple plugin to use with pytest                                                                                                                                                                                                                                                                                                                                                      Dec 02, 2024    4 - Beta               pytest>=6.2.0
    :pypi:`pytest-describe`                                  Describe-style plugin for pytest                                                                                                                                                                                                                                                                                                                                                        Jun 12, 2026    5 - Production/Stable  pytest<10,>=7
    :pypi:`pytest-describe-beautifully`                      Beautiful terminal and HTML output for pytest-describe.                                                                                                                                                                                                                                                                                                                                 Jan 28, 2026    4 - Beta               pytest>=7.0
@@ -522,7 +538,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-diff-selector`                             Get tests affected by code changes (using git)                                                                                                                                                                                                                                                                                                                                          Feb 24, 2022    4 - Beta               pytest (>=6.2.2) ; extra == 'all'
    :pypi:`pytest-difftest`                                  Blazingly fast test selection for pytest - only run tests affected by your changes (Rust-powered)                                                                                                                                                                                                                                                                                       Feb 23, 2026    3 - Alpha              pytest>=7.0
    :pypi:`pytest-difido`                                    PyTest plugin for generating Difido reports                                                                                                                                                                                                                                                                                                                                             Oct 23, 2022    4 - Beta               pytest (>=4.0.0)
-   :pypi:`pytest-digline`                                   Gate a pytest run on a digline comparison: one row per check, against the baseline committed in your repo.                                                                                                                                                                                                                                                                              Oct 21, 2026    3 - Alpha              pytest>=8.0
+   :pypi:`pytest-digline`                                   Gate a pytest run on a digline comparison: one row per check, against the baseline committed in your repo.                                                                                                                                                                                                                                                                              Nov 10, 2026    3 - Alpha              pytest>=8.0
    :pypi:`pytest-directives`                                Control your tests flow                                                                                                                                                                                                                                                                                                                                                                 Aug 11, 2025    3 - Alpha              pytest
    :pypi:`pytest-dir-equal`                                 pytest-dir-equals is a pytest plugin providing helpers to assert directories equality allowing golden testing                                                                                                                                                                                                                                                                           Dec 11, 2023    4 - Beta               pytest>=7.3.2
    :pypi:`pytest-dirty`                                     Static import analysis for thrifty testing.                                                                                                                                                                                                                                                                                                                                             Jun 08, 2025    3 - Alpha              pytest>=8.2; extra == "dev"
@@ -536,11 +552,11 @@ This list contains 2180 plugins.
    :pypi:`pytest-ditto-polars`                              pytest-ditto plugin for polars DataFrame snapshots.                                                                                                                                                                                                                                                                                                                                     Oct 07, 2026    5 - Production/Stable  N/A
    :pypi:`pytest-ditto-pyarrow`                             pytest-ditto plugin for pyarrow table snapshots.                                                                                                                                                                                                                                                                                                                                        Oct 07, 2026    5 - Production/Stable  N/A
    :pypi:`pytest-django`                                    A Django plugin for pytest.                                                                                                                                                                                                                                                                                                                                                             Aug 10, 2026    5 - Production/Stable  pytest>=7.0.0
-   :pypi:`pytest-django-admin-kit`                          A pytest toolkit for writing conscious tests against the Django admin.                                                                                                                                                                                                                                                                                                                  Oct 13, 2026    5 - Production/Stable  pytest>=7.0
+   :pypi:`pytest-django-admin-kit`                          Pytest plugin for testing the Django admin in a real browser, with plain asserts.                                                                                                                                                                                                                                                                                                       Nov 25, 2026    5 - Production/Stable  pytest>=7.0
    :pypi:`pytest-django-ahead`                              A Django plugin for pytest.                                                                                                                                                                                                                                                                                                                                                             Oct 27, 2016    5 - Production/Stable  pytest (>=2.9)
-   :pypi:`pytest-djangoapp`                                 Nice pytest plugin to help you with Django pluggable application testing.                                                                                                                                                                                                                                                                                                               Apr 25, 2026    5 - Production/Stable  pytest
-   :pypi:`pytest-django-asyncio`                            Temporary pytest plugin backport for async Django DB fixture handling.                                                                                                                                                                                                                                                                                                                  Mar 26, 2026    4 - Beta               pytest>=8.0
-   :pypi:`pytest-django-autocheck`                          zero-config pytest plugin that runs generic safety checks on any Django project.                                                                                                                                                                                                                                                                                                        Aug 29, 2026    3 - Alpha              pytest>=8.0
+   :pypi:`pytest-djangoapp`                                 Nice pytest plugin to help you with Django pluggable application testing.                                                                                                                                                                                                                                                                                                               Nov 14, 2026    5 - Production/Stable  pytest
+   :pypi:`pytest-django-asyncio`                            Temporary pytest plugin backport for async Django DB fixture handling.                                                                                                                                                                                                                                                                                                                  Nov 05, 2026    4 - Beta               pytest>=8.2
+   :pypi:`pytest-django-autocheck`                          zero-config pytest plugin that runs generic safety checks on any Django project.                                                                                                                                                                                                                                                                                                        Nov 28, 2026    3 - Alpha              pytest>=8.0
    :pypi:`pytest-django-cache-xdist`                        A djangocachexdist plugin for pytest                                                                                                                                                                                                                                                                                                                                                    May 12, 2020    4 - Beta               N/A
    :pypi:`pytest-django-casperjs`                           Integrate CasperJS with your django tests as a pytest fixture.                                                                                                                                                                                                                                                                                                                          Mar 15, 2015    2 - Pre-Alpha          N/A
    :pypi:`pytest-django-class`                              A pytest plugin for running django in class-scoped fixtures                                                                                                                                                                                                                                                                                                                             Aug 08, 2023    4 - Beta               N/A
@@ -603,7 +619,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-draw`                                      Pytest plugin for randomly selecting a specific number of tests                                                                                                                                                                                                                                                                                                                         Mar 21, 2023    3 - Alpha              pytest
    :pypi:`pytest-drf`                                       A Django REST framework plugin for pytest.                                                                                                                                                                                                                                                                                                                                              Aug 27, 2026    5 - Production/Stable  pytest>=3.7
    :pypi:`pytest-drift`                                     Pytest plugin for regression testing via branch comparison                                                                                                                                                                                                                                                                                                                              Jul 14, 2026    N/A                    pytest>=7.0
-   :pypi:`pytest-drill-sergeant`                            A pytest plugin that enforces test quality standards through automatic marker detection and AAA structure validation                                                                                                                                                                                                                                                                    Feb 20, 2026    4 - Beta               pytest>=7.0.0
+   :pypi:`pytest-drill-sergeant`                            A pytest plugin that enforces test quality standards through automatic marker detection and AAA structure validation                                                                                                                                                                                                                                                                    Nov 20, 2026    4 - Beta               pytest>=7.0.0
    :pypi:`pytest-drivings`                                  Tool to allow webdriver automation to be ran locally or remotely                                                                                                                                                                                                                                                                                                                        Jan 13, 2021    N/A                    N/A
    :pypi:`pytest-drop-dup-tests`                            A Pytest plugin to drop duplicated tests during collection                                                                                                                                                                                                                                                                                                                              Mar 04, 2024    5 - Production/Stable  pytest >=7
    :pypi:`pytest-dryci`                                     Test caching plugin for pytest                                                                                                                                                                                                                                                                                                                                                          Sep 27, 2024    4 - Beta               N/A
@@ -611,11 +627,12 @@ This list contains 2180 plugins.
    :pypi:`pytest-dsl`                                       A DSL testing framework based on pytest                                                                                                                                                                                                                                                                                                                                                 Sep 18, 2026    N/A                    pytest>=7.0.0
    :pypi:`pytest-dsl-ssh`                                   SSH/SFTP关键字插件，为pytest-dsl提供SSH和SFTP操作能力                                                                                                                                                                                                                                                                                                                                   Jul 25, 2025    4 - Beta               pytest>=7.0.0
    :pypi:`pytest-dsl-ui`                                    Playwright-based UI automation keywords for pytest-dsl framework                                                                                                                                                                                                                                                                                                                        Jun 05, 2026    N/A                    pytest>=7.0.0; extra == "dev"
-   :pypi:`pytest-duckdb`                                    pytest plugin for SQL pipeline testing with DuckDB — load fixtures, run queries, snapshot results                                                                                                                                                                                                                                                                                       May 10, 2026    3 - Alpha              pytest>=7.0
+   :pypi:`pytest-dst-vectors`                               pytest plugin: parametrize tests over DST gap, overlap and normal local times (dst-test-vectors). Offline, MIT.                                                                                                                                                                                                                                                                         Nov 27, 2026    N/A                    pytest>=7
+   :pypi:`pytest-duckdb`                                    pytest plugin for SQL pipeline testing with DuckDB — load fixtures, run queries, snapshot results                                                                                                                                                                                                                                                                                       Nov 11, 2026    3 - Alpha              pytest>=7.0
    :pypi:`pytest-dummynet`                                  A py.test plugin providing access to a dummynet.                                                                                                                                                                                                                                                                                                                                        Dec 15, 2021    5 - Production/Stable  pytest
    :pypi:`pytest-dump2json`                                 A pytest plugin for dumping test results to json.                                                                                                                                                                                                                                                                                                                                       Jun 29, 2015    N/A                    N/A
    :pypi:`pytest-duration-insights`                                                                                                                                                                                                                                                                                                                                                                                                                 Jul 15, 2024    N/A                    N/A
-   :pypi:`pytest-durations`                                 Pytest plugin reporting fixtures and test functions execution time.                                                                                                                                                                                                                                                                                                                     Oct 24, 2026    5 - Production/Stable  pytest>=7.0; python_version < "3.13"
+   :pypi:`pytest-durations`                                 Pytest plugin reporting fixtures and test functions execution time.                                                                                                                                                                                                                                                                                                                     Nov 17, 2026    5 - Production/Stable  pytest>=7.0; python_version < "3.13"
    :pypi:`pytest-dynamic-parameterize`                      A pytest plugin to dynamically parameterize tests based on external data sources.                                                                                                                                                                                                                                                                                                       May 27, 2026    5 - Production/Stable  pytest>=9.0.1
    :pypi:`pytest-dynamicrerun`                              A pytest plugin to rerun tests dynamically based off of test outcome and output.                                                                                                                                                                                                                                                                                                        Aug 15, 2020    4 - Beta               N/A
    :pypi:`pytest-dynamodb`                                  DynamoDB fixtures for pytest                                                                                                                                                                                                                                                                                                                                                            Oct 06, 2026    5 - Production/Stable  pytest>=8.4.0
@@ -631,26 +648,26 @@ This list contains 2180 plugins.
    :pypi:`pytest-egg`                                       A pytest plugin that prints egg ascii art at the end of a test run.                                                                                                                                                                                                                                                                                                                     Apr 17, 2026    N/A                    pytest>=7.0
    :pypi:`pytest-ekstazi`                                   Pytest plugin to select test using Ekstazi algorithm                                                                                                                                                                                                                                                                                                                                    Sep 10, 2022    N/A                    pytest
    :pypi:`pytest-elastic-reporter`                                                                                                                                                                                                                                                                                                                                                                                                                  Mar 13, 2026    N/A                    pytest>=7.0
-   :pypi:`pytest-elasticsearch`                             Elasticsearch fixtures and fixture factories for Pytest.                                                                                                                                                                                                                                                                                                                                Oct 10, 2026    5 - Production/Stable  pytest>=8.4.0
+   :pypi:`pytest-elasticsearch`                             Elasticsearch fixtures and fixture factories for Pytest.                                                                                                                                                                                                                                                                                                                                Nov 10, 2026    5 - Production/Stable  pytest>=8.4.0
    :pypi:`pytest-elasticsearch-test`                        Elasticsearch fixtures and fixture factories for Pytest.                                                                                                                                                                                                                                                                                                                                Apr 20, 2025    5 - Production/Stable  pytest>=7.0
    :pypi:`pytest-elegant`                                   A pytest plugin that provides elegant, beautiful test output                                                                                                                                                                                                                                                                                                                            Apr 13, 2026    4 - Beta               pytest>=7.0.0
    :pypi:`pytest-elements`                                  Tool to help automate user interfaces                                                                                                                                                                                                                                                                                                                                                   Jan 13, 2021    N/A                    pytest (>=5.4,<6.0)
    :pypi:`pytest-eliot`                                     An eliot plugin for pytest.                                                                                                                                                                                                                                                                                                                                                             Aug 31, 2022    1 - Planning           pytest (>=5.4.0)
    :pypi:`pytest-elk-reporter`                              A simple plugin to use with pytest                                                                                                                                                                                                                                                                                                                                                      Jul 25, 2024    4 - Beta               pytest>=3.5.0
    :pypi:`pytest-email`                                     Send execution result email                                                                                                                                                                                                                                                                                                                                                             Jul 08, 2020    N/A                    pytest
-   :pypi:`pytest-embedded`                                  A pytest plugin that designed for embedded testing.                                                                                                                                                                                                                                                                                                                                     Aug 31, 2026    5 - Production/Stable  pytest>=7.0
-   :pypi:`pytest-embedded-arduino`                          Make pytest-embedded plugin work with Arduino.                                                                                                                                                                                                                                                                                                                                          Aug 31, 2026    5 - Production/Stable  N/A
-   :pypi:`pytest-embedded-arduino-cli`                      A pytest plugin to test Arduino projects using pytest-embedded and arduino-cli                                                                                                                                                                                                                                                                                                          Oct 24, 2026    N/A                    pytest>=8
-   :pypi:`pytest-embedded-arduino-cli-ch32rv`               pytest-embedded-arduino-cli plugin for CH32 boards flashed by ch32rv: the ch32rv path, the OEP probe host, and the DUT's UART on the probe                                                                                                                                                                                                                                              Oct 22, 2026    4 - Beta               pytest>=8
-   :pypi:`pytest-embedded-espemu`                           Make pytest-embedded plugin work with esp-emu.                                                                                                                                                                                                                                                                                                                                          Aug 31, 2026    4 - Beta               N/A
-   :pypi:`pytest-embedded-idf`                              Make pytest-embedded plugin work with ESP-IDF.                                                                                                                                                                                                                                                                                                                                          Aug 31, 2026    5 - Production/Stable  N/A
-   :pypi:`pytest-embedded-jtag`                             Make pytest-embedded plugin work with JTAG.                                                                                                                                                                                                                                                                                                                                             Aug 31, 2026    5 - Production/Stable  N/A
-   :pypi:`pytest-embedded-nuttx`                            Make pytest-embedded plugin work with NuttX.                                                                                                                                                                                                                                                                                                                                            Aug 31, 2026    5 - Production/Stable  N/A
-   :pypi:`pytest-embedded-qemu`                             Make pytest-embedded plugin work with QEMU.                                                                                                                                                                                                                                                                                                                                             Aug 31, 2026    5 - Production/Stable  N/A
-   :pypi:`pytest-embedded-serial`                           Make pytest-embedded plugin work with Serial.                                                                                                                                                                                                                                                                                                                                           Aug 31, 2026    5 - Production/Stable  N/A
-   :pypi:`pytest-embedded-serial-esp`                       Make pytest-embedded plugin work with Espressif target boards.                                                                                                                                                                                                                                                                                                                          Aug 31, 2026    5 - Production/Stable  N/A
-   :pypi:`pytest-embedded-wireskein`                        pytest-embedded plugin: record logic-analyzer captures per test with WireSkein and fail the test when a waveform check fails                                                                                                                                                                                                                                                            Sep 30, 2026    4 - Beta               pytest>=8
-   :pypi:`pytest-embedded-wokwi`                            Make pytest-embedded plugin work with the Wokwi CLI.                                                                                                                                                                                                                                                                                                                                    Aug 31, 2026    5 - Production/Stable  N/A
+   :pypi:`pytest-embedded`                                  A pytest plugin that designed for embedded testing.                                                                                                                                                                                                                                                                                                                                     Nov 25, 2026    5 - Production/Stable  pytest>=7.0
+   :pypi:`pytest-embedded-arduino`                          Make pytest-embedded plugin work with Arduino.                                                                                                                                                                                                                                                                                                                                          Nov 25, 2026    5 - Production/Stable  N/A
+   :pypi:`pytest-embedded-arduino-cli`                      A pytest plugin to test Arduino projects using pytest-embedded and arduino-cli                                                                                                                                                                                                                                                                                                          Nov 13, 2026    N/A                    pytest>=8
+   :pypi:`pytest-embedded-arduino-cli-ch32rv`               pytest-embedded-arduino-cli plugin for CH32 boards flashed by ch32rv: the ch32rv path, the DUT's UART through a WCH-Link, and the WCH-Link's device lock                                                                                                                                                                                                                                Nov 13, 2026    4 - Beta               pytest>=8
+   :pypi:`pytest-embedded-espemu`                           Make pytest-embedded plugin work with esp-emu.                                                                                                                                                                                                                                                                                                                                          Nov 25, 2026    4 - Beta               N/A
+   :pypi:`pytest-embedded-idf`                              Make pytest-embedded plugin work with ESP-IDF.                                                                                                                                                                                                                                                                                                                                          Nov 25, 2026    5 - Production/Stable  N/A
+   :pypi:`pytest-embedded-jtag`                             Make pytest-embedded plugin work with JTAG.                                                                                                                                                                                                                                                                                                                                             Nov 25, 2026    5 - Production/Stable  N/A
+   :pypi:`pytest-embedded-nuttx`                            Make pytest-embedded plugin work with NuttX.                                                                                                                                                                                                                                                                                                                                            Nov 25, 2026    5 - Production/Stable  N/A
+   :pypi:`pytest-embedded-qemu`                             Make pytest-embedded plugin work with QEMU.                                                                                                                                                                                                                                                                                                                                             Nov 25, 2026    5 - Production/Stable  N/A
+   :pypi:`pytest-embedded-serial`                           Make pytest-embedded plugin work with Serial.                                                                                                                                                                                                                                                                                                                                           Nov 25, 2026    5 - Production/Stable  N/A
+   :pypi:`pytest-embedded-serial-esp`                       Make pytest-embedded plugin work with Espressif target boards.                                                                                                                                                                                                                                                                                                                          Nov 25, 2026    5 - Production/Stable  N/A
+   :pypi:`pytest-embedded-wireskein`                        pytest-embedded plugin: record logic-analyzer captures per test with WireSkein and fail the test when a waveform check fails                                                                                                                                                                                                                                                            Nov 22, 2026    4 - Beta               pytest>=8
+   :pypi:`pytest-embedded-wokwi`                            Make pytest-embedded plugin work with the Wokwi CLI.                                                                                                                                                                                                                                                                                                                                    Nov 25, 2026    5 - Production/Stable  N/A
    :pypi:`pytest-embrace`                                   💝  Dataclasses-as-tests. Describe the runtime once and multiply coverage with no boilerplate.                                                                                                                                                                                                                                                                                          Mar 25, 2023    N/A                    pytest (>=7.0,<8.0)
    :pypi:`pytest-emoji`                                     A pytest plugin that adds emojis to your test result report                                                                                                                                                                                                                                                                                                                             Feb 19, 2019    4 - Beta               pytest (>=4.2.1)
    :pypi:`pytest-emoji-output`                              Pytest plugin to represent test output with emoji support                                                                                                                                                                                                                                                                                                                               Apr 09, 2023    4 - Beta               pytest (==7.0.1)
@@ -661,7 +678,7 @@ This list contains 2180 plugins.
    :pypi:`pytest_energy_reporter`                           An energy estimation reporter for pytest                                                                                                                                                                                                                                                                                                                                                Mar 28, 2024    3 - Alpha              pytest<9.0.0,>=8.1.1
    :pypi:`pytest-enhanced-reports`                          Enhanced test reports for pytest                                                                                                                                                                                                                                                                                                                                                        Dec 15, 2022    N/A                    N/A
    :pypi:`pytest-enhancements`                              Improvements for pytest (rejected upstream)                                                                                                                                                                                                                                                                                                                                             Oct 30, 2019    4 - Beta               N/A
-   :pypi:`pytest-env`                                       pytest plugin that allows you to add environment variables.                                                                                                                                                                                                                                                                                                                             Oct 18, 2026    5 - Production/Stable  pytest>=9.1.1
+   :pypi:`pytest-env`                                       Set environment variables for pytest sessions.                                                                                                                                                                                                                                                                                                                                          Nov 23, 2026    5 - Production/Stable  pytest>=9.1.1
    :pypi:`pytest-envfiles`                                  A py.test plugin that parses environment files before running tests                                                                                                                                                                                                                                                                                                                     Oct 08, 2015    3 - Alpha              N/A
    :pypi:`pytest-env-info`                                  Push information about the running pytest into envvars                                                                                                                                                                                                                                                                                                                                  Nov 25, 2017    4 - Beta               pytest (>=3.1.1)
    :pypi:`pytest-environment`                               Pytest Environment                                                                                                                                                                                                                                                                                                                                                                      Mar 17, 2024    1 - Planning           N/A
@@ -669,7 +686,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-envvars`                                   Pytest plugin to validate use of envvars on your tests                                                                                                                                                                                                                                                                                                                                  Jun 13, 2020    5 - Production/Stable  pytest (>=3.0.0)
    :pypi:`pytest-envx`                                      Pytest plugin for managing environment variables with interpolation and .env file support.                                                                                                                                                                                                                                                                                              Jun 28, 2025    4 - Beta               pytest>=8.4.1
    :pypi:`pytest-env-yaml`                                                                                                                                                                                                                                                                                                                                                                                                                          Apr 02, 2019    N/A                    N/A
-   :pypi:`pytest-eo`                                        pytest --eo: strict style gate over ruff, mypy --strict and pyeo                                                                                                                                                                                                                                                                                                                        Oct 22, 2026    N/A                    pytest>=8
+   :pypi:`pytest-eo`                                        pytest --eo: strict style gate over ruff, mypy --strict and pyeo                                                                                                                                                                                                                                                                                                                        Oct 27, 2026    N/A                    pytest>=8
    :pypi:`pytest-ephemeral-container`                       Spawn epehemeral containers in pytest                                                                                                                                                                                                                                                                                                                                                   Apr 14, 2026    N/A                    pytest
    :pypi:`pytest-eradicate`                                 pytest plugin to check for commented out code                                                                                                                                                                                                                                                                                                                                           Sep 08, 2020    N/A                    pytest (>=2.4.2)
    :pypi:`pytest_erp`                                       py.test plugin to send test info to report portal dynamically                                                                                                                                                                                                                                                                                                                           Jan 13, 2015    N/A                    N/A
@@ -686,6 +703,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-evidence-mcp`                              MCP server that gives access to structured evidence regarding pytest test failures.                                                                                                                                                                                                                                                                                                     Aug 29, 2026    3 - Alpha              pytest>=8.0.0; extra == "dev"
    :pypi:`pytest_evm`                                       The testing package containing tools to test Web3-based projects                                                                                                                                                                                                                                                                                                                        Sep 23, 2024    4 - Beta               pytest<9.0.0,>=8.1.1
    :pypi:`pytest_exact_fixtures`                            Parse queries in Lucene and Elasticsearch syntaxes                                                                                                                                                                                                                                                                                                                                      Feb 04, 2019    N/A                    N/A
+   :pypi:`pytest-exam`                                      pytest plugin to grade student code against a solution                                                                                                                                                                                                                                                                                                                                  Nov 21, 2026    N/A                    pytest<10,>=9
    :pypi:`pytest-examples`                                  Pytest plugin for testing examples in docstrings and markdown files.                                                                                                                                                                                                                                                                                                                    May 06, 2025    N/A                    pytest>=7
    :pypi:`pytest-exasol-backend`                                                                                                                                                                                                                                                                                                                                                                                                                    Jul 13, 2026    N/A                    pytest<10,>=9
    :pypi:`pytest-exasol-benchmark`                                                                                                                                                                                                                                                                                                                                                                                                                  Jul 24, 2026    N/A                    pytest<10.0.0,>=9.1.1
@@ -699,7 +717,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-exec-core`                                 Core execution engine for an HTTP-triggered pytest runner: output parsing, failure summarisation and full exception-chain reporting, test input provisioning, and command assembly.                                                                                                                                                                                                     Sep 23, 2026    4 - Beta               N/A
    :pypi:`pytest-executable`                                pytest plugin for testing executables                                                                                                                                                                                                                                                                                                                                                   Oct 07, 2023    N/A                    pytest <8,>=5
    :pypi:`pytest-execution-timer`                           A timer for the phases of Pytest's execution.                                                                                                                                                                                                                                                                                                                                           Dec 24, 2021    4 - Beta               N/A
-   :pypi:`pytest-exit-code`                                 A pytest plugin that overrides the built-in exit codes to retain more information about the test results.                                                                                                                                                                                                                                                                               May 06, 2024    4 - Beta               pytest>=6.2.0
+   :pypi:`pytest-exit-code`                                 A pytest plugin that overrides the built-in exit codes to retain more information about the test results.                                                                                                                                                                                                                                                                               Nov 25, 2026    4 - Beta               pytest>=7.0
    :pypi:`pytest-exit-status`                               Enhance.                                                                                                                                                                                                                                                                                                                                                                                Jan 25, 2025    N/A                    pytest>=8.0.0
    :pypi:`pytest-expect`                                    py.test plugin to store test expectations and mark tests based on them                                                                                                                                                                                                                                                                                                                  Apr 21, 2016    4 - Beta               N/A
    :pypi:`pytest-expectdir`                                 A pytest plugin to provide initial/expected directories, and check a test transforms the initial directory to the expected one                                                                                                                                                                                                                                                          Mar 19, 2023    5 - Production/Stable  pytest (>=5.0)
@@ -714,7 +732,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-explorer`                                  terminal ui for exploring and running tests                                                                                                                                                                                                                                                                                                                                             Aug 01, 2023    N/A                    N/A
    :pypi:`pytest-ext`                                       pytest plugin for automation test                                                                                                                                                                                                                                                                                                                                                       Mar 31, 2024    N/A                    pytest>=5.3
    :pypi:`pytest-extended-data`                             Pytest fixtures and assertions for projects using extended-data                                                                                                                                                                                                                                                                                                                         Oct 07, 2026    4 - Beta               pytest>=9.0.3
-   :pypi:`pytest-extended-mock`                             a pytest extension for easy mock setup                                                                                                                                                                                                                                                                                                                                                  Mar 12, 2025    N/A                    pytest<9.0.0,>=8.3.5
+   :pypi:`pytest-extended-mock`                             a pytest extension for easy mock setup                                                                                                                                                                                                                                                                                                                                                  Nov 07, 2026    N/A                    N/A
    :pypi:`pytest-extensions`                                A collection of helpers for pytest to ease testing                                                                                                                                                                                                                                                                                                                                      Aug 17, 2022    4 - Beta               pytest ; extra == 'testing'
    :pypi:`pytest-external-blockers`                         a special outcome for tests that are blocked for external reasons                                                                                                                                                                                                                                                                                                                       Oct 05, 2021    N/A                    pytest
    :pypi:`pytest_extra`                                     Some helpers for writing tests with pytest.                                                                                                                                                                                                                                                                                                                                             Aug 14, 2014    N/A                    N/A
@@ -727,12 +745,13 @@ This list contains 2180 plugins.
    :pypi:`pytest-factoryboy-state`                          Simple factoryboy random state management                                                                                                                                                                                                                                                                                                                                               Mar 22, 2022    5 - Production/Stable  pytest (>=5.0)
    :pypi:`pytest-fahhh`                                     A pytest plugin that plays the fahhh meme sound when a test fails.                                                                                                                                                                                                                                                                                                                      Apr 16, 2026    4 - Beta               pytest>=7.0
    :pypi:`pytest-fahhh-on-fail`                             A pytest plugin that plays FAHHH meme sound when a test session fails.                                                                                                                                                                                                                                                                                                                  Aug 15, 2026    4 - Beta               N/A
+   :pypi:`pytest-fail2skip`                                 A pytest plugin that reports failures of marked tests as skipped, so known failures don't block the run.                                                                                                                                                                                                                                                                                Oct 31, 2026    5 - Production/Stable  pytest>=9.2.0
    :pypi:`pytest-failed-screen-record`                      Create a video of the screen when pytest fails                                                                                                                                                                                                                                                                                                                                          Jan 05, 2023    4 - Beta               pytest (>=7.1.2d,<8.0.0)
    :pypi:`pytest-failed-screenshot`                         Test case fails,take a screenshot,save it,attach it to the allure                                                                                                                                                                                                                                                                                                                       Apr 21, 2021    N/A                    N/A
    :pypi:`pytest-failed-to-verify`                          A pytest plugin that helps better distinguishing real test failures from setup flakiness.                                                                                                                                                                                                                                                                                               Aug 08, 2019    5 - Production/Stable  pytest (>=4.1.0)
    :pypi:`pytest-fail-slow`                                 Fail tests that take too long to run                                                                                                                                                                                                                                                                                                                                                    Jun 01, 2024    N/A                    pytest>=7.0
    :pypi:`pytest-failure-analyzer`                          pytest plugin to collect UI test failures and upload to failure-analyzer server                                                                                                                                                                                                                                                                                                         Aug 13, 2026    N/A                    pytest>=7.0
-   :pypi:`pytest-failurefix`                                pytest 插件：保持测试运行与 Allure 报告成功率为 100%，失败部分转为人工执行验证并导出 Excel                                                                                                                                                                                                                                                                                              Oct 23, 2026    N/A                    pytest>=7.0
+   :pypi:`pytest-failurefix`                                pytest 插件：保持测试运行与 Allure 报告成功率为 100%，失败部分转为人工执行验证并导出 Excel                                                                                                                                                                                                                                                                                              Nov 09, 2026    N/A                    pytest>=7.0
    :pypi:`pytest-failure-instrumentation`                   Attribute the pytest failures that leave no trace: process deaths, stalls, internal errors and xdist collection mismatches                                                                                                                                                                                                                                                              Sep 26, 2026    N/A                    pytest>=7.0
    :pypi:`pytest-failure-tracker`                           A pytest plugin for tracking test failures over multiple runs                                                                                                                                                                                                                                                                                                                           Jul 17, 2024    N/A                    pytest>=6.0.0
    :pypi:`pytest-fakellm`                                   Pytest fixtures for the fakellm mock OpenAI/Anthropic server — spin up, reset, and assert with zero boilerplate.                                                                                                                                                                                                                                                                        May 21, 2026    4 - Beta               pytest>=7.0
@@ -740,9 +759,10 @@ This list contains 2180 plugins.
    :pypi:`pytest-falcon`                                    Pytest helpers for Falcon.                                                                                                                                                                                                                                                                                                                                                              Sep 07, 2016    4 - Beta               N/A
    :pypi:`pytest-familywise`                                Pytest plugin for Holm-Bonferroni correction of randomized tests                                                                                                                                                                                                                                                                                                                        Jun 12, 2026    N/A                    pytest>=7.0
    :pypi:`pytest-fantasy`                                   Pytest plugin for Flask Fantasy Framework                                                                                                                                                                                                                                                                                                                                               Mar 14, 2019    N/A                    N/A
-   :pypi:`pytest-fast`                                      Resident forkserver-based pytest accelerator — collect once, fork warm workers, idempotently respawn on source/env change. POSIX only (uses forkserver).                                                                                                                                                                                                                                Jul 19, 2026    N/A                    pytest>=8.0
+   :pypi:`pytest-fast`                                      Resident forkserver-based pytest accelerator — collect once, fork warm workers, idempotently respawn on source/env change. POSIX only (uses forkserver).                                                                                                                                                                                                                                Oct 31, 2026    N/A                    pytest>=8.0
    :pypi:`pytest-fastapi`                                                                                                                                                                                                                                                                                                                                                                                                                           Dec 27, 2020    N/A                    N/A
    :pypi:`pytest-fastapi-deps`                              A fixture which allows easy replacement of fastapi dependencies for testing                                                                                                                                                                                                                                                                                                             Jul 20, 2022    5 - Production/Stable  pytest
+   :pypi:`pytest-fastassert`                                Placeholder. FastAssert MCP is the contract lockfile and policy compiler for MCP servers; not yet released.                                                                                                                                                                                                                                                                             Oct 29, 2026    N/A                    N/A
    :pypi:`pytest-fastcollect`                               A high-performance pytest plugin that replaces test collection with a Rust-based implementation                                                                                                                                                                                                                                                                                         Nov 19, 2025    N/A                    pytest>=7.0.0
    :pypi:`pytest-fastest`                                   Use SCM and coverage to run only needed tests                                                                                                                                                                                                                                                                                                                                           Oct 04, 2023    4 - Beta               pytest (>=4.4)
    :pypi:`pytest-fast-first`                                Pytest plugin that runs fast tests first                                                                                                                                                                                                                                                                                                                                                Jan 19, 2023    3 - Alpha              pytest
@@ -755,6 +775,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-filecov`                                   A pytest plugin to detect unused files                                                                                                                                                                                                                                                                                                                                                  Jun 27, 2021    4 - Beta               pytest
    :pypi:`pytest-filedata`                                  easily load test data from files                                                                                                                                                                                                                                                                                                                                                        Apr 29, 2024    5 - Production/Stable  N/A
    :pypi:`pytest-filemarker`                                A pytest plugin that runs marked tests when files change.                                                                                                                                                                                                                                                                                                                               Dec 01, 2020    N/A                    pytest
+   :pypi:`pytest-filemon`                                   File-level test impact analysis for pytest: per-test import dependencies recorded by wrapping __import_ (cached imports included), stored as local JSON, selected by file fingerprints.                                                                                                                                                                                                 Nov 03, 2026    4 - Beta               pytest>=7.4
    :pypi:`pytest-file-watcher`                              Pytest-File-Watcher is a CLI tool that watches for changes in your code and runs pytest on the changed files.                                                                                                                                                                                                                                                                           Mar 23, 2023    N/A                    pytest
    :pypi:`pytest-filter-case`                               run test cases filter by mark                                                                                                                                                                                                                                                                                                                                                           Nov 05, 2020    N/A                    N/A
    :pypi:`pytest-filterfixtures`                            pytest plugin to execute or ignore tests based on fixtures                                                                                                                                                                                                                                                                                                                              Jan 09, 2026    N/A                    pytest>=9.0.2
@@ -772,6 +793,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-fixturecollection`                         A pytest plugin to collect tests based on fixtures being used by tests                                                                                                                                                                                                                                                                                                                  Feb 22, 2024    4 - Beta               pytest >=3.5.0
    :pypi:`pytest-fixture-config`                            Fixture configuration utils for py.test                                                                                                                                                                                                                                                                                                                                                 Oct 17, 2024    5 - Production/Stable  pytest
    :pypi:`pytest-fixture-forms`                             A pytest plugin for creating fixtures that holds different forms between tests.                                                                                                                                                                                                                                                                                                         Dec 06, 2024    N/A                    pytest<9.0.0,>=7.0.0
+   :pypi:`pytest-fixture-lens`                              See which pytest fixtures your tests build, reuse, and pay for — as an offline HTML report.                                                                                                                                                                                                                                                                                             Nov 04, 2026    3 - Alpha              pytest<10,>=8
    :pypi:`pytest-fixture-maker`                             Pytest plugin to load fixtures from YAML files                                                                                                                                                                                                                                                                                                                                          Sep 21, 2021    N/A                    N/A
    :pypi:`pytest-fixture-marker`                            A pytest plugin to add markers based on fixtures used.                                                                                                                                                                                                                                                                                                                                  Oct 11, 2020    5 - Production/Stable  N/A
    :pypi:`pytest-fixture-order`                             pytest plugin to control fixture evaluation order                                                                                                                                                                                                                                                                                                                                       Oct 22, 2025    5 - Production/Stable  pytest>=3.0
@@ -782,7 +804,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-fixtures`                                  Common fixtures for pytest                                                                                                                                                                                                                                                                                                                                                              May 01, 2019    5 - Production/Stable  N/A
    :pypi:`pytest-fixtures-fixtures`                         Handy fixtues to access your fixtures from your _pytest tests.                                                                                                                                                                                                                                                                                                                          Nov 06, 2025    4 - Beta               pytest>=8.4.1
    :pypi:`pytest-fixture-timing`                            Tiny plugin to report total duration per fixture                                                                                                                                                                                                                                                                                                                                        Dec 11, 2025    N/A                    pytest>=7.0
-   :pypi:`pytest-fixture-tools`                             Plugin for pytest which provides tools for fixtures                                                                                                                                                                                                                                                                                                                                     Apr 30, 2025    6 - Mature             pytest
+   :pypi:`pytest-fixture-tools`                             Plugin for pytest which provides tools for fixtures                                                                                                                                                                                                                                                                                                                                     Nov 16, 2026    6 - Mature             pytest
    :pypi:`pytest-fixture-typecheck`                         A pytest plugin to assert type annotations at runtime.                                                                                                                                                                                                                                                                                                                                  Aug 24, 2021    N/A                    pytest
    :pypi:`pytest-fkit`                                      A pytest plugin that prevents crashes from killing your test suite                                                                                                                                                                                                                                                                                                                      Apr 21, 2026    N/A                    pytest>=6.0.0
    :pypi:`pytest-flake8`                                    pytest plugin to check FLAKE8 requirements                                                                                                                                                                                                                                                                                                                                              Nov 09, 2024    5 - Production/Stable  pytest>=7.0
@@ -823,7 +845,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-freezer`                                   Pytest plugin providing a fixture interface for spulec/freezegun                                                                                                                                                                                                                                                                                                                        Dec 12, 2024    N/A                    pytest>=3.6
    :pypi:`pytest-freeze-reqs`                               Check if requirement files are frozen                                                                                                                                                                                                                                                                                                                                                   Apr 29, 2021    N/A                    N/A
    :pypi:`pytest-frozen-uuids`                              Deterministically frozen UUID's for your tests                                                                                                                                                                                                                                                                                                                                          Apr 17, 2022    N/A                    pytest (>=3.0)
-   :pypi:`pytest-fsd`                                       Validate Feature-Sliced Design architecture in Python projects with pytest                                                                                                                                                                                                                                                                                                              Oct 13, 2026    4 - Beta               N/A
+   :pypi:`pytest-fsd`                                       Validate Feature-Sliced Design architecture in Python projects with pytest                                                                                                                                                                                                                                                                                                              Oct 26, 2026    4 - Beta               N/A
    :pypi:`pytest-fsplit`                                    File-level pytest sharding based on historical test durations.                                                                                                                                                                                                                                                                                                                          Aug 20, 2026    N/A                    pytest>=7
    :pypi:`pytest_ftpserver`                                 A PyTest plugin which provides an FTP fixture for your tests                                                                                                                                                                                                                                                                                                                            Feb 10, 2026    5 - Production/Stable  pytest
    :pypi:`pytest-func-cov`                                  Pytest plugin for measuring function coverage                                                                                                                                                                                                                                                                                                                                           Apr 15, 2021    3 - Alpha              pytest (>=5)
@@ -843,6 +865,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-gcppubsub`                                 A Pytest fixture for managing Google Cloud Platform PubSub emulator                                                                                                                                                                                                                                                                                                                     Mar 10, 2026    N/A                    pytest>=7.0
    :pypi:`pytest-gcpsecretmanager`                          A PyTest plugin for mocking GCP's Secret Manager                                                                                                                                                                                                                                                                                                                                        Feb 18, 2026    N/A                    pytest>=7.0
    :pypi:`pytest-gcs`                                       GCS fixtures and fixture factories for Pytest.                                                                                                                                                                                                                                                                                                                                          Jan 24, 2025    5 - Production/Stable  pytest>=6.2
+   :pypi:`pytest-gc-steward`                                Keep pytest workers from bloating: gc.freeze(), periodic or RSS-triggered garbage collection, and reports of what the cyclic GC collects.                                                                                                                                                                                                                                               Nov 05, 2026    3 - Alpha              pytest>=7
    :pypi:`pytest-gee`                                       The Python plugin for your GEE based packages.                                                                                                                                                                                                                                                                                                                                          Oct 16, 2025    3 - Alpha              pytest
    :pypi:`pytest-genai-semconv`                             pytest assertions that verify OpenTelemetry spans conform to the gen_ai semantic conventions.                                                                                                                                                                                                                                                                                           Jul 06, 2026    4 - Beta               pytest>=7.0
    :pypi:`pytest-gevent`                                    Ensure that gevent is properly patched when invoking pytest                                                                                                                                                                                                                                                                                                                             Feb 25, 2020    N/A                    pytest
@@ -850,7 +873,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-gherkinator`                               A pytest plugin that orders, marks, and skips BDD scenarios by their gherkinator classification tags                                                                                                                                                                                                                                                                                    Sep 30, 2026    N/A                    pytest~=9.0; extra == "dev"
    :pypi:`pytest-gh-log-group`                              pytest plugin for gh actions                                                                                                                                                                                                                                                                                                                                                            Jan 11, 2022    3 - Alpha              pytest
    :pypi:`pytest-ghostinspector`                            For finding/executing Ghost Inspector tests                                                                                                                                                                                                                                                                                                                                             May 17, 2016    3 - Alpha              N/A
-   :pypi:`pytest-girder`                                    A set of pytest fixtures for testing Girder applications.                                                                                                                                                                                                                                                                                                                               Oct 23, 2026    N/A                    pytest>=3.6
+   :pypi:`pytest-girder`                                    A set of pytest fixtures for testing Girder applications.                                                                                                                                                                                                                                                                                                                               Nov 24, 2026    N/A                    pytest>=3.6
    :pypi:`pytest-git`                                       Git repository fixture for py.test                                                                                                                                                                                                                                                                                                                                                      Oct 17, 2024    5 - Production/Stable  pytest
    :pypi:`pytest-gitconfig`                                 Provide a Git config sandbox for testing                                                                                                                                                                                                                                                                                                                                                Dec 28, 2025    4 - Beta               pytest>=7.1.2
    :pypi:`pytest-gitcov`                                    Pytest plugin for reporting on coverage of the last git commit.                                                                                                                                                                                                                                                                                                                         Jan 11, 2020    2 - Pre-Alpha          N/A
@@ -866,24 +889,25 @@ This list contains 2180 plugins.
    :pypi:`pytest-gitlab-fold`                               Folds output sections in GitLab CI build log                                                                                                                                                                                                                                                                                                                                            Dec 31, 2023    4 - Beta               pytest >=2.6.0
    :pypi:`pytest-gitscope`                                  A pragmatic pytest plugin that runs only the tests that matter, and ship faster                                                                                                                                                                                                                                                                                                         Sep 24, 2025    5 - Production/Stable  pytest>=7.0.0
    :pypi:`pytest-git-selector`                              Utility to select tests that have had its dependencies modified (as identified by git diff)                                                                                                                                                                                                                                                                                             Nov 17, 2022    N/A                    N/A
-   :pypi:`pytest-given`                                     A pytest plugin that generates interactive HTML reports from Given/When/Then annotated tests.                                                                                                                                                                                                                                                                                           Oct 24, 2026    3 - Alpha              pytest>=9.0
-   :pypi:`pytest-glamor-allure`                             Extends allure-pytest functionality                                                                                                                                                                                                                                                                                                                                                     Oct 11, 2026    5 - Production/Stable  pytest<=9.1.1
+   :pypi:`pytest-given`                                     A pytest plugin that generates interactive HTML reports from Given/When/Then annotated tests.                                                                                                                                                                                                                                                                                           Nov 21, 2026    3 - Alpha              pytest>=9.0
+   :pypi:`pytest-glamor-allure`                             Extends allure-pytest functionality                                                                                                                                                                                                                                                                                                                                                     Nov 02, 2026    5 - Production/Stable  pytest<=9.2.0
    :pypi:`pytest-glaze`                                     A thin, transparent coat that makes your test output shine.                                                                                                                                                                                                                                                                                                                             May 20, 2026    5 - Production/Stable  pytest>=7.0
-   :pypi:`pytest-glow-report`                               Beautiful, glowing HTML test reports for PyTest and unittest.                                                                                                                                                                                                                                                                                                                           Aug 29, 2026    4 - Beta               pytest>=6.0; extra == "dev"
+   :pypi:`pytest-glow-report`                               Beautiful, glowing HTML test reports for PyTest and unittest.                                                                                                                                                                                                                                                                                                                           Oct 25, 2026    4 - Beta               pytest>=6.0; extra == "dev"
    :pypi:`pytest-gnupg-fixtures`                            Pytest fixtures for testing with gnupg.                                                                                                                                                                                                                                                                                                                                                 Mar 04, 2021    4 - Beta               pytest
    :pypi:`pytest-golden`                                    Plugin for pytest that offloads expected outputs to data files                                                                                                                                                                                                                                                                                                                          Oct 04, 2026    5 - Production/Stable  pytest>=6.2.5
    :pypi:`pytest-goldie`                                    A plugin to support golden tests with pytest.                                                                                                                                                                                                                                                                                                                                           May 23, 2023    4 - Beta               pytest (>=3.5.0)
    :pypi:`pytest-google-chat`                               Notify google chat channel for test results                                                                                                                                                                                                                                                                                                                                             Mar 27, 2022    4 - Beta               pytest
    :pypi:`pytest-google-cloud-storage`                      Pytest custom features, e.g. fixtures and various tests. Aimed to emulate Google Cloud Storage service                                                                                                                                                                                                                                                                                  Sep 11, 2025    N/A                    pytest>=8.0.0
-   :pypi:`pytest-gpu-proof`                                 pytest plugin for GPU equivalence testing with signed receipts verified via GitHub SSH keys                                                                                                                                                                                                                                                                                             Oct 13, 2026    4 - Beta               pytest>=7.0
+   :pypi:`pytest-gpu-proof`                                 pytest plugin for GPU equivalence testing with signed receipts verified via GitHub SSH keys                                                                                                                                                                                                                                                                                             Nov 03, 2026    4 - Beta               pytest>=7.0
+   :pypi:`pytest-graded`                                    Run each test script as one pytest item, and fail a script that graded nothing                                                                                                                                                                                                                                                                                                          Nov 12, 2026    N/A                    pytest>=7
    :pypi:`pytest-grader`                                    Pytest extension for scoring programming assignments.                                                                                                                                                                                                                                                                                                                                   Oct 07, 2026    N/A                    pytest>=8
    :pypi:`pytest-gradescope`                                A pytest plugin for Gradescope integration                                                                                                                                                                                                                                                                                                                                              Apr 29, 2025    N/A                    N/A
-   :pypi:`pytest-graphql`                                   The GraphQL test client for Python whose calls are built from the schema and checked against it before they are sent.                                                                                                                                                                                                                                                                   Oct 22, 2026    4 - Beta               pytest>=7.4; extra == "dev"
+   :pypi:`pytest-graphql`                                   The GraphQL test client for Python whose calls are built from the schema and checked against it before they are sent.                                                                                                                                                                                                                                                                   Nov 06, 2026    4 - Beta               pytest>=7.4; extra == "dev"
    :pypi:`pytest-graphql-schema`                            Get graphql schema as fixture for pytest                                                                                                                                                                                                                                                                                                                                                Oct 18, 2019    N/A                    N/A
    :pypi:`pytest-greendots`                                 Green progress dots                                                                                                                                                                                                                                                                                                                                                                     Feb 08, 2014    3 - Alpha              N/A
    :pypi:`pytest-green-light`                               Pytest plugin that gives SQLAlchemy async engines the green light - automatically fixes MissingGreenlet errors                                                                                                                                                                                                                                                                          Nov 03, 2025    3 - Alpha              pytest>=7.0.0
    :pypi:`pytest-greet`                                                                                                                                                                                                                                                                                                                                                                                                                             Oct 21, 2025    N/A                    N/A
-   :pypi:`pytest-gremlins`                                  Fast-first mutation testing for pytest. Let the gremlins loose, see which ones survive.                                                                                                                                                                                                                                                                                                 Oct 19, 2026    3 - Alpha              pytest>=8.4.2
+   :pypi:`pytest-gremlins`                                  Fast-first mutation testing for pytest. Let the gremlins loose, see which ones survive.                                                                                                                                                                                                                                                                                                 Nov 26, 2026    3 - Alpha              pytest>=8.4.2
    :pypi:`pytest-grounding`                                 Turn assertions about data into re-runnable, provenance-tracked claims — written and reviewed by agents.                                                                                                                                                                                                                                                                                Jun 22, 2026    3 - Alpha              pytest>=7.0
    :pypi:`pytest-group-by-class`                            A Pytest plugin for running a subset of your tests by splitting them in to groups of classes.                                                                                                                                                                                                                                                                                           Jun 27, 2023    5 - Production/Stable  pytest (>=2.5)
    :pypi:`pytest-growl`                                     Growl notifications for pytest results.                                                                                                                                                                                                                                                                                                                                                 Jan 13, 2014    5 - Production/Stable  N/A
@@ -906,15 +930,16 @@ This list contains 2180 plugins.
    :pypi:`pytest-helpers`                                   pytest helpers                                                                                                                                                                                                                                                                                                                                                                          May 17, 2020    N/A                    pytest
    :pypi:`pytest-helpers-namespace`                         Pytest Helpers Namespace Plugin                                                                                                                                                                                                                                                                                                                                                         Dec 29, 2021    5 - Production/Stable  pytest (>=6.0.0)
    :pypi:`pytest-henry`                                                                                                                                                                                                                                                                                                                                                                                                                             Aug 29, 2023    N/A                    N/A
+   :pypi:`pytest-hexaqueue`                                 pytest-hexaqueue - Distributed Test Slicing, Remote Execution, and Multi-CSP Free-Tier Runner Plugin                                                                                                                                                                                                                                                                                    Nov 28, 2026    N/A                    pytest>=8.3.0
    :pypi:`pytest-hidecaptured`                              Hide captured output                                                                                                                                                                                                                                                                                                                                                                    May 04, 2018    4 - Beta               pytest (>=2.8.5)
    :pypi:`pytest-himark`                                    This plugin aims to create markers automatically based on a json configuration.                                                                                                                                                                                                                                                                                                         Jun 05, 2024    4 - Beta               pytest>=6.2.0
    :pypi:`pytest-historic`                                  Custom report to display pytest historical execution records                                                                                                                                                                                                                                                                                                                            Apr 08, 2020    N/A                    pytest
    :pypi:`pytest-historic-hook`                             Custom listener to store execution results into MYSQL DB, which is used for pytest-historic report                                                                                                                                                                                                                                                                                      Apr 08, 2020    N/A                    pytest
    :pypi:`pytest-history`                                   Pytest plugin to keep a history of your pytest runs                                                                                                                                                                                                                                                                                                                                     Jan 14, 2024    N/A                    pytest (>=7.4.3,<8.0.0)
    :pypi:`pytest-home`                                      Home directory fixtures                                                                                                                                                                                                                                                                                                                                                                 Jul 28, 2024    5 - Production/Stable  pytest
-   :pypi:`pytest-homeassistant`                             A pytest plugin for use with homeassistant custom components.                                                                                                                                                                                                                                                                                                                           Aug 12, 2020    4 - Beta               N/A
-   :pypi:`pytest-homeassistant-custom-component`            Experimental package to automatically extract test plugins for Home Assistant custom components                                                                                                                                                                                                                                                                                         Oct 24, 2026    3 - Alpha              pytest==9.0.3
-   :pypi:`pytest-homeassistant-custom-component-framework`  Experimental package to automatically extract test plugins for Home Assistant custom components                                                                                                                                                                                                                                                                                         Oct 24, 2026    3 - Alpha              pytest==9.0.3
+   :pypi:`pytest-homeassistant`                             Pytest fixtures and test helpers for Home Assistant.                                                                                                                                                                                                                                                                                                                                    Nov 26, 2026    N/A                    pytest==9.0.3
+   :pypi:`pytest-homeassistant-custom-component`            Experimental package to automatically extract test plugins for Home Assistant custom components                                                                                                                                                                                                                                                                                         Oct 25, 2026    3 - Alpha              pytest==9.0.3
+   :pypi:`pytest-homeassistant-custom-component-framework`  Experimental package to automatically extract test plugins for Home Assistant custom components                                                                                                                                                                                                                                                                                         Oct 25, 2026    3 - Alpha              pytest==9.0.3
    :pypi:`pytest-Honda-report`                              Enterprise-grade pytest HTML report plugin with Chinese UI, API details, and historical trends                                                                                                                                                                                                                                                                                          Apr 11, 2026    4 - Beta               pytest>=7.0
    :pypi:`pytest-honey`                                     A simple plugin to use with pytest                                                                                                                                                                                                                                                                                                                                                      Jan 07, 2022    4 - Beta               pytest (>=3.5.0)
    :pypi:`pytest-honors`                                    Report on tests that honor constraints, and guard against regressions                                                                                                                                                                                                                                                                                                                   Mar 06, 2020    4 - Beta               N/A
@@ -933,22 +958,22 @@ This list contains 2180 plugins.
    :pypi:`pytest-html-merger`                               Pytest HTML reports merging utility                                                                                                                                                                                                                                                                                                                                                     Jul 12, 2024    N/A                    N/A
    :pypi:`pytest-html-nova-act`                             A Pytest Plugin for Amazon Nova Act Python SDK.                                                                                                                                                                                                                                                                                                                                         Mar 30, 2026    N/A                    N/A
    :pypi:`pytest-html-object-storage`                       Pytest report plugin for send HTML report on object-storage                                                                                                                                                                                                                                                                                                                             Jan 17, 2024    5 - Production/Stable  N/A
-   :pypi:`pytest-html-plus`                                 Generate Actionable, automatic screenshots, unified Mobile friendly Pytest HTML report in less than 3 seconds — no hooks, merge plugins, no config, xdist-ready.                                                                                                                                                                                                                        Oct 08, 2026    5 - Production/Stable  N/A
+   :pypi:`pytest-html-plus`                                 Self contained pytest HTML reports with automatic screenshots, similar-error detection, shareable test links, and xdist support. No reporting server or complex setup.                                                                                                                                                                                                                  Oct 31, 2026    5 - Production/Stable  N/A
    :pypi:`pytest-html-profiling`                            Pytest plugin for generating HTML reports with per-test profiling and optionally call graph visualizations. Based on pytest-html by Dave Hunt.                                                                                                                                                                                                                                          Feb 11, 2020    5 - Production/Stable  pytest (>=3.0)
    :pypi:`pytest-html-report`                               Enhanced HTML reporting for pytest with categories, specifications, and detailed logging                                                                                                                                                                                                                                                                                                Jun 24, 2025    4 - Beta               pytest>=6.0
    :pypi:`pytest-html-report-builder`                       A pytest plugin that generates self-contained HTML automation reports with visual charts.                                                                                                                                                                                                                                                                                               Apr 22, 2026    N/A                    pytest>=7.0
-   :pypi:`pytest-html-reporter`                             A pytest plugin for generating lightweight HTML test reports with screenshots, logs, coverage, archives, and xdist support                                                                                                                                                                                                                                                              Sep 06, 2026    N/A                    pytest
+   :pypi:`pytest-html-reporter`                             A pytest plugin for generating lightweight HTML test reports with screenshots, logs, coverage, archives, and xdist support                                                                                                                                                                                                                                                              Nov 02, 2026    N/A                    pytest
    :pypi:`pytest-html-report-merger`                                                                                                                                                                                                                                                                                                                                                                                                                May 22, 2024    N/A                    N/A
    :pypi:`pytest-html-thread`                               pytest plugin for generating HTML reports                                                                                                                                                                                                                                                                                                                                               Dec 29, 2020    5 - Production/Stable  N/A
    :pypi:`pytest-htmlx`                                     Custom HTML report plugin for Pytest with charts and tables                                                                                                                                                                                                                                                                                                                             Sep 09, 2025    4 - Beta               pytest
    :pypi:`pytest-http`                                      Fixture "http" for http requests                                                                                                                                                                                                                                                                                                                                                        Aug 22, 2024    N/A                    pytest
    :pypi:`pytest-httpbin`                                   Easily test your HTTP library against a local copy of httpbin                                                                                                                                                                                                                                                                                                                           Sep 18, 2024    5 - Production/Stable  pytest; extra == "test"
    :pypi:`pytest-http-cache`                                Record and replay real HTTP traffic in pytest so tests run offline and third-party changes can't break them.                                                                                                                                                                                                                                                                            Aug 22, 2026    N/A                    pytest>=7.0
-   :pypi:`pytest-httpchain`                                 pytest plugin for HTTP testing using JSON files                                                                                                                                                                                                                                                                                                                                         Oct 02, 2026    5 - Production/Stable  pytest>=9.0
-   :pypi:`pytest-httpdbg`                                   A pytest plugin to record HTTP(S) requests with stack trace.                                                                                                                                                                                                                                                                                                                            Aug 06, 2026    4 - Beta               pytest>=7.0.0
+   :pypi:`pytest-httpchain`                                 pytest plugin for HTTP testing using JSON files                                                                                                                                                                                                                                                                                                                                         Nov 21, 2026    5 - Production/Stable  pytest>=9.0
+   :pypi:`pytest-httpdbg`                                   A pytest plugin to record HTTP(S) requests with stack trace.                                                                                                                                                                                                                                                                                                                            Oct 30, 2026    4 - Beta               pytest>=7.0.0
    :pypi:`pytest-http-mocker`                               Pytest plugin for http mocking (via https://github.com/vilus/mocker)                                                                                                                                                                                                                                                                                                                    Oct 20, 2019    N/A                    N/A
    :pypi:`pytest-httpretty`                                 A thin wrapper of HTTPretty for pytest                                                                                                                                                                                                                                                                                                                                                  Feb 16, 2014    3 - Alpha              N/A
-   :pypi:`pytest_httpserver`                                pytest-httpserver is a httpserver for pytest                                                                                                                                                                                                                                                                                                                                            Oct 05, 2026    3 - Alpha              N/A
+   :pypi:`pytest_httpserver`                                pytest-httpserver is a httpserver for pytest                                                                                                                                                                                                                                                                                                                                            Nov 10, 2026    3 - Alpha              N/A
    :pypi:`pytest-httptesting`                               http_testing framework on top of pytest                                                                                                                                                                                                                                                                                                                                                 Dec 19, 2024    N/A                    pytest>=8.2.0
    :pypi:`pytest-httpx`                                     Send responses to httpx.                                                                                                                                                                                                                                                                                                                                                                Apr 09, 2026    5 - Production/Stable  pytest==9.*
    :pypi:`pytest-httpx2`                                    A pytest plugin for mocking out httpx2 using respx.                                                                                                                                                                                                                                                                                                                                     May 20, 2026    N/A                    N/A
@@ -961,19 +986,19 @@ This list contains 2180 plugins.
    :pypi:`pytest-hygiene`                                   A cross-platform pytest plugin that audits test isolation and reports exactly what global state each test leaks.                                                                                                                                                                                                                                                                        Jul 14, 2026    4 - Beta               pytest>=7.0
    :pypi:`pytest-hylang`                                    Pytest plugin to allow running tests written in hylang                                                                                                                                                                                                                                                                                                                                  Mar 28, 2021    N/A                    pytest
    :pypi:`pytest-hypo-25`                                   help hypo module for pytest                                                                                                                                                                                                                                                                                                                                                             Jan 12, 2020    3 - Alpha              N/A
-   :pypi:`pytest-iam`                                       A fully functional OAUTH2 / OpenID Connect (OIDC) / SCIM server to be used in your testsuite                                                                                                                                                                                                                                                                                            Jun 20, 2026    4 - Beta               pytest>=7.0.0
+   :pypi:`pytest-iam`                                       A fully functional OAuth2 / OpenID Connect (OIDC) / SCIM server to be used in your test suite                                                                                                                                                                                                                                                                                           Oct 28, 2026    4 - Beta               pytest>=7.0.0
    :pypi:`pytest-ibutsu`                                    A plugin to sent pytest results to an Ibutsu server                                                                                                                                                                                                                                                                                                                                     Jul 17, 2026    4 - Beta               pytest
    :pypi:`pytest-icdiff`                                    use icdiff for better error messages in pytest assertions                                                                                                                                                                                                                                                                                                                               Dec 05, 2023    4 - Beta               pytest
    :pypi:`pytest-idapro`                                    A pytest plugin for idapython. Allows a pytest setup to run tests outside and inside IDA in an automated manner by runnig pytest inside IDA and by mocking idapython api                                                                                                                                                                                                                Nov 03, 2018    N/A                    N/A
    :pypi:`pytest-idem`                                      A pytest plugin to help with testing idem projects                                                                                                                                                                                                                                                                                                                                      Dec 13, 2023    5 - Production/Stable  N/A
    :pypi:`pytest-idempotent`                                Pytest plugin for testing function idempotence.                                                                                                                                                                                                                                                                                                                                         Jul 25, 2022    N/A                    N/A
    :pypi:`pytest-ignore-flaky`                              ignore failures from flaky tests (pytest plugin)                                                                                                                                                                                                                                                                                                                                        Apr 20, 2024    5 - Production/Stable  pytest>=6.0
-   :pypi:`pytest-ignore-test-results`                       A pytest plugin to ignore test results.                                                                                                                                                                                                                                                                                                                                                 Feb 03, 2025    5 - Production/Stable  pytest>=7.0
+   :pypi:`pytest-ignore-test-results`                       A pytest plugin to ignore test results.                                                                                                                                                                                                                                                                                                                                                 Nov 26, 2026    5 - Production/Stable  pytest>=7.0
    :pypi:`pytest-image-diff`                                                                                                                                                                                                                                                                                                                                                                                                                        Dec 31, 2024    3 - Alpha              pytest
    :pypi:`pytest-image-snapshot`                            A pytest plugin for image snapshot management and comparison.                                                                                                                                                                                                                                                                                                                           Jun 02, 2026    4 - Beta               pytest>=3.5.0
    :pypi:`pytest-impact`                                    Fixture- and conftest-aware test impact analysis for pytest -- select only the tests affected by a git diff, no coverage tracing, no database.                                                                                                                                                                                                                                          Jul 17, 2026    3 - Alpha              pytest>=7
-   :pypi:`pytest-impacted`                                  A pytest plugin that selectively runs tests impacted by code changes via git introspection, AST parsing, and dependency graph analysis.                                                                                                                                                                                                                                                 Oct 24, 2026    4 - Beta               pytest>=8.0.0
-   :pypi:`pytest-impacted-rs`                               Rust-accelerated import parsing for pytest-impacted (ruff parser + rayon parallelism).                                                                                                                                                                                                                                                                                                  Oct 24, 2026    4 - Beta               N/A
+   :pypi:`pytest-impacted`                                  A pytest plugin that selectively runs tests impacted by code changes via git introspection, AST parsing, and dependency graph analysis.                                                                                                                                                                                                                                                 Nov 27, 2026    4 - Beta               pytest>=8.0.0
+   :pypi:`pytest-impacted-rs`                               Rust-accelerated import parsing for pytest-impacted (ruff parser + rayon parallelism).                                                                                                                                                                                                                                                                                                  Nov 27, 2026    4 - Beta               N/A
    :pypi:`pytest-imply`                                     Pytest plugin for test implication — skip tests implied by stronger ones                                                                                                                                                                                                                                                                                                                Mar 21, 2026    4 - Beta               pytest>=7.0
    :pypi:`pytest-import-check`                              pytest plugin to check whether Python modules can be imported                                                                                                                                                                                                                                                                                                                           Jul 19, 2024    3 - Alpha              pytest>=8.1
    :pypi:`pytest-incremental`                               an incremental test runner (pytest plugin)                                                                                                                                                                                                                                                                                                                                              Apr 24, 2021    5 - Production/Stable  N/A
@@ -984,22 +1009,23 @@ This list contains 2180 plugins.
    :pypi:`pytest-info-collector`                            pytest plugin to collect information from tests                                                                                                                                                                                                                                                                                                                                         May 26, 2019    3 - Alpha              N/A
    :pypi:`pytest-info-plugin`                               Get executed interface information in pytest interface automation framework                                                                                                                                                                                                                                                                                                             Sep 14, 2023    N/A                    N/A
    :pypi:`pytest-informative-node`                          display more node ininformation.                                                                                                                                                                                                                                                                                                                                                        Apr 25, 2019    4 - Beta               N/A
-   :pypi:`pytest-infrahouse`                                A set of fixtures to use with pytest                                                                                                                                                                                                                                                                                                                                                    Aug 14, 2026    4 - Beta               pytest~=9.0
+   :pypi:`pytest-infrahouse`                                A set of fixtures to use with pytest                                                                                                                                                                                                                                                                                                                                                    Nov 26, 2026    4 - Beta               pytest~=9.0
    :pypi:`pytest-infrastructure`                            pytest stack validation prior to testing executing                                                                                                                                                                                                                                                                                                                                      Apr 12, 2020    4 - Beta               N/A
    :pypi:`pytest-ini`                                       Reuse pytest.ini to store env variables                                                                                                                                                                                                                                                                                                                                                 Apr 26, 2022    N/A                    N/A
    :pypi:`pytest-initry`                                    Plugin for sending automation test data from Pytest to the initry                                                                                                                                                                                                                                                                                                                       Apr 30, 2024    N/A                    pytest<9.0.0,>=8.1.1
    :pypi:`pytest-inject`                                    A pytest plugin that allows you to inject arguments into fixtures and parametrized tests using pytest command-line options.                                                                                                                                                                                                                                                             Nov 25, 2025    N/A                    pytest>=6.0.0
+   :pypi:`pytest-inject-config`                             A pytest plugin that loads a JSON or YAML file given by --config-path and injects it into test classes as self.config.                                                                                                                                                                                                                                                                  Oct 31, 2026    5 - Production/Stable  pytest>=9.2.0
    :pypi:`pytest-inline`                                    A pytest plugin for writing inline tests                                                                                                                                                                                                                                                                                                                                                Oct 24, 2024    4 - Beta               pytest<9.0,>=7.0
    :pypi:`pytest-inline-snapshot`                           inline-snapshot is the package you are looking for                                                                                                                                                                                                                                                                                                                                      Nov 09, 2025    N/A                    N/A
    :pypi:`pytest-inline-tdd`                                A pytest plugin for writing inline tests                                                                                                                                                                                                                                                                                                                                                Mar 09, 2026    4 - Beta               pytest<9.0,>=7.0
-   :pypi:`pytest-inmanta`                                   A py.test plugin providing fixtures to simplify inmanta modules testing.                                                                                                                                                                                                                                                                                                                Nov 18, 2025    5 - Production/Stable  pytest
+   :pypi:`pytest-inmanta`                                   A py.test plugin providing fixtures to simplify inmanta modules testing.                                                                                                                                                                                                                                                                                                                Nov 09, 2026    5 - Production/Stable  pytest
    :pypi:`pytest-inmanta-extensions`                        Inmanta tests package                                                                                                                                                                                                                                                                                                                                                                   Oct 22, 2026    5 - Production/Stable  N/A
-   :pypi:`pytest-inmanta-lsm`                               Common fixtures used in inmanta LSM related modules                                                                                                                                                                                                                                                                                                                                     Aug 26, 2026    5 - Production/Stable  N/A
+   :pypi:`pytest-inmanta-lsm`                               Common fixtures used in inmanta LSM related modules                                                                                                                                                                                                                                                                                                                                     Nov 24, 2026    5 - Production/Stable  N/A
    :pypi:`pytest-inmanta-srlinux`                           Pytest library to facilitate end to end testing of inmanta projects                                                                                                                                                                                                                                                                                                                     Apr 22, 2025    3 - Alpha              N/A
    :pypi:`pytest-inmanta-yang`                              Common fixtures used in inmanta yang related modules                                                                                                                                                                                                                                                                                                                                    Oct 28, 2025    4 - Beta               pytest
    :pypi:`pytest-Inomaly`                                   A simple image diff plugin for pytest                                                                                                                                                                                                                                                                                                                                                   Feb 13, 2018    4 - Beta               N/A
    :pypi:`pytest-in-robotframework`                         The extension enables easy execution of pytest tests within the Robot Framework environment.                                                                                                                                                                                                                                                                                            Nov 23, 2024    N/A                    pytest
-   :pypi:`pytest-inspect-evals`                             pytest plugin with shared test gates, fixtures and helpers for Inspect AI evaluations                                                                                                                                                                                                                                                                                                   Oct 09, 2026    N/A                    pytest>=8.0
+   :pypi:`pytest-inspect-evals`                             pytest plugin with shared test gates, fixtures and helpers for Inspect AI evaluations                                                                                                                                                                                                                                                                                                   Nov 11, 2026    N/A                    pytest>=8.0
    :pypi:`pytest-insper`                                    Pytest plugin for courses at Insper                                                                                                                                                                                                                                                                                                                                                     Mar 21, 2024    N/A                    pytest
    :pypi:`pytest-insta`                                     A practical snapshot testing plugin for pytest                                                                                                                                                                                                                                                                                                                                          Nov 22, 2025    N/A                    pytest>=9.0.0
    :pypi:`pytest-instafail`                                 pytest plugin to show failures instantly                                                                                                                                                                                                                                                                                                                                                Mar 31, 2023    4 - Beta               pytest (>=5)
@@ -1011,16 +1037,16 @@ This list contains 2180 plugins.
    :pypi:`pytest-interactive`                               A pytest plugin for console based interactive test selection just after the collection phase                                                                                                                                                                                                                                                                                            Nov 30, 2017    3 - Alpha              N/A
    :pypi:`pytest-intercept-remote`                          Pytest plugin for intercepting outgoing connection requests during pytest run.                                                                                                                                                                                                                                                                                                          May 24, 2021    4 - Beta               pytest (>=4.6)
    :pypi:`pytest-interface-tester`                          Pytest plugin for checking charm relation interface protocol compliance.                                                                                                                                                                                                                                                                                                                Feb 11, 2026    4 - Beta               pytest
-   :pypi:`pytest-invenio`                                   Pytest fixtures for Invenio.                                                                                                                                                                                                                                                                                                                                                            Oct 08, 2026    5 - Production/Stable  pytest<9.0.0,>=6
+   :pypi:`pytest-invenio`                                   Pytest fixtures for Invenio.                                                                                                                                                                                                                                                                                                                                                            Nov 19, 2026    5 - Production/Stable  pytest<9.0.0,>=6
    :pypi:`pytest-involve`                                   Run tests covering a specific file or changeset                                                                                                                                                                                                                                                                                                                                         Feb 02, 2020    4 - Beta               pytest (>=3.5.0)
    :pypi:`pytest-iovis`                                     A Pytest plugin to enable Jupyter Notebook testing with Papermill                                                                                                                                                                                                                                                                                                                       Nov 06, 2024    4 - Beta               pytest>=7.1.0
    :pypi:`pytest-ipdb`                                      A py.test plug-in to enable drop to ipdb debugger on test failure.                                                                                                                                                                                                                                                                                                                      Mar 20, 2013    2 - Pre-Alpha          N/A
    :pypi:`pytest-ipso`                                      pytest plugin for running ipso notebook cell tests                                                                                                                                                                                                                                                                                                                                      Mar 24, 2026    N/A                    pytest
    :pypi:`pytest-ipynb`                                     THIS PROJECT IS ABANDONED                                                                                                                                                                                                                                                                                                                                                               Jan 29, 2019    3 - Alpha              N/A
    :pypi:`pytest-ipynb2`                                    Pytest plugin to run tests in Jupyter Notebooks                                                                                                                                                                                                                                                                                                                                         Mar 09, 2025    N/A                    pytest
-   :pypi:`pytest-ipywidgets`                                                                                                                                                                                                                                                                                                                                                                                                                        Oct 20, 2026    N/A                    pytest
-   :pypi:`pytest-isolate`                                   Run pytest tests in isolated subprocesses                                                                                                                                                                                                                                                                                                                                               Sep 23, 2026    4 - Beta               pytest
-   :pypi:`pytest-isolated`                                  Run marked pytest tests in grouped subprocesses (cross-platform).                                                                                                                                                                                                                                                                                                                       Oct 16, 2026    4 - Beta               pytest>=7.0
+   :pypi:`pytest-ipywidgets`                                                                                                                                                                                                                                                                                                                                                                                                                        Nov 10, 2026    N/A                    pytest
+   :pypi:`pytest-isolate`                                   Run pytest tests in isolated subprocesses                                                                                                                                                                                                                                                                                                                                               Nov 22, 2026    4 - Beta               pytest
+   :pypi:`pytest-isolated`                                  Run marked pytest tests in grouped subprocesses (cross-platform).                                                                                                                                                                                                                                                                                                                       Nov 06, 2026    4 - Beta               pytest>=7.0
    :pypi:`pytest-isolate-mpi`                               pytest-isolate-mpi allows for MPI-parallel tests being executed in a segfault and MPI_Abort safe manner                                                                                                                                                                                                                                                                                 Oct 13, 2026    4 - Beta               pytest>=7.3
    :pypi:`pytest-isort`                                     py.test plugin to check import ordering using isort                                                                                                                                                                                                                                                                                                                                     Mar 05, 2024    5 - Production/Stable  pytest (>=5.0)
    :pypi:`pytest-issues`                                    Decorators for pytest tests that should issue exceptions or warnings                                                                                                                                                                                                                                                                                                                    May 29, 2026    5 - Production/Stable  pytest>=8
@@ -1037,17 +1063,17 @@ This list contains 2180 plugins.
    :pypi:`pytest-jev`                                       Semantic assertions for pytest: test what text means, not the exact words, judged by TypeSafe's Jev.                                                                                                                                                                                                                                                                                    Sep 21, 2026    N/A                    pytest>=7.4
    :pypi:`pytest-jinja`                                     A plugin to generate customizable jinja-based HTML reports in pytest                                                                                                                                                                                                                                                                                                                    Oct 04, 2022    3 - Alpha              pytest (>=6.2.5,<7.0.0)
    :pypi:`pytest-jinja-check`                               Pytest plugin to lint Jinja2 templates in FastAPI applications                                                                                                                                                                                                                                                                                                                          Jun 23, 2026    3 - Alpha              pytest>=7.0
-   :pypi:`pytest-jira`                                      py.test JIRA integration plugin, using markers                                                                                                                                                                                                                                                                                                                                          Jul 13, 2026    4 - Beta               pytest>=2.2.4
+   :pypi:`pytest-jira`                                      py.test JIRA integration plugin, using markers                                                                                                                                                                                                                                                                                                                                          Nov 23, 2026    4 - Beta               pytest>=2.2.4
    :pypi:`pytest-jira-xfail`                                Plugin skips (xfail) tests if unresolved Jira issue(s) linked                                                                                                                                                                                                                                                                                                                           Jul 23, 2026    N/A                    pytest>=7.2.0
    :pypi:`pytest-jira-xray`                                 pytest plugin to integrate tests with JIRA XRAY                                                                                                                                                                                                                                                                                                                                         Apr 24, 2026    4 - Beta               pytest>=6.2.4
-   :pypi:`pytest-jira-xray-plus`                            Integrate pytest results with Jira and Xray, with parameter comments and case audit reports                                                                                                                                                                                                                                                                                             Oct 23, 2026    5 - Production/Stable  pytest<10,>=9.1.1
+   :pypi:`pytest-jira-xray-plus`                            Integrate pytest results with Jira and Xray, with parameter comments and case audit reports                                                                                                                                                                                                                                                                                             Nov 27, 2026    5 - Production/Stable  pytest<10,>=9.1.1
    :pypi:`pytest-jitters`                                   Jitters the VibeCoder, an anxious monkey, at the end of every pytest run: calm when green, sweating at the first red, wrecked past a third red. Reads only the pass and fail counts; sends nothing.                                                                                                                                                                                     Oct 23, 2026    N/A                    pytest>=7
    :pypi:`pytest-job-selection`                             A pytest plugin for load balancing test suites                                                                                                                                                                                                                                                                                                                                          Jan 30, 2023    4 - Beta               pytest (>=3.5.0)
    :pypi:`pytest-jobserver`                                 Limit parallel tests with posix jobserver.                                                                                                                                                                                                                                                                                                                                              Feb 02, 2026    5 - Production/Stable  pytest
    :pypi:`pytest-joke`                                      Test failures are better served with humor.                                                                                                                                                                                                                                                                                                                                             Oct 08, 2019    4 - Beta               pytest (>=4.2.1)
    :pypi:`pytest-jscov`                                     Pytest plugin for JavaScript coverage via Playwright CDP                                                                                                                                                                                                                                                                                                                                Apr 04, 2026    N/A                    pytest
    :pypi:`pytest-json`                                      Generate JSON test reports                                                                                                                                                                                                                                                                                                                                                              Jan 18, 2016    4 - Beta               N/A
-   :pypi:`pytest-json-ctrf`                                 Pytest plugin to generate json report in CTRF (Common Test Report Format)                                                                                                                                                                                                                                                                                                               Oct 04, 2026    N/A                    pytest>6.0.0
+   :pypi:`pytest-json-ctrf`                                 Pytest plugin to generate json report in CTRF (Common Test Report Format)                                                                                                                                                                                                                                                                                                               Nov 10, 2026    N/A                    pytest>=7.4
    :pypi:`pytest-json-fixtures`                             JSON output for the --fixtures flag                                                                                                                                                                                                                                                                                                                                                     Mar 14, 2023    4 - Beta               N/A
    :pypi:`pytest-jsonlint`                                  UNKNOWN                                                                                                                                                                                                                                                                                                                                                                                 Aug 04, 2016    N/A                    N/A
    :pypi:`pytest-json-report`                               A pytest plugin to report test results as JSON files                                                                                                                                                                                                                                                                                                                                    Mar 15, 2022    4 - Beta               pytest (>=3.8.0)
@@ -1055,19 +1081,19 @@ This list contains 2180 plugins.
    :pypi:`pytest-jsonschema`                                A pytest plugin to perform JSONSchema validations                                                                                                                                                                                                                                                                                                                                       Sep 16, 2026    5 - Production/Stable  pytest>=6.2.0
    :pypi:`pytest-jsonschema-snapshot`                       Pytest plugin for automatic JSON Schema generation and validation from examples                                                                                                                                                                                                                                                                                                         Mar 29, 2026    N/A                    pytest
    :pypi:`pytest-jtr`                                       pytest plugin supporting json test report output                                                                                                                                                                                                                                                                                                                                        Jul 21, 2024    N/A                    pytest<8.0.0,>=7.1.2
-   :pypi:`pytest-jubilant`                                  Add your description here                                                                                                                                                                                                                                                                                                                                                               Sep 03, 2026    N/A                    pytest>=9.1.1
-   :pypi:`pytest-jubilant-bdd`                              A pytest plugin providing reusable Gherkin step handlers for behavior-driven testing of Juju charmed operators                                                                                                                                                                                                                                                                          Oct 22, 2026    N/A                    pytest~=9.0; extra == "dev"
+   :pypi:`pytest-jubilant`                                  Add your description here                                                                                                                                                                                                                                                                                                                                                               Nov 13, 2026    N/A                    pytest>=9.1.1
+   :pypi:`pytest-jubilant-bdd`                              A pytest plugin providing reusable Gherkin step handlers for behavior-driven testing of Juju charmed operators                                                                                                                                                                                                                                                                          Nov 06, 2026    N/A                    pytest~=9.0; extra == "dev"
    :pypi:`pytest-judgekeeper`                               pytest plugin that fails a test when an LLM judge stops agreeing with human labels (installs judgekeeper).                                                                                                                                                                                                                                                                              Oct 04, 2026    3 - Alpha              N/A
    :pypi:`pytest-junit-logging`                             A pytest plugin for embedding log output into JUnit XML reports                                                                                                                                                                                                                                                                                                                         Nov 27, 2025    4 - Beta               pytest>=6.0
    :pypi:`pytest-junit-xray-xml`                            Export test results in an augmented JUnit format for usage with Xray ()                                                                                                                                                                                                                                                                                                                 Jan 01, 2025    4 - Beta               pytest
    :pypi:`pytest-jupyter`                                   A pytest plugin for testing Jupyter libraries and extensions.                                                                                                                                                                                                                                                                                                                           Oct 16, 2025    4 - Beta               pytest>=7.0
-   :pypi:`pytest-jupyter-deploy`                            Pytest plugin for E2E testing of jupyter-deploy templates                                                                                                                                                                                                                                                                                                                               Oct 17, 2026    3 - Alpha              pytest>=8.3.5
+   :pypi:`pytest-jupyter-deploy`                            Pytest plugin for E2E testing of jupyter-deploy templates                                                                                                                                                                                                                                                                                                                               Nov 02, 2026    3 - Alpha              pytest>=8.3.5
    :pypi:`pytest-jupyterhub`                                A reusable JupyterHub pytest plugin                                                                                                                                                                                                                                                                                                                                                     Apr 25, 2023    5 - Production/Stable  pytest
    :pypi:`pytest-just`                                      A pytest plugin for testing justfile recipes                                                                                                                                                                                                                                                                                                                                            Jun 20, 2026    3 - Alpha              pytest>=8.0.0
    :pypi:`pytest-jux`                                       A pytest plugin for signing and publishing JUnit XML test reports to the Jux REST API                                                                                                                                                                                                                                                                                                   Sep 26, 2026    3 - Alpha              pytest>=7.4
    :pypi:`pytest-k8s`                                       Kubernetes-based testing for pytest                                                                                                                                                                                                                                                                                                                                                     Jul 07, 2025    N/A                    pytest>=8.4.1
    :pypi:`pytest-kafka`                                     Zookeeper, Kafka server, and Kafka consumer fixtures for Pytest                                                                                                                                                                                                                                                                                                                         Aug 14, 2024    N/A                    pytest
-   :pypi:`pytest-kafka-broker`                              Pytest plugin to run a single-broker Kafka cluster                                                                                                                                                                                                                                                                                                                                      Aug 13, 2026    N/A                    N/A
+   :pypi:`pytest-kafka-broker`                              Pytest plugin to run a single-broker Kafka cluster                                                                                                                                                                                                                                                                                                                                      Oct 28, 2026    N/A                    N/A
    :pypi:`pytest-kafka-contract`                            A pytest plugin and CLI for validating Kafka JSON and Avro messages against contracts.                                                                                                                                                                                                                                                                                                  May 10, 2026    3 - Alpha              pytest>=8.0.0
    :pypi:`pytest-kafkavents`                                A plugin to send pytest events to Kafka                                                                                                                                                                                                                                                                                                                                                 Sep 08, 2021    4 - Beta               pytest
    :pypi:`pytest-kairos`                                    Pytest plugin with random number generation, reproducibility, and test repetition                                                                                                                                                                                                                                                                                                       Aug 08, 2024    5 - Production/Stable  pytest>=5.0.0
@@ -1084,7 +1110,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-kookit`                                    Your simple but kooky integration testing with pytest                                                                                                                                                                                                                                                                                                                                   Sep 10, 2024    N/A                    N/A
    :pypi:`pytest-koopmans`                                  A plugin for testing the koopmans package                                                                                                                                                                                                                                                                                                                                               Nov 21, 2022    4 - Beta               pytest (>=3.5.0)
    :pypi:`pytest-krtech-common`                             pytest krtech common library                                                                                                                                                                                                                                                                                                                                                            Nov 28, 2016    4 - Beta               N/A
-   :pypi:`pytest-kubernetes`                                A lightweight pytest plugin for managing local Kubernetes clusters (minikube, k3d, kind)                                                                                                                                                                                                                                                                                                Oct 20, 2026    N/A                    pytest<10.0.0,>=9.0.0
+   :pypi:`pytest-kubernetes`                                A lightweight pytest plugin for managing local Kubernetes clusters (minikube, k3d, kind)                                                                                                                                                                                                                                                                                                Nov 11, 2026    N/A                    pytest<10.0.0,>=9.0.0
    :pypi:`pytest_kustomize`                                 Parse and validate kustomize output                                                                                                                                                                                                                                                                                                                                                     Dec 08, 2025    N/A                    N/A
    :pypi:`pytest-kuunda`                                    pytest plugin to help with test data setup for PySpark tests                                                                                                                                                                                                                                                                                                                            Feb 25, 2024    4 - Beta               pytest >=6.2.0
    :pypi:`pytest-kwparametrize`                             Alternate syntax for @pytest.mark.parametrize with test cases as dictionaries and default value fallbacks                                                                                                                                                                                                                                                                               Jan 22, 2021    N/A                    pytest (>=6)
@@ -1092,7 +1118,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-lamp`                                                                                                                                                                                                                                                                                                                                                                                                                              Jan 06, 2017    3 - Alpha              N/A
    :pypi:`pytest-lanes`                                     Parallel pytest for suites that cannot be made concurrency-safe: one subprocess per declared lane, so tests only overlap across environment boundaries you choose.                                                                                                                                                                                                                      Jul 28, 2026    4 - Beta               pytest>=7.4
    :pypi:`pytest-langchain`                                 Pytest-style test runner for langchain agents                                                                                                                                                                                                                                                                                                                                           Feb 26, 2023    N/A                    pytest
-   :pypi:`pytest-language-server`                           A blazingly fast Language Server Protocol implementation for pytest                                                                                                                                                                                                                                                                                                                     Jul 14, 2026    4 - Beta               N/A
+   :pypi:`pytest-language-server`                           A blazingly fast Language Server Protocol implementation for pytest                                                                                                                                                                                                                                                                                                                     Nov 14, 2026    4 - Beta               N/A
    :pypi:`pytest-lark`                                      Create fancy and clear HTML test reports.                                                                                                                                                                                                                                                                                                                                               Nov 05, 2023    N/A                    N/A
    :pypi:`pytest-latin-hypercube`                           Implementation of Latin Hypercube Sampling for pytest.                                                                                                                                                                                                                                                                                                                                  Jun 26, 2025    N/A                    pytest
    :pypi:`pytest-launchable`                                Launchable Pytest Plugin                                                                                                                                                                                                                                                                                                                                                                Apr 05, 2023    N/A                    pytest (>=4.2.0)
@@ -1104,7 +1130,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-leak-finder`                               Find the test that's leaking before the one that fails                                                                                                                                                                                                                                                                                                                                  Dec 19, 2025    4 - Beta               pytest>=3.5.0
    :pypi:`pytest-leaks`                                     A pytest plugin to trace resource leaks.                                                                                                                                                                                                                                                                                                                                                Nov 27, 2019    1 - Planning           N/A
    :pypi:`pytest-leaping`                                   A simple plugin to use with pytest                                                                                                                                                                                                                                                                                                                                                      Mar 27, 2024    4 - Beta               pytest>=6.2.0
-   :pypi:`pytest-leela`                                     Type-aware mutation testing for Python — fast, opinionated, pytest-native                                                                                                                                                                                                                                                                                                               Oct 14, 2026    3 - Alpha              pytest>=7.0
+   :pypi:`pytest-leela`                                     Type-aware mutation testing for Python — fast, opinionated, pytest-native                                                                                                                                                                                                                                                                                                               Nov 28, 2026    3 - Alpha              pytest>=7.0
    :pypi:`pytest-leo-interface`                             Pytest extension tool for leo projects.                                                                                                                                                                                                                                                                                                                                                 Mar 19, 2025    N/A                    N/A
    :pypi:`pytest-level`                                     Select tests of a given level or lower                                                                                                                                                                                                                                                                                                                                                  Oct 21, 2019    N/A                    pytest
    :pypi:`pytest-lf-skip`                                   A pytest plugin which makes \`--last-failed\` skip instead of deselect tests.                                                                                                                                                                                                                                                                                                           Feb 27, 2026    4 - Beta               pytest>=8.3.5
@@ -1127,7 +1153,10 @@ This list contains 2180 plugins.
    :pypi:`pytest-llm`                                       pytest-llm: A pytest plugin for testing LLM outputs with success rate thresholds.                                                                                                                                                                                                                                                                                                       Oct 03, 2025    3 - Alpha              pytest>=7.0.0
    :pypi:`pytest-llm-agent`                                 LLM Agent for working with pytest                                                                                                                                                                                                                                                                                                                                                       Dec 16, 2025    N/A                    pytest>=9.0.2
    :pypi:`pytest-llm-assert`                                Simple LLM-powered assertions for any pytest test                                                                                                                                                                                                                                                                                                                                       Mar 31, 2026    3 - Alpha              pytest>=9.0
+   :pypi:`pytest-llmchaos`                                  Record real LLM API responses once, replay them offline, and inject provider-accurate failures.                                                                                                                                                                                                                                                                                         Nov 17, 2026    3 - Alpha              pytest>=8
+   :pypi:`pytest-llm-cost`                                  pytest plugin: what each test's OpenAI, Anthropic and LiteLLM calls cost in USD, with a budget that fails the run                                                                                                                                                                                                                                                                       Nov 16, 2026    4 - Beta               pytest>=7
    :pypi:`pytest-llmeval`                                   A pytest plugin to evaluate/benchmark LLM prompts                                                                                                                                                                                                                                                                                                                                       Mar 19, 2025    4 - Beta               pytest>=6.2.0
+   :pypi:`pytest-llm-replay`                                Record LLM calls once, replay them in tests and CI: deterministic, free, with prompt-drift and cost reports.                                                                                                                                                                                                                                                                            Oct 30, 2026    3 - Alpha              pytest>=8; extra == "dev"
    :pypi:`pytest-llm-report`                                Human-friendly pytest test reports with optional LLM annotations                                                                                                                                                                                                                                                                                                                        Jan 21, 2026    3 - Alpha              pytest>=7.0.0
    :pypi:`pytest-llm-rubric`                                A pytest plugin for rubric-based LLM-as-judge testing with auto-discovery and preflight                                                                                                                                                                                                                                                                                                 Apr 07, 2026    3 - Alpha              pytest>=7.2
    :pypi:`pytest-llm-sushit`                                LLM-powered semantic assertions for pytest                                                                                                                                                                                                                                                                                                                                              Jun 26, 2026    3 - Alpha              pytest>=7.0
@@ -1155,10 +1184,11 @@ This list contains 2180 plugins.
    :pypi:`pytest-logging`                                   Configures logging and allows tweaking the log level with a py.test flag                                                                                                                                                                                                                                                                                                                Nov 04, 2015    4 - Beta               N/A
    :pypi:`pytest-logging-end-to-end-test-tool`                                                                                                                                                                                                                                                                                                                                                                                                      Sep 23, 2022    N/A                    pytest (>=7.1.2,<8.0.0)
    :pypi:`pytest-logging-strict`                            pytest fixture logging configured from packaged YAML                                                                                                                                                                                                                                                                                                                                    Oct 23, 2026    4 - Beta               pytest
-   :pypi:`pytest-logikal`                                   Common testing environment                                                                                                                                                                                                                                                                                                                                                              Sep 18, 2026    5 - Production/Stable  pytest==9.1.1
+   :pypi:`pytest-logikal`                                   Common testing environment                                                                                                                                                                                                                                                                                                                                                              Nov 09, 2026    5 - Production/Stable  pytest==9.1.1
+   :pypi:`pytest-log-leak`                                  Fail your test run when personal data or secrets show up in your logs.                                                                                                                                                                                                                                                                                                                  Oct 29, 2026    4 - Beta               pytest>=7.0
    :pypi:`pytest-log-report`                                Package for creating a pytest test run reprot                                                                                                                                                                                                                                                                                                                                           Dec 26, 2019    N/A                    N/A
    :pypi:`pytest-logscanner`                                Pytest plugin for logscanner (A logger for python logging outputting to easily viewable (and filterable) html files. Good for people not grep savey, and color higlighting and quickly changing filters might even bye useful for commandline wizards.)                                                                                                                                 Sep 30, 2024    4 - Beta               pytest>=8.2.2
-   :pypi:`pytest-loguru`                                    Pytest Loguru                                                                                                                                                                                                                                                                                                                                                                           May 16, 2026    5 - Production/Stable  N/A
+   :pypi:`pytest-loguru`                                    Pytest Loguru                                                                                                                                                                                                                                                                                                                                                                           Nov 11, 2026    5 - Production/Stable  pytest>=6.2
    :pypi:`pytest-loop`                                      pytest plugin for looping tests                                                                                                                                                                                                                                                                                                                                                         Oct 17, 2024    5 - Production/Stable  pytest
    :pypi:`pytest-lsp`                                       A pytest plugin for end-to-end testing of language servers                                                                                                                                                                                                                                                                                                                              Jun 17, 2026    5 - Production/Stable  pytest>=8.0
    :pypi:`pytest-lw-realtime-result`                        Pytest plugin to generate realtime test results to a file                                                                                                                                                                                                                                                                                                                               Mar 13, 2025    N/A                    pytest>=3.5.0
@@ -1189,14 +1219,17 @@ This list contains 2180 plugins.
    :pypi:`pytest-mat-report`                                this is report                                                                                                                                                                                                                                                                                                                                                                          Jan 20, 2021    N/A                    N/A
    :pypi:`pytest-matrix`                                    Provide tools for generating tests from combinations of fixtures.                                                                                                                                                                                                                                                                                                                       Jun 24, 2020    5 - Production/Stable  pytest (>=5.4.3,<6.0.0)
    :pypi:`pytest-maxcov`                                    Compute the maximum coverage available through pytest with the minimum execution time cost                                                                                                                                                                                                                                                                                              Oct 23, 2026    N/A                    pytest>=9.0
+   :pypi:`pytest-max-fail-streak`                           A pytest plugin that stops the run after N consecutive failing tests, so a broken environment fails fast.                                                                                                                                                                                                                                                                               Oct 31, 2026    5 - Production/Stable  pytest>=9.2.0
    :pypi:`pytest-maybe-context`                             Simplify tests with warning and exception cases.                                                                                                                                                                                                                                                                                                                                        Apr 16, 2023    N/A                    pytest (>=7,<8)
    :pypi:`pytest-maybe-raises`                              Pytest fixture for optional exception testing.                                                                                                                                                                                                                                                                                                                                          May 27, 2022    N/A                    pytest ; extra == 'dev'
    :pypi:`pytest-mccabe`                                    pytest plugin to run the mccabe code complexity checker.                                                                                                                                                                                                                                                                                                                                Jul 22, 2020    3 - Alpha              pytest (>=5.4.0)
+   :pypi:`pytest-mcdc`                                      Alias of mcdc-lens: installs MCDCLens, MC/DC (masking variant) measurement for Python under pytest.                                                                                                                                                                                                                                                                                     Nov 10, 2026    2 - Pre-Alpha          N/A
    :pypi:`pytest-mcp`                                       Pytest-style framework for evaluating Model Context Protocol (MCP) servers.                                                                                                                                                                                                                                                                                                             Jul 07, 2025    N/A                    pytest>=8.4.0
    :pypi:`pytest-mcp-assert`                                pytest plugin for mcp-assert: run MCP server assertions as pytest test items                                                                                                                                                                                                                                                                                                            Jun 04, 2026    4 - Beta               pytest>=7.0
    :pypi:`pytest-mcp-contract`                              pytest plugin for domain MCP tool contracts (names, annotations, call results). Not protocol conformance.                                                                                                                                                                                                                                                                               Aug 20, 2026    3 - Alpha              pytest>=8.0
    :pypi:`pytest-mcp-honesty`                               Bidirectional contract testing for FastMCP servers: catch schemas that promise less than the implementation demands, and implementations that enforce less than the schema promises.                                                                                                                                                                                                    Aug 25, 2026    N/A                    pytest>=8; extra == "dev"
    :pypi:`pytest-mcp-plugin`                                pytest for MCP servers — the testing framework for the Model Context Protocol                                                                                                                                                                                                                                                                                                           May 05, 2026    4 - Beta               pytest>=7.0
+   :pypi:`pytest-mcp-server`                                Test MCP servers in CI: a pytest plugin and CLI for any server language, with a linter (incl. tool poisoning and readOnlyHint/destructiveHint annotations), schema snapshots, breaking-change diffs and a GitHub Action                                                                                                                                                                 Nov 25, 2026    4 - Beta               pytest>=7; extra == "test"
    :pypi:`pytest-mcptest`                                   Test your MCP servers like you test everything else.                                                                                                                                                                                                                                                                                                                                    Oct 20, 2026    3 - Alpha              pytest>=8.0
    :pypi:`pytest-mcp-tools`                                 \`pytest --mcp-tools\` an opinionated black box tester to call a live MCP server and test it live against its own contracts                                                                                                                                                                                                                                                             Sep 28, 2026    N/A                    pytest>=7.0.0; extra == "test"
    :pypi:`pytest-md`                                        Plugin for generating Markdown reports for pytest results                                                                                                                                                                                                                                                                                                                               Jul 11, 2019    3 - Alpha              pytest (>=4.2.1)
@@ -1207,7 +1240,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-memray`                                    A simple plugin to use with pytest                                                                                                                                                                                                                                                                                                                                                      Sep 17, 2026    N/A                    pytest>=8.0
    :pypi:`pytest-menu`                                      A pytest plugin for console based interactive test selection just after the collection phase                                                                                                                                                                                                                                                                                            Oct 04, 2017    3 - Alpha              pytest (>=2.4.2)
    :pypi:`pytest-mercurial`                                 pytest plugin to write integration tests for projects using Mercurial Python internals                                                                                                                                                                                                                                                                                                  Nov 21, 2020    1 - Planning           N/A
-   :pypi:`pytest-mergify`                                   Pytest plugin for Mergify                                                                                                                                                                                                                                                                                                                                                               Oct 23, 2026    N/A                    pytest>=6.2.5
+   :pypi:`pytest-mergify`                                   Pytest plugin for Mergify                                                                                                                                                                                                                                                                                                                                                               Nov 27, 2026    N/A                    pytest>=7.0
    :pypi:`pytest-mesh`                                      pytest_mesh插件                                                                                                                                                                                                                                                                                                                                                                         Aug 05, 2022    N/A                    pytest (==7.1.2)
    :pypi:`pytest-message`                                   Pytest plugin for sending report message of marked tests execution                                                                                                                                                                                                                                                                                                                      Aug 04, 2022    N/A                    pytest (>=6.2.5)
    :pypi:`pytest-messenger`                                 Pytest to Slack reporting plugin                                                                                                                                                                                                                                                                                                                                                        Nov 24, 2022    5 - Production/Stable  N/A
@@ -1235,7 +1268,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-mock-api`                                  A mock API server with configurable routes and responses available as a fixture.                                                                                                                                                                                                                                                                                                        Feb 13, 2019    1 - Planning           pytest (>=4.0.0)
    :pypi:`pytest-mock-generator`                            A pytest fixture wrapper for https://pypi.org/project/mock-generator                                                                                                                                                                                                                                                                                                                    May 16, 2022    5 - Production/Stable  N/A
    :pypi:`pytest-mock-helper`                               Help you mock HTTP call and generate mock code                                                                                                                                                                                                                                                                                                                                          Jan 24, 2018    N/A                    pytest
-   :pypi:`pytest-mockito`                                   Base fixtures for mockito                                                                                                                                                                                                                                                                                                                                                               Feb 10, 2026    5 - Production/Stable  pytest>=6
+   :pypi:`pytest-mockito`                                   Base fixtures for mockito                                                                                                                                                                                                                                                                                                                                                               Nov 10, 2026    5 - Production/Stable  pytest>=6
    :pypi:`pytest-mockllm`                                   Pytest plugin for mocking OpenAI, Anthropic, Gemini, and LangChain calls                                                                                                                                                                                                                                                                                                                Oct 19, 2026    4 - Beta               pytest>=7.0.0
    :pypi:`pytest-mockredis`                                 An in-memory mock of a Redis server that runs in a separate thread. This is to be used for unit-tests that require a Redis database.                                                                                                                                                                                                                                                    Jan 02, 2018    2 - Pre-Alpha          N/A
    :pypi:`pytest-mock-resources`                            A pytest plugin for easily instantiating reproducible mock resources.                                                                                                                                                                                                                                                                                                                   Oct 01, 2026    N/A                    pytest>=1.0
@@ -1251,7 +1284,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-modifyjunit`                               Utility for adding additional properties to junit xml for IDM QE                                                                                                                                                                                                                                                                                                                        Jan 10, 2019    N/A                    N/A
    :pypi:`pytest-molecule`                                  PyTest Molecule Plugin :: discover and run molecule tests                                                                                                                                                                                                                                                                                                                               Mar 29, 2022    5 - Production/Stable  pytest (>=7.0.0)
    :pypi:`pytest-molecule-JC`                               PyTest Molecule Plugin :: discover and run molecule tests                                                                                                                                                                                                                                                                                                                               Jul 18, 2023    5 - Production/Stable  pytest (>=7.0.0)
-   :pypi:`pytest-mongo`                                     MongoDB process and client fixtures plugin for Pytest.                                                                                                                                                                                                                                                                                                                                  Oct 09, 2026    5 - Production/Stable  pytest>=8.4
+   :pypi:`pytest-mongo`                                     MongoDB process and client fixtures plugin for Pytest.                                                                                                                                                                                                                                                                                                                                  Nov 09, 2026    5 - Production/Stable  pytest>=8.4
    :pypi:`pytest-mongodb`                                   pytest plugin for MongoDB fixtures                                                                                                                                                                                                                                                                                                                                                      May 16, 2023    5 - Production/Stable  N/A
    :pypi:`pytest-mongodb-nono`                              pytest plugin for MongoDB                                                                                                                                                                                                                                                                                                                                                               Jan 07, 2025    N/A                    N/A
    :pypi:`pytest-mongodb-ry`                                pytest plugin for MongoDB                                                                                                                                                                                                                                                                                                                                                               Sep 25, 2025    N/A                    N/A
@@ -1260,6 +1293,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-monkey`                                    pytest plugin for random test runner with reproducible execution                                                                                                                                                                                                                                                                                                                        Jul 17, 2026    N/A                    pytest>=7.4.0
    :pypi:`pytest-monkeyplus`                                pytest's monkeypatch subclass with extra functionalities                                                                                                                                                                                                                                                                                                                                Sep 18, 2012    5 - Production/Stable  N/A
    :pypi:`pytest-monkeytype`                                pytest-monkeytype: Generate Monkeytype annotations from your pytest tests.                                                                                                                                                                                                                                                                                                              Jul 29, 2020    4 - Beta               N/A
+   :pypi:`pytest-mortadelo`                                 Test impact analysis for pytest: per-test dependencies at function and class level recorded with sys.monitoring, hashed from compiled bytecode, stored as JSON under .pytest_mortadelo/, selected by comparing file fingerprints.                                                                                                                                                       Nov 03, 2026    4 - Beta               pytest>=8.0
    :pypi:`pytest-moto`                                      Fixtures for integration tests of AWS services,uses moto mocking library.                                                                                                                                                                                                                                                                                                               Aug 28, 2015    1 - Planning           N/A
    :pypi:`pytest-moto-fixtures`                             Fixtures for testing code that interacts with AWS                                                                                                                                                                                                                                                                                                                                       Nov 17, 2025    1 - Planning           pytest<9.1,>=8.3; extra == "pytest"
    :pypi:`pytest-motor`                                     A pytest plugin for motor, the non-blocking MongoDB driver.                                                                                                                                                                                                                                                                                                                             Jul 21, 2021    3 - Alpha              pytest
@@ -1299,6 +1333,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-neos`                                      Pytest plugin for neos                                                                                                                                                                                                                                                                                                                                                                  Sep 10, 2024    5 - Production/Stable  pytest<8.0,>=7.2; extra == "dev"
    :pypi:`pytest-netconf`                                   A pytest plugin that provides a mock NETCONF (RFC6241/RFC6242) server for local testing.                                                                                                                                                                                                                                                                                                Nov 03, 2025    N/A                    N/A
    :pypi:`pytest-netdut`                                    "Automated software testing for switches using pytest"                                                                                                                                                                                                                                                                                                                                  Oct 09, 2025    N/A                    pytest>=3.5.0
+   :pypi:`pytest-netscenario`                               pytest plugin for netscenario: fixtures and markers to run network scenarios in tests                                                                                                                                                                                                                                                                                                   Nov 11, 2026    3 - Alpha              pytest>=8
    :pypi:`pytest-network`                                   A simple plugin to disable network on socket level.                                                                                                                                                                                                                                                                                                                                     May 07, 2020    N/A                    N/A
    :pypi:`pytest-network-endpoints`                         Network endpoints plugin for pytest                                                                                                                                                                                                                                                                                                                                                     Mar 06, 2022    N/A                    pytest
    :pypi:`pytest-never-sleep`                               pytest plugin helps to avoid adding tests without mock \`time.sleep\`                                                                                                                                                                                                                                                                                                                   May 05, 2021    3 - Alpha              pytest (>=3.5.1)
@@ -1307,7 +1342,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-nginx-iplweb`                              nginx fixture for pytest - iplweb temporary fork                                                                                                                                                                                                                                                                                                                                        Mar 01, 2019    5 - Production/Stable  N/A
    :pypi:`pytest-ngrok`                                                                                                                                                                                                                                                                                                                                                                                                                             Jan 20, 2022    3 - Alpha              pytest
    :pypi:`pytest-ngsfixtures`                               pytest ngs fixtures                                                                                                                                                                                                                                                                                                                                                                     Sep 06, 2019    2 - Pre-Alpha          pytest (>=5.0.0)
-   :pypi:`pytest-nhsd-apim`                                 Pytest plugin accessing NHSDigital's APIM proxies                                                                                                                                                                                                                                                                                                                                       Oct 13, 2026    N/A                    pytest<10.0.0,>=8.2.0
+   :pypi:`pytest-nhsd-apim`                                 Pytest plugin accessing NHSDigital's APIM proxies                                                                                                                                                                                                                                                                                                                                       Nov 10, 2026    N/A                    pytest<10.0.0,>=8.2.0
    :pypi:`pytest-nice`                                      A pytest plugin that alerts user of failed test cases with screen notifications                                                                                                                                                                                                                                                                                                         May 04, 2019    4 - Beta               pytest
    :pypi:`pytest-nice-parametrize`                          A small snippet for nicer PyTest's Parametrize                                                                                                                                                                                                                                                                                                                                          Apr 17, 2021    5 - Production/Stable  N/A
    :pypi:`pytest-nijam`                                     pytest plugin for Nijam, captures test runs and ships them to the Nijam API.                                                                                                                                                                                                                                                                                                            Jul 08, 2026    N/A                    pytest>=7.0
@@ -1332,9 +1367,9 @@ This list contains 2180 plugins.
    :pypi:`pytest-numguard`                                  pytest plugin for numerical edge-case testing: NaN, inf, overflow, cancellation and dtype bugs in array code (installs numguard-ci).                                                                                                                                                                                                                                                    Oct 14, 2026    5 - Production/Stable  pytest>=8.0
    :pypi:`pytest-nunit`                                     A pytest plugin for generating NUnit3 test result XML output                                                                                                                                                                                                                                                                                                                            Feb 26, 2024    5 - Production/Stable  N/A
    :pypi:`pytest-oar`                                       PyTest plugin for the OAR testing framework                                                                                                                                                                                                                                                                                                                                             May 12, 2025    N/A                    pytest>=6.0.1
-   :pypi:`pytest-oarepo`                                                                                                                                                                                                                                                                                                                                                                                                                            Jun 07, 2026    N/A                    pytest>=7.1.2; extra == "dev"
+   :pypi:`pytest-oarepo`                                                                                                                                                                                                                                                                                                                                                                                                                            Nov 11, 2026    N/A                    pytest>=7.1.2; extra == "dev"
    :pypi:`pytest-object-getter`                             Import any object from a 3rd party module while mocking its namespace on demand.                                                                                                                                                                                                                                                                                                        Jul 31, 2022    5 - Production/Stable  pytest
-   :pypi:`pytest-obligation`                                A pytest plugin, a library for writing tests, a test generator, and a harness test runner for finding lost work, duplicate effects, and recovery bugs with your application's ObligationContract.                                                                                                                                                                                       Oct 24, 2026    3 - Alpha              pytest>=8
+   :pypi:`pytest-obligation`                                A pytest plugin, a library for writing tests, a test generator, and a harness test runner for finding lost work, duplicate effects, and recovery bugs with your application's ObligationContract.                                                                                                                                                                                       Nov 09, 2026    3 - Alpha              pytest>=8
    :pypi:`pytest-ochrus`                                    pytest results data-base and HTML reporter                                                                                                                                                                                                                                                                                                                                              Feb 21, 2018    4 - Beta               N/A
    :pypi:`pytest-odc`                                       A pytest plugin for simplifying ODC database tests                                                                                                                                                                                                                                                                                                                                      Aug 04, 2023    4 - Beta               pytest (>=3.5.0)
    :pypi:`pytest-odoo`                                      py.test plugin to run Odoo tests                                                                                                                                                                                                                                                                                                                                                        Sep 21, 2026    5 - Production/Stable  pytest>=8
@@ -1353,7 +1388,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-openfeature`                               Drive pytest configuration from an OpenFeature provider.                                                                                                                                                                                                                                                                                                                                Apr 28, 2026    4 - Beta               pytest>=8.0
    :pypi:`pytest-openfiles`                                 Pytest plugin for detecting inadvertent open file handles                                                                                                                                                                                                                                                                                                                               Jun 05, 2024    3 - Alpha              pytest>=4.6
    :pypi:`pytest-open-html`                                 Auto-open HTML reports after pytest runs                                                                                                                                                                                                                                                                                                                                                Mar 31, 2025    N/A                    pytest>=6.0
-   :pypi:`pytest-opentelemetry`                             A pytest plugin for instrumenting test runs via OpenTelemetry                                                                                                                                                                                                                                                                                                                           Apr 25, 2025    N/A                    pytest
+   :pypi:`pytest-opentelemetry`                             A pytest plugin for instrumenting test runs via OpenTelemetry                                                                                                                                                                                                                                                                                                                           Nov 20, 2026    N/A                    pytest>=8.0.0
    :pypi:`pytest-opentmi`                                   pytest plugin for publish results to opentmi                                                                                                                                                                                                                                                                                                                                            Feb 09, 2026    5 - Production/Stable  pytest>=5.0
    :pypi:`pytest-operator`                                  Fixtures for Charmed Operators                                                                                                                                                                                                                                                                                                                                                          Sep 28, 2022    N/A                    pytest
    :pypi:`pytest-optional`                                  include/exclude values of fixtures in pytest                                                                                                                                                                                                                                                                                                                                            Oct 07, 2015    N/A                    N/A
@@ -1367,8 +1402,8 @@ This list contains 2180 plugins.
    :pypi:`pytest-orm-boundaries`                            Pytest plugin that fails tests when ORM queries cross DDD aggregate boundaries (Django supported today).                                                                                                                                                                                                                                                                                Jul 24, 2026    3 - Alpha              pytest>=8
    :pypi:`pytest-osxnotify`                                 OS X notifications for py.test results.                                                                                                                                                                                                                                                                                                                                                 May 15, 2015    N/A                    N/A
    :pypi:`pytest-ot`                                        A pytest plugin for instrumenting test runs via OpenTelemetry                                                                                                                                                                                                                                                                                                                           Mar 21, 2024    N/A                    pytest; extra == "dev"
-   :pypi:`pytest-otel`                                      OpenTelemetry plugin for Pytest                                                                                                                                                                                                                                                                                                                                                         Oct 14, 2026    N/A                    pytest==9.1.1
-   :pypi:`pytest-otel-capture`                              In-memory OpenTelemetry capture and inspection helpers for Python tests                                                                                                                                                                                                                                                                                                                 Oct 05, 2026    3 - Alpha              N/A
+   :pypi:`pytest-otel`                                      OpenTelemetry plugin for Pytest                                                                                                                                                                                                                                                                                                                                                         Nov 05, 2026    N/A                    pytest==9.2.0
+   :pypi:`pytest-otel-capture`                              In-memory OpenTelemetry capture and inspection helpers for Python tests                                                                                                                                                                                                                                                                                                                 Nov 20, 2026    3 - Alpha              N/A
    :pypi:`pytest-otelmark`                                  Pytest plugin for otelmark.                                                                                                                                                                                                                                                                                                                                                             Sep 14, 2025    3 - Alpha              pytest>=8.3.5
    :pypi:`pytest-otr`                                       pytest plugin writing Open Test Reporting (OTR) XML reports                                                                                                                                                                                                                                                                                                                             Aug 18, 2026    N/A                    pytest>=8.0
    :pypi:`pytest-override-env-var`                          Pytest mark to override a value of an environment variable.                                                                                                                                                                                                                                                                                                                             Feb 25, 2023    N/A                    N/A
@@ -1381,7 +1416,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-parallel`                                  a pytest plugin for parallel and concurrent testing                                                                                                                                                                                                                                                                                                                                     Oct 10, 2021    3 - Alpha              pytest (>=3.0.0)
    :pypi:`pytest-parallel-39`                               a pytest plugin for parallel and concurrent testing                                                                                                                                                                                                                                                                                                                                     Jul 12, 2021    3 - Alpha              pytest (>=3.0.0)
    :pypi:`pytest-parallelize-tests`                         pytest plugin that parallelizes test execution across multiple hosts                                                                                                                                                                                                                                                                                                                    Jan 27, 2023    4 - Beta               N/A
-   :pypi:`pytest-parallex`                                  Parallel pytest where session fixtures run once for the whole run, not once per worker                                                                                                                                                                                                                                                                                                  Oct 19, 2026    4 - Beta               pytest>=8.1
+   :pypi:`pytest-parallex`                                  pytest plugin that runs tests in parallel by fork, so a session fixture runs once per run                                                                                                                                                                                                                                                                                               Nov 21, 2026    4 - Beta               pytest>=8.1
    :pypi:`pytest-param`                                     pytest plugin to test all, first, last or random params                                                                                                                                                                                                                                                                                                                                 Sep 11, 2016    4 - Beta               pytest (>=2.6.0)
    :pypi:`pytest-parametrization`                           Simpler PyTest parametrization                                                                                                                                                                                                                                                                                                                                                          May 22, 2022    5 - Production/Stable  N/A
    :pypi:`pytest-parametrization-annotation`                A pytest library for parametrizing tests using type hints.                                                                                                                                                                                                                                                                                                                              Dec 10, 2024    5 - Production/Stable  pytest>=7
@@ -1414,15 +1449,17 @@ This list contains 2180 plugins.
    :pypi:`pytest-performance`                               A simple plugin to ensure the execution of critical sections of code has not been impacted                                                                                                                                                                                                                                                                                              Sep 11, 2020    5 - Production/Stable  pytest (>=3.7.0)
    :pypi:`pytest-performancetotal`                          A performance plugin for pytest                                                                                                                                                                                                                                                                                                                                                         Mar 24, 2026    5 - Production/Stable  N/A
    :pypi:`pytest-perf-report`                               An opinionated, self-contained performance report for your pytest suite: time, CPU, database, HTTP, sleeps, files, and a prioritized TODO list.                                                                                                                                                                                                                                         Sep 18, 2026    4 - Beta               pytest>=7.0
-   :pypi:`pytest-persistence`                               Pytest tool for persistent objects                                                                                                                                                                                                                                                                                                                                                      Aug 21, 2024    N/A                    N/A
+   :pypi:`pytest-persistence`                               Pytest plugin for persistent objects                                                                                                                                                                                                                                                                                                                                                    Nov 12, 2026    N/A                    pytest
    :pypi:`pytest-pexpect`                                   Pytest pexpect plugin.                                                                                                                                                                                                                                                                                                                                                                  Sep 10, 2025    4 - Beta               pytest>=6.2.0
    :pypi:`pytest_pg`                                        A tiny plugin for pytest which runs PostgreSQL in Docker                                                                                                                                                                                                                                                                                                                                Sep 14, 2026    5 - Production/Stable  pytest>=8.0
-   :pypi:`pytest-pglite`                                    Native PGlite (PostgreSQL in WebAssembly) for Python test suites, with first-class pytest integration                                                                                                                                                                                                                                                                                   Oct 13, 2026    3 - Alpha              pytest<10,>=9.1
+   :pypi:`pytest-pghealth`                                  PostgreSQL schema health checks in pytest: unindexed foreign keys, duplicate and invalid indexes, missing primary keys, int4 keys near overflow.                                                                                                                                                                                                                                        Nov 15, 2026    3 - Alpha              pytest>=8
+   :pypi:`pytest-pglite`                                    Native PGlite (PostgreSQL in WebAssembly) for Python test suites, with first-class pytest integration                                                                                                                                                                                                                                                                                   Oct 26, 2026    3 - Alpha              pytest<10,>=9.1
    :pypi:`pytest-pgsql`                                     Pytest plugins and helpers for tests using a Postgres database.                                                                                                                                                                                                                                                                                                                         May 13, 2020    5 - Production/Stable  pytest (>=3.0.0)
    :pypi:`pytest-pgtap`                                     Pytest plugin for running pgTAP tests                                                                                                                                                                                                                                                                                                                                                   Oct 21, 2026    3 - Alpha              N/A
    :pypi:`pytest-phmdoctest`                                pytest plugin to test Python examples in Markdown using phmdoctest.                                                                                                                                                                                                                                                                                                                     Apr 15, 2022    4 - Beta               pytest (>=5.4.3)
    :pypi:`pytest-phoenix-interface`                         Pytest extension tool for phoenix projects.                                                                                                                                                                                                                                                                                                                                             Mar 19, 2025    N/A                    N/A
    :pypi:`pytest-picked`                                    Run the tests related to the changed files                                                                                                                                                                                                                                                                                                                                              Nov 06, 2024    N/A                    pytest>=3.7.0
+   :pypi:`pytest-picker`                                    勾选 pytest 测试用例 + Allure 选项，生成可执行命令的 Flask Web 工具                                                                                                                                                                                                                                                                                                                     Nov 03, 2026    4 - Beta               pytest>=8.3.5
    :pypi:`pytest-pickle-cache`                              A pytest plugin for caching test results using pickle.                                                                                                                                                                                                                                                                                                                                  Feb 06, 2026    4 - Beta               pytest>=9
    :pypi:`pytest-pigeonhole`                                                                                                                                                                                                                                                                                                                                                                                                                        Jun 25, 2018    5 - Production/Stable  pytest (>=3.4)
    :pypi:`pytest-pikachu`                                   Show surprise when tests are passing                                                                                                                                                                                                                                                                                                                                                    Aug 05, 2021    5 - Production/Stable  pytest
@@ -1433,17 +1470,19 @@ This list contains 2180 plugins.
    :pypi:`pytest-pinpoint`                                  A pytest plugin which runs SBFL algorithms to detect faults.                                                                                                                                                                                                                                                                                                                            Sep 25, 2020    N/A                    pytest (>=4.4.0)
    :pypi:`pytest-pipeline`                                  Pytest plugin for functional testing of data analysispipelines                                                                                                                                                                                                                                                                                                                          Jan 24, 2017    3 - Alpha              N/A
    :pypi:`pytest-pitch`                                     runs tests in an order such that coverage increases as fast as possible                                                                                                                                                                                                                                                                                                                 Nov 02, 2023    4 - Beta               pytest >=7.3.1
+   :pypi:`pytest-pktbin`                                    pytest fixtures for pktbin: a new capture for each test, to check the traffic it sends.                                                                                                                                                                                                                                                                                                 Nov 25, 2026    4 - Beta               pytest>=8
    :pypi:`pytest-platform-adapter`                          Pytest集成自动化平台插件                                                                                                                                                                                                                                                                                                                                                                Mar 23, 2026    5 - Production/Stable  pytest>=6.2.5
    :pypi:`pytest-platform-markers`                          Markers for pytest to skip tests on specific platforms                                                                                                                                                                                                                                                                                                                                  Sep 09, 2019    4 - Beta               pytest (>=3.6.0)
    :pypi:`pytest-play`                                      pytest plugin that let you automate actions and assertions with test metrics reporting executing plain YAML files                                                                                                                                                                                                                                                                       Jun 12, 2019    5 - Production/Stable  N/A
    :pypi:`pytest-playbook`                                  Pytest plugin for reading playbooks.                                                                                                                                                                                                                                                                                                                                                    Jan 21, 2021    3 - Alpha              pytest (>=6.1.2,<7.0.0)
    :pypi:`pytest-playwright`                                A pytest wrapper with fixtures for Playwright to automate web browsers                                                                                                                                                                                                                                                                                                                  Oct 08, 2026    N/A                    pytest<10.0.0,>=7.0.0
-   :pypi:`pytest-playwright-artifacts`                      Capture screenshots, HTML, and console logs on Playwright test failures                                                                                                                                                                                                                                                                                                                 May 21, 2026    N/A                    N/A
+   :pypi:`pytest-playwright-artifacts`                      Capture screenshots, HTML, and console logs on Playwright test failures                                                                                                                                                                                                                                                                                                                 Nov 05, 2026    N/A                    N/A
    :pypi:`pytest_playwright_async`                          ASYNC Pytest plugin for Playwright                                                                                                                                                                                                                                                                                                                                                      Sep 28, 2024    N/A                    N/A
    :pypi:`pytest-playwright-asyncio`                        A pytest wrapper with async fixtures for Playwright to automate web browsers                                                                                                                                                                                                                                                                                                            Oct 08, 2026    N/A                    pytest<10.0.0,>=8.2.0
-   :pypi:`pytest-playwright-axe`                            An axe-core® integration for accessibility testing using Playwright Python.                                                                                                                                                                                                                                                                                                             Oct 13, 2026    5 - Production/Stable  N/A
+   :pypi:`pytest-playwright-axe`                            An axe-core® integration for accessibility testing using Playwright Python.                                                                                                                                                                                                                                                                                                             Nov 27, 2026    5 - Production/Stable  N/A
    :pypi:`pytest-playwright-enhanced`                       A pytest plugin for playwright python                                                                                                                                                                                                                                                                                                                                                   Mar 24, 2024    N/A                    pytest<9.0.0,>=8.0.0
    :pypi:`pytest-playwright-json`                           Generate Playwright-compatible JSON reports from pytest-playwright test runs                                                                                                                                                                                                                                                                                                            Jan 06, 2026    4 - Beta               pytest>=7.0.0
+   :pypi:`pytest-playwright-pause`                          Pause Playwright tests before fixture teardown so the inspector still has a live page                                                                                                                                                                                                                                                                                                   Nov 13, 2026    N/A                    N/A
    :pypi:`pytest-playwrights`                               A pytest wrapper with fixtures for Playwright to automate web browsers                                                                                                                                                                                                                                                                                                                  Dec 02, 2021    N/A                    N/A
    :pypi:`pytest-playwright-snapshot`                       A pytest wrapper for snapshot testing with playwright                                                                                                                                                                                                                                                                                                                                   Aug 19, 2021    N/A                    N/A
    :pypi:`pytest-playwright-softassert`                     Complete soft-assertion layer over Playwright's native expect() API                                                                                                                                                                                                                                                                                                                     Oct 05, 2026    5 - Production/Stable  pytest>=7.0
@@ -1475,15 +1514,16 @@ This list contains 2180 plugins.
    :pypi:`pytest-porcochu`                                  Show surprise when tests are passing                                                                                                                                                                                                                                                                                                                                                    Aug 03, 2026    5 - Production/Stable  pytest
    :pypi:`pytest-portion`                                   Select a portion of the collected tests                                                                                                                                                                                                                                                                                                                                                 Mar 04, 2026    4 - Beta               pytest>=3.5.0
    :pypi:`pytest-postgres`                                  Run PostgreSQL in Docker container in Pytest.                                                                                                                                                                                                                                                                                                                                           Mar 22, 2020    N/A                    pytest
-   :pypi:`pytest-postgresql`                                Postgresql fixtures and fixture factories for Pytest.                                                                                                                                                                                                                                                                                                                                   Oct 04, 2026    5 - Production/Stable  pytest>=8.2
+   :pypi:`pytest-postgresql`                                Postgresql fixtures and fixture factories for Pytest.                                                                                                                                                                                                                                                                                                                                   Nov 04, 2026    5 - Production/Stable  pytest>=8.4
    :pypi:`pytest-power`                                     pytest plugin with powerful fixtures                                                                                                                                                                                                                                                                                                                                                    Dec 31, 2020    N/A                    pytest (>=5.4)
    :pypi:`pytest-powerpack`                                 A plugin containing extra batteries for pytest                                                                                                                                                                                                                                                                                                                                          Jan 04, 2025    N/A                    pytest<9.0.0,>=8.1.1
-   :pypi:`pytest-prairielearn-grader`                       A pytest plugin for autograding Python code. Designed for use with the PrairieLearn platform.                                                                                                                                                                                                                                                                                           May 21, 2026    3 - Alpha              pytest
+   :pypi:`pytest-prairielearn-grader`                       A pytest plugin for autograding Python code. Designed for use with the PrairieLearn platform.                                                                                                                                                                                                                                                                                           Nov 26, 2026    3 - Alpha              pytest<10,>=9.0
+   :pypi:`pytest-predicate`                                 Pytest integration for py-predicate                                                                                                                                                                                                                                                                                                                                                     Nov 16, 2026    4 - Beta               pytest>=8
    :pypi:`pytest-prefer-nested-dup-tests`                   A Pytest plugin to drop duplicated tests during collection, but will prefer keeping nested packages.                                                                                                                                                                                                                                                                                    Apr 27, 2022    4 - Beta               pytest (>=7.1.1,<8.0.0)
    :pypi:`pytest-pretty`                                    pytest plugin for printing summary data as I want it                                                                                                                                                                                                                                                                                                                                    Jun 04, 2025    5 - Production/Stable  pytest>=7
    :pypi:`pytest-pretty-terminal`                           pytest plugin for generating prettier terminal output                                                                                                                                                                                                                                                                                                                                   Jan 31, 2022    N/A                    pytest (>=3.4.1)
    :pypi:`pytest-pride`                                     Minitest-style test colors                                                                                                                                                                                                                                                                                                                                                              Apr 02, 2016    3 - Alpha              N/A
-   :pypi:`pytest-print`                                     pytest-print adds the printer fixture you can use to print messages to the user (directly to the pytest runner, not stdout)                                                                                                                                                                                                                                                             Oct 10, 2026    5 - Production/Stable  pytest>=9.1.1
+   :pypi:`pytest-print`                                     pytest-print adds the printer fixture you can use to print messages to the user (directly to the pytest runner, not stdout)                                                                                                                                                                                                                                                             Nov 18, 2026    5 - Production/Stable  pytest>=9.1.1
    :pypi:`pytest-priority`                                  pytest plugin for add priority for tests                                                                                                                                                                                                                                                                                                                                                Aug 19, 2024    N/A                    pytest
    :pypi:`pytest-probability`                               pytest plugin for nondeterministic tests: run cases N times, report empirical pass fractions, flaky detection, and cost.                                                                                                                                                                                                                                                                Oct 09, 2026    4 - Beta               pytest>=7.4
    :pypi:`pytest-probatio`                                  Use a probatio schema as a pytest assertion matcher                                                                                                                                                                                                                                                                                                                                     Oct 02, 2026    3 - Alpha              pytest>=8
@@ -1508,7 +1548,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-pudb-resurrected`                          Pytest PuDB debugger integration                                                                                                                                                                                                                                                                                                                                                        Mar 12, 2026    3 - Alpha              pytest>=7.0
    :pypi:`pytest-pulse-report`                              A pytest reporter and dashboard for visualizing Playwright (pytest-playwright) test results — Python port of playwright-pulse                                                                                                                                                                                                                                                           May 14, 2026    N/A                    pytest>=7.0.0
    :pypi:`pytest-pumpkin-spice`                             A pytest plugin that makes your test reporting pumpkin-spiced                                                                                                                                                                                                                                                                                                                           Sep 18, 2022    4 - Beta               N/A
-   :pypi:`pytest-pure-report`                               A beautiful HTML report plugin for pytest, with comprehensive statistics and interactive features.                                                                                                                                                                                                                                                                                      Sep 29, 2026    N/A                    pytest>=7.0.0
+   :pypi:`pytest-pure-report`                               A beautiful HTML report plugin for pytest, with comprehensive statistics and interactive features.                                                                                                                                                                                                                                                                                      Nov 19, 2026    N/A                    pytest>=7.0.0
    :pypi:`pytest-purkinje`                                  py.test plugin for purkinje test runner                                                                                                                                                                                                                                                                                                                                                 Oct 28, 2017    2 - Pre-Alpha          N/A
    :pypi:`pytest-pusher`                                    pytest plugin for push report to minio                                                                                                                                                                                                                                                                                                                                                  Jan 06, 2023    5 - Production/Stable  pytest (>=3.6)
    :pypi:`pytest-pvcr`                                      PyTest Process VCR                                                                                                                                                                                                                                                                                                                                                                      Jul 30, 2026    3 - Alpha              pytest>=3.5.0
@@ -1525,7 +1565,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-pylint`                                    pytest plugin to check source code with pylint                                                                                                                                                                                                                                                                                                                                          Oct 06, 2023    5 - Production/Stable  pytest >=7.0
    :pypi:`pytest-pylyzer`                                   A pytest plugin for pylyzer                                                                                                                                                                                                                                                                                                                                                             Feb 15, 2025    4 - Beta               N/A
    :pypi:`pytest-pymysql-autorecord`                        Record PyMySQL queries and mock with the stored data.                                                                                                                                                                                                                                                                                                                                   Sep 02, 2022    N/A                    N/A
-   :pypi:`pytest-pyodide`                                   Pytest plugin for testing applications that use Pyodide                                                                                                                                                                                                                                                                                                                                 Apr 27, 2026    N/A                    pytest
+   :pypi:`pytest-pyodide`                                   Pytest plugin for testing applications that use Pyodide                                                                                                                                                                                                                                                                                                                                 Nov 19, 2026    N/A                    pytest
    :pypi:`pytest-pypi`                                      Easily test your HTTP library against a local copy of pypi                                                                                                                                                                                                                                                                                                                              Mar 04, 2018    3 - Alpha              N/A
    :pypi:`pytest-pypom-navigation`                          Core engine for cookiecutter-qa and pytest-play packages                                                                                                                                                                                                                                                                                                                                Feb 18, 2019    4 - Beta               pytest (>=3.0.7)
    :pypi:`pytest-pyppeteer`                                 A plugin to run pyppeteer in pytest                                                                                                                                                                                                                                                                                                                                                     Apr 28, 2022    N/A                    pytest (>=6.2.5,<7.0.0)
@@ -1550,10 +1590,12 @@ This list contains 2180 plugins.
    :pypi:`pytest-qamule`                                    A pytest plugin for QAMule automation testing with device fixtures, live pause checkpoints, and AI/human-friendly reports.                                                                                                                                                                                                                                                              Jun 30, 2026    N/A                    pytest>=9.1.1
    :pypi:`pytest-qanova`                                    A pytest plugin to collect test information                                                                                                                                                                                                                                                                                                                                             Sep 05, 2024    3 - Alpha              pytest
    :pypi:`pytest-qaseio`                                    Pytest plugin for Qase.io integration                                                                                                                                                                                                                                                                                                                                                   Aug 07, 2026    5 - Production/Stable  pytest>=7
+   :pypi:`pytest-qasight`                                   pytest --qasight: record every pytest run and see what broke, what's flaky and what got slower (installs qasight).                                                                                                                                                                                                                                                                      Nov 07, 2026    5 - Production/Stable  pytest>=7
    :pypi:`pytest-qasync`                                    Pytest support for qasync.                                                                                                                                                                                                                                                                                                                                                              Jul 12, 2021    4 - Beta               pytest (>=5.4.0)
    :pypi:`pytest-qatouch`                                   Pytest plugin for uploading test results to your QA Touch Testrun.                                                                                                                                                                                                                                                                                                                      Feb 14, 2023    4 - Beta               pytest (>=6.2.0)
    :pypi:`pytest-qemu-pic32mk`                              pytest plugin for QEMU-based functional tests targeting PIC32MK (MIPS32) firmware                                                                                                                                                                                                                                                                                                       May 17, 2026    N/A                    pytest>=7.0
-   :pypi:`pytest-qfield`                                    A pytest plugin for testing QField qml plugins                                                                                                                                                                                                                                                                                                                                          Oct 13, 2026    N/A                    N/A
+   :pypi:`pytest-qfield`                                    A pytest plugin for testing QField qml plugins                                                                                                                                                                                                                                                                                                                                          Nov 27, 2026    N/A                    N/A
+   :pypi:`pytest-qfield-e2e`                                Pytest fixtures for plugin and end-to-end tests on a real QField app                                                                                                                                                                                                                                                                                                                    Nov 27, 2026    N/A                    pytest>=8
    :pypi:`pytest-qgis`                                      A pytest plugin for testing QGIS python plugins                                                                                                                                                                                                                                                                                                                                         Oct 22, 2026    5 - Production/Stable  pytest>=6.2
    :pypi:`pytest-qml`                                       Run QML Tests with pytest                                                                                                                                                                                                                                                                                                                                                               Dec 02, 2020    4 - Beta               pytest (>=6.0.0)
    :pypi:`pytest-qr`                                        pytest plugin to generate test result QR codes                                                                                                                                                                                                                                                                                                                                          Nov 25, 2021    4 - Beta               N/A
@@ -1562,11 +1604,13 @@ This list contains 2180 plugins.
    :pypi:`pytest-quantum`                                   A cross-framework pytest plugin for quantum program testing                                                                                                                                                                                                                                                                                                                             Mar 22, 2026    5 - Production/Stable  pytest>=8.0
    :pypi:`pytest-quarantine`                                A plugin for pytest to manage expected test failures                                                                                                                                                                                                                                                                                                                                    Nov 24, 2019    5 - Production/Stable  pytest (>=4.6)
    :pypi:`pytest-querycount`                                Fail your tests when they run too many SQL queries. Catch N+1 problems in CI, not in production.                                                                                                                                                                                                                                                                                        Sep 27, 2026    4 - Beta               pytest>=8.0
-   :pypi:`pytest-queryguard`                                Detect N+1 queries and enforce query budgets for SQLAlchemy 2 in pytest.                                                                                                                                                                                                                                                                                                                Oct 24, 2026    4 - Beta               pytest>=8
+   :pypi:`pytest-queryguard`                                pytest plugin that fails tests with N+1 queries and enforces query-count budgets, for SQLAlchemy 2 and the Django ORM.                                                                                                                                                                                                                                                                  Nov 20, 2026    5 - Production/Stable  pytest>=8
    :pypi:`pytest-quickcheck`                                pytest plugin to generate random data inspired by QuickCheck                                                                                                                                                                                                                                                                                                                            Nov 05, 2022    4 - Beta               pytest (>=4.0)
    :pypi:`pytest_quickify`                                  Run test suites with pytest-quickify.                                                                                                                                                                                                                                                                                                                                                   Jun 14, 2019    N/A                    pytest
+   :pypi:`pytest-quint-connect`                             Model-based testing for Python: replay Quint-generated histories against real implementations under pytest                                                                                                                                                                                                                                                                              Nov 09, 2026    5 - Production/Stable  pytest>=8
    :pypi:`pytest-rabbitmq`                                  RabbitMQ process and client fixtures for pytest                                                                                                                                                                                                                                                                                                                                         Oct 11, 2026    5 - Production/Stable  pytest>=6.2
    :pypi:`pytest-race`                                      Race conditions tester for pytest                                                                                                                                                                                                                                                                                                                                                       Jun 07, 2022    4 - Beta               N/A
+   :pypi:`pytest-racekit`                                   Race testing for live services: release many requests from one starting gate, repeat for many rounds, and count the rounds that broke a database invariant.                                                                                                                                                                                                                             Nov 25, 2026    3 - Alpha              N/A
    :pypi:`pytest-rage`                                      pytest plugin to implement PEP712                                                                                                                                                                                                                                                                                                                                                       Oct 21, 2011    3 - Alpha              N/A
    :pypi:`pytest-rail`                                      pytest plugin for creating TestRail runs and adding results                                                                                                                                                                                                                                                                                                                             May 02, 2022    N/A                    pytest (>=3.6)
    :pypi:`pytest-railflow-testrail-reporter`                Generate json reports along with specified metadata defined in test markers.                                                                                                                                                                                                                                                                                                            Jun 29, 2022    5 - Production/Stable  pytest
@@ -1574,7 +1618,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-raisesregexp`                              Simple pytest plugin to look for regex in Exceptions                                                                                                                                                                                                                                                                                                                                    Dec 18, 2015    N/A                    N/A
    :pypi:`pytest-raisin`                                    Plugin enabling the use of exception instances with pytest.raises                                                                                                                                                                                                                                                                                                                       Feb 06, 2022    N/A                    pytest
    :pypi:`pytest-random`                                    py.test plugin to randomize tests                                                                                                                                                                                                                                                                                                                                                       Apr 28, 2013    3 - Alpha              N/A
-   :pypi:`pytest-randomly`                                  Pytest plugin to randomly order tests and control random.seed.                                                                                                                                                                                                                                                                                                                          Sep 01, 2026    5 - Production/Stable  pytest>=8
+   :pypi:`pytest-randomly`                                  Pytest plugin to randomly order tests and control random.seed.                                                                                                                                                                                                                                                                                                                          Nov 08, 2026    5 - Production/Stable  pytest>=8
    :pypi:`pytest-randomness`                                Pytest plugin about random seed management                                                                                                                                                                                                                                                                                                                                              May 30, 2019    3 - Alpha              N/A
    :pypi:`pytest-random-num`                                Randomise the order in which pytest tests are run with some control over the randomness                                                                                                                                                                                                                                                                                                 Oct 19, 2020    5 - Production/Stable  N/A
    :pypi:`pytest-random-order`                              Randomise the order in which pytest tests are run with some control over the randomness                                                                                                                                                                                                                                                                                                 Jun 22, 2025    5 - Production/Stable  pytest
@@ -1585,11 +1629,11 @@ This list contains 2180 plugins.
    :pypi:`pytest-readme`                                    Test your README.md file                                                                                                                                                                                                                                                                                                                                                                Aug 01, 2025    5 - Production/Stable  pytest
    :pypi:`pytest-reana`                                     Pytest fixtures for REANA.                                                                                                                                                                                                                                                                                                                                                              May 12, 2026    3 - Alpha              N/A
    :pypi:`pytest-recap`                                     Capture your test sessions. Recap the results.                                                                                                                                                                                                                                                                                                                                          Jun 16, 2025    N/A                    pytest>=6.2.0
-   :pypi:`pytest-receptor`                                  A pytest plugin to adapt test output for different receptors (humans, LLMs, CI).                                                                                                                                                                                                                                                                                                        Oct 24, 2026    5 - Production/Stable  pytest>=8.0.0
+   :pypi:`pytest-receptor`                                  A pytest plugin to adapt test output for different receptors (humans, LLMs, CI).                                                                                                                                                                                                                                                                                                        Nov 11, 2026    5 - Production/Stable  pytest>=8.0.0
    :pypi:`pytest-recorder`                                  Pytest plugin, meant to facilitate unit tests writing for tools consumming Web APIs.                                                                                                                                                                                                                                                                                                    Sep 24, 2026    N/A                    pytest>=8.4.1
-   :pypi:`pytest-recording`                                 A pytest plugin powered by VCR.py to record and replay HTTP traffic                                                                                                                                                                                                                                                                                                                     Oct 01, 2026    4 - Beta               pytest>=3.5.0
+   :pypi:`pytest-recording`                                 A pytest plugin powered by VCR.py to record and replay HTTP traffic                                                                                                                                                                                                                                                                                                                     Nov 15, 2026    4 - Beta               pytest>=6.2.5
    :pypi:`pytest-recordings`                                Provides pytest plugins for reporting request/response traffic, screenshots, and more to ReportPortal                                                                                                                                                                                                                                                                                   Aug 13, 2020    N/A                    N/A
-   :pypi:`pytest-record-replay`                             Record and recall behavior in pytest tests                                                                                                                                                                                                                                                                                                                                              Oct 17, 2026    N/A                    pytest<9,>=7; python_version < "3.10"
+   :pypi:`pytest-record-replay`                             Record and recall behavior in pytest tests                                                                                                                                                                                                                                                                                                                                              Nov 24, 2026    N/A                    pytest<9,>=7; python_version < "3.10"
    :pypi:`pytest-record-video`                              用例执行过程中录制视频                                                                                                                                                                                                                                                                                                                                                                  Oct 31, 2024    N/A                    N/A
    :pypi:`pytest-redis`                                     Redis fixtures and fixture factories for Pytest.                                                                                                                                                                                                                                                                                                                                        Oct 07, 2026    5 - Production/Stable  pytest>=8.4.0
    :pypi:`pytest-redislite`                                 Pytest plugin for testing code using Redis                                                                                                                                                                                                                                                                                                                                              Apr 22, 2026    4 - Beta               pytest
@@ -1606,16 +1650,16 @@ This list contains 2180 plugins.
    :pypi:`pytest_relay`                                     A plugin to relay test information and control from and to pytest                                                                                                                                                                                                                                                                                                                       Jan 31, 2026    4 - Beta               pytest>=6.2.0
    :pypi:`pytest-relay-run`                                 A pytest wrapper using for pytest-relay with pytest-relay-ws to control pytest executions.                                                                                                                                                                                                                                                                                              Jan 31, 2026    4 - Beta               pytest>=6.2.0
    :pypi:`pytest_relay_ws`                                  An extension plugin to pytest-relay to relay pytest information via websockets                                                                                                                                                                                                                                                                                                          Jan 31, 2026    4 - Beta               pytest>=6.2.0
-   :pypi:`pytest-remaster`                                  Pytest plugin for golden master (characterisation) testing with automatic expected file regeneration.                                                                                                                                                                                                                                                                                   Sep 24, 2026    3 - Alpha              pytest>=7
+   :pypi:`pytest-remaster`                                  Pytest plugin for golden master (characterisation) testing with automatic expected file regeneration.                                                                                                                                                                                                                                                                                   Nov 22, 2026    3 - Alpha              pytest>=7
    :pypi:`pytest-remfiles`                                  Pytest plugin to create a temporary directory with remote files                                                                                                                                                                                                                                                                                                                         Jul 01, 2019    5 - Production/Stable  N/A
-   :pypi:`pytest-remotedata`                                Pytest plugin for controlling remote data access.                                                                                                                                                                                                                                                                                                                                       Aug 03, 2026    5 - Production/Stable  pytest>=5.0
+   :pypi:`pytest-remotedata`                                Pytest plugin for controlling remote data access.                                                                                                                                                                                                                                                                                                                                       Oct 27, 2026    5 - Production/Stable  pytest>=7.2
    :pypi:`pytest-remote-response`                           Pytest plugin for capturing and mocking connection requests.                                                                                                                                                                                                                                                                                                                            Apr 26, 2023    5 - Production/Stable  pytest (>=4.6)
    :pypi:`pytest-remove-stale-bytecode`                     py.test plugin to remove stale byte code files.                                                                                                                                                                                                                                                                                                                                         Nov 19, 2025    4 - Beta               pytest
    :pypi:`pytest-reorder`                                   Reorder tests depending on their paths and names.                                                                                                                                                                                                                                                                                                                                       May 31, 2018    4 - Beta               pytest
    :pypi:`pytest-repeat`                                    pytest plugin for repeating tests                                                                                                                                                                                                                                                                                                                                                       Apr 07, 2025    5 - Production/Stable  pytest
    :pypi:`pytest-repeated`                                  A pytest module for very basic statistical tests. Repeat test multiple times and pass if the underlying test passes a threshold.                                                                                                                                                                                                                                                        Feb 24, 2026    N/A                    pytest>=7.0.0
    :pypi:`pytest_repeater`                                  py.test plugin for repeating single test multiple times.                                                                                                                                                                                                                                                                                                                                Feb 09, 2018    1 - Planning           N/A
-   :pypi:`pytest-replay`                                    Saves previous test runs and allow re-execute previous pytest runs to reproduce crashes or flaky tests                                                                                                                                                                                                                                                                                  Dec 23, 2025    5 - Production/Stable  pytest
+   :pypi:`pytest-replay`                                    Saves previous test runs and allow re-execute previous pytest runs to reproduce crashes or flaky tests                                                                                                                                                                                                                                                                                  Oct 26, 2026    5 - Production/Stable  pytest
    :pypi:`pytest-repo-health`                               A pytest plugin to report on repository standards conformance                                                                                                                                                                                                                                                                                                                           Jul 14, 2026    3 - Alpha              pytest
    :pypi:`pytest-report`                                    Creates json report that is compatible with atom.io's linter message format                                                                                                                                                                                                                                                                                                             May 11, 2016    4 - Beta               N/A
    :pypi:`pytest-reporter`                                  Generate Pytest reports with templates                                                                                                                                                                                                                                                                                                                                                  Feb 28, 2024    4 - Beta               pytest
@@ -1630,7 +1674,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-reportlog`                                 Replacement for the --resultlog option, focused in simplicity and extensibility                                                                                                                                                                                                                                                                                                         Nov 11, 2025    5 - Production/Stable  pytest
    :pypi:`pytest-report-me`                                 A pytest plugin to generate report.                                                                                                                                                                                                                                                                                                                                                     Dec 31, 2020    N/A                    pytest
    :pypi:`pytest-report-parameters`                         pytest plugin for adding tests' parameters to junit report                                                                                                                                                                                                                                                                                                                              Jun 18, 2020    3 - Alpha              pytest (>=2.4.2)
-   :pypi:`pytest-reportportal`                              Agent for Reporting results of tests to the Report Portal                                                                                                                                                                                                                                                                                                                               Oct 20, 2026    N/A                    N/A
+   :pypi:`pytest-reportportal`                              Agent for Reporting results of tests to the Report Portal                                                                                                                                                                                                                                                                                                                               Oct 26, 2026    N/A                    N/A
    :pypi:`pytest-report-stream`                             A pytest plugin which allows to stream test reports at runtime                                                                                                                                                                                                                                                                                                                          Oct 22, 2023    4 - Beta               N/A
    :pypi:`pytest-repo-structure`                            Pytest Repo Structure                                                                                                                                                                                                                                                                                                                                                                   Mar 18, 2024    1 - Planning           N/A
    :pypi:`pytest-req`                                       pytest requests plugin                                                                                                                                                                                                                                                                                                                                                                  Apr 26, 2026    5 - Production/Stable  pytest>=8.4.2
@@ -1650,20 +1694,20 @@ This list contains 2180 plugins.
    :pypi:`pytest-rerunfailures-all-logs`                    pytest plugin to re-run tests to eliminate flaky failures                                                                                                                                                                                                                                                                                                                               Mar 07, 2022    5 - Production/Stable  N/A
    :pypi:`pytest-reserial`                                  Pytest fixture for recording and replaying serial port traffic.                                                                                                                                                                                                                                                                                                                         Dec 30, 2025    4 - Beta               pytest
    :pypi:`pytest-resilience-agent`                          pytest plugin that runs your LLM app under controlled chaos (timeouts, brownouts, rate limits, MCP errors, composed failures) and asserts it still meets its contract                                                                                                                                                                                                                   Jun 25, 2026    3 - Alpha              pytest>=8.0
-   :pypi:`pytest-resilient-circuits`                        Resilient Circuits fixtures for PyTest                                                                                                                                                                                                                                                                                                                                                  Oct 20, 2026    N/A                    pytest>=9.0.3
+   :pypi:`pytest-resilient-circuits`                        Resilient Circuits fixtures for PyTest                                                                                                                                                                                                                                                                                                                                                  Nov 06, 2026    N/A                    pytest>=9.0.3
    :pypi:`pytest-resource`                                  Load resource fixture plugin to use with pytest                                                                                                                                                                                                                                                                                                                                         Nov 14, 2018    4 - Beta               N/A
    :pypi:`pytest-resource-path`                             Provides path for uniform access to test resources in isolated directory                                                                                                                                                                                                                                                                                                                May 17, 2026    5 - Production/Stable  pytest>=3.5.0
-   :pypi:`pytest-resources`                                 Lazy, typed, attribute-navigable fixtures for test resource files, with pluggable canonical loaders (stdlib default, e-serde opt-in).                                                                                                                                                                                                                                                   Sep 27, 2026    4 - Beta               pytest>=8.0
+   :pypi:`pytest-resources`                                 Lazy, typed, attribute-navigable fixtures for test resource files, with pluggable canonical loaders (stdlib default, e-serde opt-in).                                                                                                                                                                                                                                                   Nov 04, 2026    4 - Beta               pytest>=8.0
    :pypi:`pytest-resource-usage`                            Pytest plugin for reporting running time and peak memory usage                                                                                                                                                                                                                                                                                                                          Nov 06, 2022    5 - Production/Stable  pytest>=7.0.0
    :pypi:`pytest-respect`                                   Pytest plugin to load resource files relative to test code and to expect values to match them.                                                                                                                                                                                                                                                                                          Apr 08, 2026    5 - Production/Stable  pytest>=8.0.0
-   :pypi:`pytest-responsemock`                              Simplified requests calls mocking for pytest                                                                                                                                                                                                                                                                                                                                            Mar 10, 2022    5 - Production/Stable  N/A
+   :pypi:`pytest-responsemock`                              Simplified HTTP calls mocking for pytest (requests, httpx)                                                                                                                                                                                                                                                                                                                              Nov 17, 2026    5 - Production/Stable  pytest
    :pypi:`pytest-responses`                                 py.test integration for responses                                                                                                                                                                                                                                                                                                                                                       Jun 29, 2026    N/A                    pytest>=2.5
    :pypi:`pytest-rest-api`                                                                                                                                                                                                                                                                                                                                                                                                                          Aug 08, 2022    N/A                    pytest (>=7.1.2,<8.0.0)
    :pypi:`pytest-restrict`                                  Pytest plugin to restrict the test types allowed                                                                                                                                                                                                                                                                                                                                        Feb 09, 2026    5 - Production/Stable  pytest
    :pypi:`pytest-resttest`                                  A REST API testing framework for Python, as plugin for pytest. Uses simple and readable YAML files for specifying test cases.                                                                                                                                                                                                                                                           May 26, 2026    5 - Production/Stable  pytest<10,>=9
    :pypi:`pytest-result-log`                                A pytest plugin that records the start, end, and result information of each use case in a log file                                                                                                                                                                                                                                                                                      Jan 10, 2024    N/A                    pytest>=7.2.0
    :pypi:`pytest-result-notify`                             Default template for PDM package                                                                                                                                                                                                                                                                                                                                                        Apr 27, 2025    N/A                    pytest>=8.3.5
-   :pypi:`pytest-results`                                   Easily spot regressions in your tests.                                                                                                                                                                                                                                                                                                                                                  Jun 21, 2026    4 - Beta               pytest
+   :pypi:`pytest-results`                                   Easily spot regressions in your tests.                                                                                                                                                                                                                                                                                                                                                  Nov 14, 2026    4 - Beta               pytest
    :pypi:`pytest-result-sender`                                                                                                                                                                                                                                                                                                                                                                                                                     Apr 20, 2023    N/A                    pytest>=7.3.1
    :pypi:`pytest-result-sender-fanrenbufan`                 Default template for PDM package                                                                                                                                                                                                                                                                                                                                                        Mar 12, 2026    N/A                    pytest>=8.4.2
    :pypi:`pytest-result-sender-jms`                         Default template for PDM package                                                                                                                                                                                                                                                                                                                                                        May 22, 2025    N/A                    pytest>=8.3.5
@@ -1680,7 +1724,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-revealtype-injector`                       Pytest plugin for replacing reveal_type() calls inside test functions with static and runtime type checking result comparison, for confirming type annotation validity.                                                                                                                                                                                                                 Feb 03, 2026    4 - Beta               pytest>=7.0
    :pypi:`pytest-reverse`                                   Pytest plugin to reverse test order.                                                                                                                                                                                                                                                                                                                                                    Sep 09, 2025    5 - Production/Stable  pytest
    :pypi:`pytest-review`                                    A pytest plugin that reviews the quality of your tests                                                                                                                                                                                                                                                                                                                                  Aug 25, 2026    3 - Alpha              pytest>=7.0.0
-   :pypi:`pytest-rhiza`                                     The rhiza repository checks, as a pytest plugin instead of a synced test folder                                                                                                                                                                                                                                                                                                         Sep 30, 2026    N/A                    pytest>=8.1
+   :pypi:`pytest-rhiza`                                     The rhiza repository checks, as a pytest plugin instead of a synced test folder                                                                                                                                                                                                                                                                                                         Nov 27, 2026    N/A                    pytest>=8.1
    :pypi:`pytest-rich`                                      Leverage rich for richer test session output                                                                                                                                                                                                                                                                                                                                            Oct 09, 2026    4 - Beta               pytest>=7.0
    :pypi:`pytest-richer`                                    Pytest plugin providing a Rich based reporter.                                                                                                                                                                                                                                                                                                                                          Oct 27, 2023    3 - Alpha              pytest
    :pypi:`pytest-rich-reporter`                             A pytest plugin using Rich for beautiful test result formatting.                                                                                                                                                                                                                                                                                                                        Feb 17, 2022    1 - Planning           pytest (>=5.0.0)
@@ -1690,14 +1734,15 @@ This list contains 2180 plugins.
    :pypi:`pytest-rmysql`                                    This is a plugin which is able to connet MySQL easyly.                                                                                                                                                                                                                                                                                                                                  Aug 17, 2025    N/A                    pytest>=8.4.1
    :pypi:`pytest-rng`                                       Fixtures for seeding tests and making randomness reproducible                                                                                                                                                                                                                                                                                                                           Aug 08, 2019    5 - Production/Stable  pytest
    :pypi:`pytest-roast`                                     pytest plugin for ROAST configuration override and fixtures                                                                                                                                                                                                                                                                                                                             Nov 09, 2022    5 - Production/Stable  pytest
-   :pypi:`pytest_robotframework`                            a pytest plugin that can run both python and robotframework tests while generating robot reports for them                                                                                                                                                                                                                                                                               Jul 14, 2026    N/A                    pytest<10,>=7
+   :pypi:`pytest_robotframework`                            a pytest plugin that can run both python and robotframework tests while generating robot reports for them                                                                                                                                                                                                                                                                               Nov 23, 2026    N/A                    pytest<10,>=7
    :pypi:`pytest-rocketchat`                                Pytest to Rocket.Chat reporting plugin                                                                                                                                                                                                                                                                                                                                                  Apr 18, 2021    5 - Production/Stable  N/A
+   :pypi:`pytest-ros`                                       A pytest plugin for integration testing of ROS 2 systems                                                                                                                                                                                                                                                                                                                                Oct 27, 2026    N/A                    pytest>=7.0.0
    :pypi:`pytest-rotest`                                    Pytest integration with rotest                                                                                                                                                                                                                                                                                                                                                          Sep 08, 2019    N/A                    pytest (>=3.5.0)
    :pypi:`pytest-route-coverage`                            pytest plugin to generate reports on routes coverage for web applications.                                                                                                                                                                                                                                                                                                              Apr 02, 2026    N/A                    pytest>=7.2.2
    :pypi:`pytest-routes`                                    Property-based smoke testing for ASGI application routes                                                                                                                                                                                                                                                                                                                                Oct 11, 2026    3 - Alpha              pytest>=7.0
    :pypi:`pytest-rowsmith`                                  pytest fixture for reproducible fake test data (CSV, JSON, SQL) from the free Rowsmith API, cached for offline runs.                                                                                                                                                                                                                                                                    Oct 19, 2026    3 - Alpha              pytest>=7
    :pypi:`pytest-rpc`                                       Extend py.test for RPC OpenStack testing.                                                                                                                                                                                                                                                                                                                                               Feb 22, 2019    4 - Beta               pytest (~=3.6)
-   :pypi:`pytest-rs`                                        A fast, drop-in compatible pytest runner written in Rust                                                                                                                                                                                                                                                                                                                                Jul 27, 2026    3 - Alpha              N/A
+   :pypi:`pytest-rs`                                        A fast, drop-in compatible pytest runner written in Rust                                                                                                                                                                                                                                                                                                                                Nov 25, 2026    3 - Alpha              N/A
    :pypi:`pytest-r-snapshot`                                A pytest plugin for snapshot testing against R code outputs                                                                                                                                                                                                                                                                                                                             Sep 09, 2026    3 - Alpha              pytest>=7.0.0
    :pypi:`pytest-rst`                                       Test code from RST documents with pytest                                                                                                                                                                                                                                                                                                                                                Feb 22, 2026    N/A                    N/A
    :pypi:`pytest-rt`                                        pytest data collector plugin for Testgr                                                                                                                                                                                                                                                                                                                                                 May 05, 2022    N/A                    N/A
@@ -1706,7 +1751,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-ruff-markdown`                             Zero-config pytest plugin that lints fenced Python code blocks in Markdown files with ruff                                                                                                                                                                                                                                                                                              Sep 30, 2026    N/A                    N/A
    :pypi:`pytest-rulebearing`                               Rulebearing architecture rules as pytest tests: one test per rule, failing with the rule's fix                                                                                                                                                                                                                                                                                          Oct 11, 2026    4 - Beta               pytest>=8
    :pypi:`pytest-run-changed`                               Pytest plugin that runs changed tests only                                                                                                                                                                                                                                                                                                                                              Apr 02, 2021    3 - Alpha              pytest
-   :pypi:`pytest-run-context`                               Share and persist a typed run context across a pytest session.                                                                                                                                                                                                                                                                                                                          Oct 11, 2026    3 - Alpha              pytest>=7.0.0
+   :pypi:`pytest-run-context`                               Share and persist a typed run context across a pytest session.                                                                                                                                                                                                                                                                                                                          Oct 25, 2026    3 - Alpha              pytest>=7.0.0
    :pypi:`pytest-runfailed`                                 implement a --failed option for pytest                                                                                                                                                                                                                                                                                                                                                  Mar 24, 2016    N/A                    N/A
    :pypi:`pytest-run-parallel`                              A simple pytest plugin to run tests concurrently                                                                                                                                                                                                                                                                                                                                        Aug 04, 2026    4 - Beta               pytest>=6.2.0
    :pypi:`pytest-run-subprocess`                            Pytest Plugin for running and testing subprocesses.                                                                                                                                                                                                                                                                                                                                     Nov 12, 2022    5 - Production/Stable  pytest
@@ -1727,40 +1772,42 @@ This list contains 2180 plugins.
    :pypi:`pytest-sanity`                                                                                                                                                                                                                                                                                                                                                                                                                            Dec 07, 2020    N/A                    N/A
    :pypi:`pytest-sa-pg`                                                                                                                                                                                                                                                                                                                                                                                                                             May 14, 2019    N/A                    N/A
    :pypi:`pytest_sauce`                                     pytest_sauce provides sane and helpful methods worked    out in clearcode to run py.test tests with selenium/saucelabs                                                                                                                                                                                                                                                                  Jul 14, 2014    3 - Alpha              N/A
-   :pypi:`pytest-sbase`                                     SeleniumBase is a framework for web crawling, scraping, and testing. Supports pytest. CDP Mode adds stealth. Includes many tools.                                                                                                                                                                                                                                                       Oct 21, 2026    5 - Production/Stable  N/A
+   :pypi:`pytest-sbase`                                     SeleniumBase is a framework for web crawling, scraping, and testing. Supports pytest. CDP Mode adds stealth. Includes many tools.                                                                                                                                                                                                                                                       Nov 25, 2026    5 - Production/Stable  N/A
    :pypi:`pytest-scenario`                                  pytest plugin for test scenarios                                                                                                                                                                                                                                                                                                                                                        Feb 06, 2017    3 - Alpha              N/A
    :pypi:`pytest-scenario-files`                            A pytest plugin that generates unit test scenarios from data files.                                                                                                                                                                                                                                                                                                                     Oct 24, 2026    5 - Production/Stable  pytest<10,>=7.4
    :pypi:`pytest-scenarios`                                 Add your description here                                                                                                                                                                                                                                                                                                                                                               Jan 03, 2026    N/A                    N/A
    :pypi:`pytest-schedule`                                  Automate and customize test scheduling effortlessly on local machines.                                                                                                                                                                                                                                                                                                                  Oct 31, 2024    N/A                    N/A
    :pypi:`pytest-schema`                                    👍 Validate return values against a schema-like object in testing                                                                                                                                                                                                                                                                                                                       Feb 16, 2024    5 - Production/Stable  pytest >=3.5.0
+   :pypi:`pytest-sciapi`                                    Record in pytest's JUnit XML file which requirements of a SciAPI contract each test covers.                                                                                                                                                                                                                                                                                             Nov 28, 2026    N/A                    pytest>=9
    :pypi:`pytest-scim2-server`                              SCIM2 server fixture for Pytest                                                                                                                                                                                                                                                                                                                                                         Oct 05, 2026    4 - Beta               pytest>=8.3.4
    :pypi:`pytest-screenshot-on-failure`                     Saves a screenshot when a test case from a pytest execution fails                                                                                                                                                                                                                                                                                                                       Jul 21, 2023    4 - Beta               N/A
    :pypi:`pytest-scrutinize`                                Scrutinize your pytest test suites for slow fixtures, tests and more.                                                                                                                                                                                                                                                                                                                   Aug 19, 2024    4 - Beta               pytest>=6
    :pypi:`pytest-securestore`                               An encrypted password store for use within pytest cases                                                                                                                                                                                                                                                                                                                                 Nov 08, 2021    4 - Beta               N/A
    :pypi:`pytest-select`                                    A pytest plugin which allows to (de-)select tests from a file.                                                                                                                                                                                                                                                                                                                          Jan 18, 2019    3 - Alpha              pytest (>=3.0)
-   :pypi:`pytest-selective`                                 Explainable Python test impact analysis: select affected pytest files from Git changes                                                                                                                                                                                                                                                                                                  Oct 24, 2026    N/A                    pytest>=8
+   :pypi:`pytest-selective`                                 Explainable Python test impact analysis: select affected pytest files from Git changes                                                                                                                                                                                                                                                                                                  Nov 27, 2026    N/A                    pytest>=8
    :pypi:`pytest-selenium`                                  pytest plugin for Selenium                                                                                                                                                                                                                                                                                                                                                              Feb 01, 2024    5 - Production/Stable  pytest>=6.0.0
    :pypi:`pytest-selenium-auto`                             pytest plugin to automatically capture screenshots upon selenium webdriver events                                                                                                                                                                                                                                                                                                       Nov 07, 2023    N/A                    pytest >= 7.0.0
-   :pypi:`pytest-seleniumbase`                              SeleniumBase is a framework for web crawling, scraping, and testing. Supports pytest. CDP Mode adds stealth. Includes many tools.                                                                                                                                                                                                                                                       Oct 21, 2026    5 - Production/Stable  N/A
+   :pypi:`pytest-seleniumbase`                              SeleniumBase is a framework for web crawling, scraping, and testing. Supports pytest. CDP Mode adds stealth. Includes many tools.                                                                                                                                                                                                                                                       Nov 25, 2026    5 - Production/Stable  N/A
    :pypi:`pytest-selenium-driver`                           A zero-boilerplate Selenium WebDriver fixture for pytest                                                                                                                                                                                                                                                                                                                                Mar 07, 2026    4 - Beta               pytest>=7.0
    :pypi:`pytest-selenium-enhancer`                         pytest plugin for Selenium                                                                                                                                                                                                                                                                                                                                                              Apr 29, 2022    5 - Production/Stable  N/A
    :pypi:`pytest-selenium-pdiff`                            A pytest package implementing perceptualdiff for Selenium tests.                                                                                                                                                                                                                                                                                                                        Apr 06, 2017    2 - Pre-Alpha          N/A
    :pypi:`pytest-self-healer`                               Auto-heal broken Playwright selectors using a local or cloud LLM                                                                                                                                                                                                                                                                                                                        Jun 26, 2026    N/A                    pytest>=7.0
-   :pypi:`pytest-selfie`                                    A pytest plugin for selfie snapshot testing.                                                                                                                                                                                                                                                                                                                                            Dec 16, 2024    N/A                    pytest>=8.0.0
+   :pypi:`pytest-selfie`                                    A pytest plugin for selfie snapshot testing.                                                                                                                                                                                                                                                                                                                                            Nov 02, 2026    N/A                    pytest>=8.0.0
    :pypi:`pytest-semantic`                                  A pytest plugin for testing LLM outputs using semantic similarity matching                                                                                                                                                                                                                                                                                                              Nov 11, 2025    3 - Alpha              pytest>=7.0.0
    :pypi:`pytest-semantic-assert`                           Pytest plugin for semantic LLM output assertions using embeddings. Test meaning, not strings.                                                                                                                                                                                                                                                                                           Jan 09, 2026    3 - Alpha              pytest>=7.0.0
    :pypi:`pytest-semantic-llm`                              Semantic assertions for pytest using LLMs                                                                                                                                                                                                                                                                                                                                               Mar 10, 2026    N/A                    pytest>=7.0.0
    :pypi:`pytest-semantix`                                  pytest plugin for semantic LLM output testing — validate meaning, not just shape.                                                                                                                                                                                                                                                                                                       Apr 13, 2026    3 - Alpha              pytest>=7.0
    :pypi:`pytest-send-email`                                Send pytest execution result email                                                                                                                                                                                                                                                                                                                                                      Sep 02, 2024    N/A                    pytest
-   :pypi:`pytest-sentry`                                    A pytest plugin to send testrun information to Sentry.io                                                                                                                                                                                                                                                                                                                                Oct 20, 2026    N/A                    pytest>=9.1.1
-   :pypi:`pytest-sentry-capture`                            Pytest fixtures and inspection helpers for captured Sentry events                                                                                                                                                                                                                                                                                                                       Oct 23, 2026    3 - Alpha              pytest<10,>=9
+   :pypi:`pytest-sentry`                                    A pytest plugin to send testrun information to Sentry.io                                                                                                                                                                                                                                                                                                                                Oct 27, 2026    N/A                    pytest>=9.1.1
+   :pypi:`pytest-sentry-capture`                            Pytest fixtures and inspection helpers for captured Sentry events                                                                                                                                                                                                                                                                                                                       Nov 19, 2026    3 - Alpha              pytest<10,>=9
    :pypi:`pytest-sequence-markers`                          Pytest plugin for sequencing markers for execution of tests                                                                                                                                                                                                                                                                                                                             May 23, 2023    5 - Production/Stable  N/A
    :pypi:`pytest-server`                                    test server exec cmd                                                                                                                                                                                                                                                                                                                                                                    Sep 09, 2024    N/A                    N/A
    :pypi:`pytest-server-fixtures`                           Extensible server fixtures for py.test                                                                                                                                                                                                                                                                                                                                                  Nov 29, 2024    5 - Production/Stable  pytest
    :pypi:`pytest-serverless`                                Automatically mocks resources from serverless.yml in pytest using moto.                                                                                                                                                                                                                                                                                                                 May 09, 2022    4 - Beta               N/A
    :pypi:`pytest-servers`                                   pytest servers                                                                                                                                                                                                                                                                                                                                                                          Jun 26, 2026    3 - Alpha              pytest>=6.2
+   :pypi:`pytest-servex`                                    pytest plugin that starts the Docker containers your tests need, with one database per worker                                                                                                                                                                                                                                                                                           Nov 21, 2026    4 - Beta               pytest>=8
    :pypi:`pytest-service`                                                                                                                                                                                                                                                                                                                                                                                                                           Aug 06, 2024    5 - Production/Stable  pytest>=6.0.0
-   :pypi:`pytest-services`                                  Services plugin for pytest testing framework                                                                                                                                                                                                                                                                                                                                            Jul 16, 2025    6 - Mature             pytest
+   :pypi:`pytest-services`                                  Services plugin for pytest testing framework                                                                                                                                                                                                                                                                                                                                            Nov 18, 2026    6 - Mature             pytest
    :pypi:`pytest-session2file`                              pytest-session2file (aka: pytest-session_to_file for v0.1.0 - v0.1.2) is a py.test plugin for capturing and saving to file the stdout of py.test.                                                                                                                                                                                                                                       Jan 26, 2021    3 - Alpha              pytest
    :pypi:`pytest-session-fixture-globalize`                 py.test plugin to make session fixtures behave as if written in conftest, even if it is written in some modules                                                                                                                                                                                                                                                                         May 15, 2018    4 - Beta               N/A
    :pypi:`pytest-session_to_file`                           pytest-session_to_file is a py.test plugin for capturing and saving to file the stdout of py.test.                                                                                                                                                                                                                                                                                      Oct 01, 2015    3 - Alpha              N/A
@@ -1777,7 +1824,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-shell-utilities`                           Pytest plugin to simplify running shell commands against the system                                                                                                                                                                                                                                                                                                                     Oct 22, 2024    5 - Production/Stable  pytest>=7.4.0
    :pypi:`pytest-sheraf`                                    Versatile ZODB abstraction layer - pytest fixtures                                                                                                                                                                                                                                                                                                                                      Feb 11, 2020    N/A                    pytest
    :pypi:`pytest-sherlock`                                  pytest plugin help to find coupled tests                                                                                                                                                                                                                                                                                                                                                Aug 14, 2023    5 - Production/Stable  pytest >=3.5.1
-   :pypi:`pytest-shm`                                       Put pytest's temporary files on the /dev/shm tmpfs so fsync-heavy suites stop waiting on the disk                                                                                                                                                                                                                                                                                       Oct 12, 2026    4 - Beta               pytest>=8.4
+   :pypi:`pytest-shm`                                       Put pytest's temporary files on the /dev/shm tmpfs so fsync-heavy suites stop waiting on the disk                                                                                                                                                                                                                                                                                       Oct 25, 2026    4 - Beta               pytest>=8.4
    :pypi:`pytest-shortcuts`                                 Expand command-line shortcuts listed in pytest configuration                                                                                                                                                                                                                                                                                                                            Oct 29, 2020    4 - Beta               pytest (>=3.5.0)
    :pypi:`pytest-shutil`                                    A goodie-bag of unix shell and environment tools for py.test                                                                                                                                                                                                                                                                                                                            Nov 29, 2024    5 - Production/Stable  pytest
    :pypi:`pytest-sideeffects`                               Find out which real files your test suite writes to - including from subprocesses your other guards cannot see.                                                                                                                                                                                                                                                                         Aug 19, 2026    4 - Beta               pytest>=7.0
@@ -1786,19 +1833,19 @@ This list contains 2180 plugins.
    :pypi:`pytest-simplehttpserver`                          Simple pytest fixture to spin up an HTTP server                                                                                                                                                                                                                                                                                                                                         Jun 24, 2021    4 - Beta               N/A
    :pypi:`pytest-simple-plugin`                             Simple pytest plugin                                                                                                                                                                                                                                                                                                                                                                    Nov 27, 2019    N/A                    N/A
    :pypi:`pytest-simple-settings`                           simple-settings plugin for pytest                                                                                                                                                                                                                                                                                                                                                       Nov 17, 2020    4 - Beta               pytest
-   :pypi:`pytest-simplified`                                A PyTest plugin to simplify testing classes.                                                                                                                                                                                                                                                                                                                                            Jan 19, 2026    4 - Beta               pytest<9.0.0,>=8.3.5
+   :pypi:`pytest-simplified`                                A PyTest plugin to simplify testing classes.                                                                                                                                                                                                                                                                                                                                            Oct 30, 2026    4 - Beta               pytest<9.0.0,>=8.3.5
    :pypi:`pytest-single-file-logging`                       Allow for multiple processes to log to a single file                                                                                                                                                                                                                                                                                                                                    May 05, 2016    4 - Beta               pytest (>=2.8.1)
    :pypi:`pytest-skillcheck`                                Test agent skills against real coding agents: run a prompt, assert on what happened, grade the rest with an LLM.                                                                                                                                                                                                                                                                        Aug 21, 2026    3 - Alpha              pytest>=8
-   :pypi:`pytest-skill-engineering`                         Reliable Copilot execution and evidence for coding-agent-led testing of MCP servers, CLI tools, skills, and custom agents.                                                                                                                                                                                                                                                              Oct 01, 2026    4 - Beta               pytest>=9.1.1
-   :pypi:`pytest-skip`                                      A pytest plugin which allows to (de-)select or skip tests from a file.                                                                                                                                                                                                                                                                                                                  Sep 12, 2025    3 - Alpha              pytest
+   :pypi:`pytest-skip`                                      A pytest plugin which allows to (de-)select or skip tests from a file.                                                                                                                                                                                                                                                                                                                  Nov 02, 2026    3 - Alpha              pytest
    :pypi:`pytest-skip-markers`                              Pytest Salt Plugin                                                                                                                                                                                                                                                                                                                                                                      Aug 09, 2024    5 - Production/Stable  pytest>=7.1.0
    :pypi:`pytest-skipper`                                   A plugin that selects only tests with changes in execution path                                                                                                                                                                                                                                                                                                                         Mar 26, 2017    3 - Alpha              pytest (>=3.0.6)
    :pypi:`pytest-skippy`                                    Automatically skip tests that don't need to run!                                                                                                                                                                                                                                                                                                                                        Jan 27, 2018    3 - Alpha              pytest (>=2.3.4)
    :pypi:`pytest-skip-slow`                                 A pytest plugin to skip \`@pytest.mark.slow\` tests by default.                                                                                                                                                                                                                                                                                                                         May 27, 2026    N/A                    pytest>=6.2.0
    :pypi:`pytest-skipuntil`                                 A simple pytest plugin to skip flapping test with deadline                                                                                                                                                                                                                                                                                                                              Nov 25, 2023    4 - Beta               pytest >=3.8.0
    :pypi:`pytest-slack`                                     Pytest to Slack reporting plugin                                                                                                                                                                                                                                                                                                                                                        Dec 15, 2020    5 - Production/Stable  N/A
+   :pypi:`pytest-sloppy-tools`                              Helpers and fixtures for pytest workflows                                                                                                                                                                                                                                                                                                                                               Nov 25, 2026    N/A                    pytest<10,>=9
    :pypi:`pytest-slow`                                      A pytest plugin to skip \`@pytest.mark.slow\` tests by default.                                                                                                                                                                                                                                                                                                                         Sep 28, 2021    N/A                    N/A
-   :pypi:`pytest-slowest-first`                             Sort tests by their last duration, slowest first                                                                                                                                                                                                                                                                                                                                        Dec 11, 2022    4 - Beta               N/A
+   :pypi:`pytest-slowest-first`                             Sort tests by their last duration, slowest first                                                                                                                                                                                                                                                                                                                                        Oct 29, 2026    4 - Beta               pytest<9.2,>=7.0.0
    :pypi:`pytest-slow-first`                                Prioritize running the slowest tests first.                                                                                                                                                                                                                                                                                                                                             Jan 30, 2024    4 - Beta               pytest >=3.5.0
    :pypi:`pytest-slow-last`                                 Run tests in order of execution time (faster tests first)                                                                                                                                                                                                                                                                                                                               Mar 16, 2025    4 - Beta               pytest>=3.5.0
    :pypi:`pytest-slowtrace`                                 A pytest plugin that reports what a test was doing when it ran too long                                                                                                                                                                                                                                                                                                                 Sep 10, 2026    N/A                    pytest>=9.1.1
@@ -1808,7 +1855,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-smart-debugger-backend`                    Backend server for Pytest Smart Debugger                                                                                                                                                                                                                                                                                                                                                Sep 17, 2025    N/A                    N/A
    :pypi:`pytest-smart-rerun`                               A Pytest plugin for intelligent retrying of flaky tests.                                                                                                                                                                                                                                                                                                                                Oct 12, 2025    3 - Alpha              N/A
    :pypi:`pytest-smell`                                     Automated bad smell detection tool for Pytest                                                                                                                                                                                                                                                                                                                                           Jun 26, 2022    N/A                    N/A
-   :pypi:`pytest-smoke`                                     Pytest plugin for smoke testing                                                                                                                                                                                                                                                                                                                                                         Oct 02, 2026    4 - Beta               pytest<10,>=7.0.0
+   :pypi:`pytest-smoke`                                     Pytest plugin for smoke testing                                                                                                                                                                                                                                                                                                                                                         Nov 04, 2026    4 - Beta               pytest<10,>=7.0.0
    :pypi:`pytest-smtp`                                      Send email with pytest execution result                                                                                                                                                                                                                                                                                                                                                 Feb 20, 2021    N/A                    pytest
    :pypi:`pytest-smtp4dev`                                  Plugin for smtp4dev API                                                                                                                                                                                                                                                                                                                                                                 Jun 27, 2023    5 - Production/Stable  N/A
    :pypi:`pytest-smtpd`                                     An SMTP server for testing built on aiosmtpd                                                                                                                                                                                                                                                                                                                                            May 15, 2023    N/A                    pytest
@@ -1829,7 +1876,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-soft-assertions`                                                                                                                                                                                                                                                                                                                                                                                                                   May 05, 2020    3 - Alpha              pytest
    :pypi:`pytest-solidity`                                  A PyTest library plugin for Solidity language.                                                                                                                                                                                                                                                                                                                                          Jan 15, 2022    1 - Planning           pytest (<7,>=6.0.1) ; extra == 'tests'
    :pypi:`pytest-solr`                                      Solr process and client fixtures for py.test.                                                                                                                                                                                                                                                                                                                                           May 11, 2020    3 - Alpha              pytest (>=3.0.0)
-   :pypi:`pytest-sort`                                      Tools for sorting test cases                                                                                                                                                                                                                                                                                                                                                            Apr 04, 2026    N/A                    pytest>=7.4.0
+   :pypi:`pytest-sort`                                      Tools for sorting test cases                                                                                                                                                                                                                                                                                                                                                            Nov 01, 2026    N/A                    pytest>=7.4.0
    :pypi:`pytest-sorter`                                    A simple plugin to first execute tests that historically failed more                                                                                                                                                                                                                                                                                                                    Apr 20, 2021    4 - Beta               pytest (>=3.1.1)
    :pypi:`pytest-sosu`                                      Unofficial PyTest plugin for Sauce Labs                                                                                                                                                                                                                                                                                                                                                 Aug 04, 2023    2 - Pre-Alpha          pytest
    :pypi:`pytest-sourceorder`                               Test-ordering plugin for pytest                                                                                                                                                                                                                                                                                                                                                         Sep 01, 2021    4 - Beta               pytest
@@ -1839,12 +1886,12 @@ This list contains 2180 plugins.
    :pypi:`pytest-spawner`                                   py.test plugin to spawn process and communicate with them.                                                                                                                                                                                                                                                                                                                              Jul 31, 2015    4 - Beta               N/A
    :pypi:`pytest-spec`                                      Library pytest-spec is a pytest plugin to display test execution output like a SPECIFICATION.                                                                                                                                                                                                                                                                                           May 17, 2026    N/A                    pytest; extra == "test"
    :pypi:`pytest-spec2md`                                   Library pytest-spec2md is a pytest plugin to create a markdown specification while running pytest.                                                                                                                                                                                                                                                                                      Apr 10, 2024    N/A                    pytest>7.0
+   :pypi:`pytest-spectest`                                  A formal specification language and the tooling to test implementations against specs                                                                                                                                                                                                                                                                                                   Oct 29, 2026    3 - Alpha              pytest>=8
    :pypi:`pytest-speed`                                     Modern benchmarking library for python with pytest integration.                                                                                                                                                                                                                                                                                                                         Jan 22, 2023    3 - Alpha              pytest>=7
    :pypi:`pytest-speedguard`                                A pytest plugin that passively tracks every test's wall-clock duration across runs and flags regressions and newly-slow tests.                                                                                                                                                                                                                                                          Jul 15, 2026    4 - Beta               pytest>=7.0
    :pypi:`pytest-sphinx`                                    Doctest plugin for pytest with support for Sphinx-specific doctest-directives                                                                                                                                                                                                                                                                                                           Jan 21, 2026    4 - Beta               pytest>=8.1.1
    :pypi:`pytest-spiratest`                                 Exports unit tests as test runs in Spira (SpiraTest/Team/Plan)                                                                                                                                                                                                                                                                                                                          Feb 09, 2026    N/A                    pytest>=3.0.0
    :pypi:`pytest-splinter`                                  Splinter plugin for pytest testing framework                                                                                                                                                                                                                                                                                                                                            Sep 09, 2022    6 - Mature             pytest (>=3.0.0)
-   :pypi:`pytest-splinter4`                                 Pytest plugin for the splinter automation library                                                                                                                                                                                                                                                                                                                                       Feb 01, 2024    6 - Mature             pytest >=8.0.0
    :pypi:`pytest-split`                                     Pytest plugin which splits the test suite to equally sized sub suites based on test execution time.                                                                                                                                                                                                                                                                                     Feb 03, 2026    4 - Beta               pytest<10,>=5
    :pypi:`pytest-split-ct`                                  Pytest plugin which splits the test suite to equally sized sub suites based on test execution time.                                                                                                                                                                                                                                                                                     Jan 23, 2026    4 - Beta               pytest<10,>=5
    :pypi:`pytest-split-ext`                                 Pytest plugin which splits the test suite to equally sized sub suites based on test execution time.                                                                                                                                                                                                                                                                                     Sep 23, 2023    4 - Beta               pytest (>=5,<8)
@@ -1857,7 +1904,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-splunk-addon-ui-smartx`                    Library to support testing Splunk Add-on UX                                                                                                                                                                                                                                                                                                                                             Aug 18, 2026    N/A                    N/A
    :pypi:`pytest-splunk-env`                                pytest fixtures for interaction with Splunk Enterprise and Splunk Cloud                                                                                                                                                                                                                                                                                                                 Oct 22, 2020    N/A                    pytest (>=6.1.1,<7.0.0)
    :pypi:`pytest-sqitch`                                    sqitch for pytest                                                                                                                                                                                                                                                                                                                                                                       Apr 06, 2020    4 - Beta               N/A
-   :pypi:`pytest-sqla`                                      Per-test SQLAlchemy 2.x sessions that roll back, sync and async, for pytest                                                                                                                                                                                                                                                                                                             Oct 22, 2026    3 - Alpha              pytest>=8.2
+   :pypi:`pytest-sqla`                                      Per-test SQLAlchemy 2.x sessions that roll back, sync and async, for pytest                                                                                                                                                                                                                                                                                                             Nov 20, 2026    3 - Alpha              pytest>=8.2
    :pypi:`pytest-sqlalchemy`                                pytest plugin with sqlalchemy related fixtures                                                                                                                                                                                                                                                                                                                                          Apr 19, 2025    3 - Alpha              pytest>=8.0
    :pypi:`pytest-sqlalchemy-alembic`                        Pytest plugin to manage databases, sessions and migrations for sqlalchemy-based projects                                                                                                                                                                                                                                                                                                Jun 24, 2026    N/A                    pytest>=8.4
    :pypi:`pytest-sqlalchemy-mock`                           pytest sqlalchemy plugin for mock                                                                                                                                                                                                                                                                                                                                                       Aug 10, 2024    3 - Alpha              pytest>=7.0.0
@@ -1869,6 +1916,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-srcpaths`                                  Add paths to sys.path                                                                                                                                                                                                                                                                                                                                                                   Oct 15, 2021    N/A                    pytest>=6.2.0
    :pypi:`pytest-ssh`                                       pytest plugin for ssh command run                                                                                                                                                                                                                                                                                                                                                       May 20, 2026    N/A                    pytest
    :pypi:`pytest-start-from`                                Start pytest run from a given point                                                                                                                                                                                                                                                                                                                                                     Apr 11, 2016    N/A                    N/A
+   :pypi:`pytest-state-guard`                               Deterministic concurrency auditor for ThreadPoolExecutor task lifetimes against pytest owners                                                                                                                                                                                                                                                                                           Nov 24, 2026    N/A                    pytest>=9.1.1
    :pypi:`pytest-static`                                    pytest-static                                                                                                                                                                                                                                                                                                                                                                           May 25, 2025    3 - Alpha              pytest<8.0.0,>=7.4.3
    :pypi:`pytest-stats`                                     Collects tests metadata for future analysis, easy to extend for any data store                                                                                                                                                                                                                                                                                                          Jul 18, 2024    N/A                    pytest>=8.0.0
    :pypi:`pytest-statsd`                                    pytest plugin for reporting to graphite                                                                                                                                                                                                                                                                                                                                                 Nov 30, 2018    5 - Production/Stable  pytest (>=3.0.0)
@@ -1876,6 +1924,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-stderr-db`                                 Add your description here                                                                                                                                                                                                                                                                                                                                                               Sep 14, 2025    N/A                    N/A
    :pypi:`pytest-stdout-db`                                 Add your description here                                                                                                                                                                                                                                                                                                                                                               Sep 14, 2025    N/A                    N/A
    :pypi:`pytest-stepfunctions`                             A small description                                                                                                                                                                                                                                                                                                                                                                     May 08, 2021    4 - Beta               pytest
+   :pypi:`pytest-stepline`                                  Structured pytest tests with steps, typed assertions, and test documentation.                                                                                                                                                                                                                                                                                                           Nov 22, 2026    3 - Alpha              N/A
    :pypi:`pytest-step-logger`                               Live Rich-rendered step trees in pytest terminal output                                                                                                                                                                                                                                                                                                                                 Mar 11, 2026    3 - Alpha              pytest>=7.0
    :pypi:`pytest-steps`                                     Create step-wise / incremental tests in pytest.                                                                                                                                                                                                                                                                                                                                         Sep 23, 2021    5 - Production/Stable  N/A
    :pypi:`pytest-stepthrough`                               Pause and wait for Enter after each test with --step                                                                                                                                                                                                                                                                                                                                    Aug 14, 2025    N/A                    N/A
@@ -1890,6 +1939,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-strategies`                                A pytest plugin for constrained-randomized test parametrization with directed testing support                                                                                                                                                                                                                                                                                           Oct 05, 2026    5 - Production/Stable  pytest>=8.4.2
    :pypi:`pytest-strawberry`                                Pytest plugin for Strawberry GraphQL                                                                                                                                                                                                                                                                                                                                                    Aug 15, 2026    3 - Alpha              pytest<10.0,>=8.0
    :pypi:`pytest-streaming`                                 Plugin for testing pubsub, pulsar, and kafka systems with pytest locally and in ci/cd                                                                                                                                                                                                                                                                                                   Jan 14, 2026    5 - Production/Stable  pytest>=8.3.5
+   :pypi:`pytest-stream-lifecycle`                          Real-network streaming and explicit cleanup assertions for ASGI tests                                                                                                                                                                                                                                                                                                                   Nov 12, 2026    3 - Alpha              pytest<10,>=8
    :pypi:`pytest-stress`                                    A Pytest plugin that allows you to loop tests for a user defined amount of time.                                                                                                                                                                                                                                                                                                        Dec 07, 2019    4 - Beta               pytest (>=3.6.0)
    :pypi:`pytest-structlog`                                 Structured logging assertions                                                                                                                                                                                                                                                                                                                                                           Sep 10, 2025    N/A                    pytest
    :pypi:`pytest-structmpd`                                 provide structured temporary directory                                                                                                                                                                                                                                                                                                                                                  Oct 17, 2018    N/A                    N/A
@@ -1913,6 +1963,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-swarm`                                     Run parametrized test variants in parallel threads — with correct fixture lifecycle                                                                                                                                                                                                                                                                                                     Sep 08, 2026    N/A                    pytest>=7.0
    :pypi:`pytest-symbols`                                   pytest-symbols is a pytest plugin that adds support for passing test environment symbols into pytest tests.                                                                                                                                                                                                                                                                             Nov 20, 2017    3 - Alpha              N/A
    :pypi:`pytest-synapse`                                   A pytest plugin for OpenAPI contract test coverage                                                                                                                                                                                                                                                                                                                                      Jun 11, 2026    5 - Production/Stable  pytest>=7.0.0
+   :pypi:`pytest-systemd-slice`                             Run each pytest session (with all xdist workers) in its own systemd scope inside a user slice, so memory limits and systemd-oomd hit the tests, not your desktop.                                                                                                                                                                                                                       Nov 27, 2026    4 - Beta               pytest>=7
    :pypi:`pytest-system-statistics`                         Pytest plugin to track and report system usage statistics                                                                                                                                                                                                                                                                                                                               Feb 16, 2022    5 - Production/Stable  pytest (>=6.0.0)
    :pypi:`pytest-system-test-plugin`                        Pyst - Pytest System-Test Plugin                                                                                                                                                                                                                                                                                                                                                        Feb 03, 2022    N/A                    N/A
    :pypi:`pytest_tagging`                                   a pytest plugin to tag tests                                                                                                                                                                                                                                                                                                                                                            Nov 08, 2024    N/A                    pytest>=7.1.3
@@ -1920,7 +1971,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-takeltest`                                 Fixtures for ansible, testinfra and molecule                                                                                                                                                                                                                                                                                                                                            Sep 07, 2024    N/A                    N/A
    :pypi:`pytest-talisker`                                                                                                                                                                                                                                                                                                                                                                                                                          Nov 28, 2021    N/A                    N/A
    :pypi:`pytest-tally`                                     A Pytest plugin to generate realtime summary stats, and display them in-console using a text-based dashboard.                                                                                                                                                                                                                                                                           May 22, 2023    4 - Beta               pytest (>=6.2.5)
-   :pypi:`pytest-tap`                                       Test Anything Protocol (TAP) reporting plugin for pytest                                                                                                                                                                                                                                                                                                                                Jan 30, 2025    5 - Production/Stable  pytest>=3.0
+   :pypi:`pytest-tap`                                       Test Anything Protocol (TAP) reporting plugin for pytest                                                                                                                                                                                                                                                                                                                                Nov 11, 2026    5 - Production/Stable  pytest>=3.0
    :pypi:`pytest-tape`                                      easy assertion with expected results saved to yaml files                                                                                                                                                                                                                                                                                                                                Mar 17, 2021    4 - Beta               N/A
    :pypi:`pytest-target`                                    Pytest plugin for remote target orchestration.                                                                                                                                                                                                                                                                                                                                          Jan 21, 2021    3 - Alpha              pytest (>=6.1.2,<7.0.0)
    :pypi:`pytest-taskgraph`                                 Add your description here                                                                                                                                                                                                                                                                                                                                                               Apr 09, 2025    N/A                    pytest
@@ -1931,7 +1982,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-teardown`                                                                                                                                                                                                                                                                                                                                                                                                                          Apr 15, 2025    N/A                    pytest<9.0.0,>=7.4.1
    :pypi:`pytest-telegram`                                  Pytest to Telegram reporting plugin                                                                                                                                                                                                                                                                                                                                                     Apr 25, 2024    5 - Production/Stable  N/A
    :pypi:`pytest-telegram-notifier`                         Telegram notification plugin for Pytest                                                                                                                                                                                                                                                                                                                                                 Jun 27, 2023    5 - Production/Stable  N/A
-   :pypi:`pytest-telescope`                                 Declared inputs. Isolated tests. Focused reruns.                                                                                                                                                                                                                                                                                                                                        Oct 23, 2026    2 - Pre-Alpha          pytest<10,>=8.3
+   :pypi:`pytest-telescope`                                 Declared inputs. Isolated tests. Focused reruns.                                                                                                                                                                                                                                                                                                                                        Nov 21, 2026    2 - Pre-Alpha          pytest<10,>=8.3
    :pypi:`pytest-tempdir`                                   Predictable and repeatable tempdir support.                                                                                                                                                                                                                                                                                                                                             Oct 11, 2019    4 - Beta               pytest (>=2.8.1)
    :pypi:`pytest-terra-fixt`                                Terraform and Terragrunt fixtures for pytest                                                                                                                                                                                                                                                                                                                                            Sep 15, 2022    N/A                    pytest (==6.2.5)
    :pypi:`pytest-terraform`                                 A pytest plugin for using terraform fixtures                                                                                                                                                                                                                                                                                                                                            May 21, 2024    N/A                    pytest>=6.0
@@ -1942,34 +1993,35 @@ This list contains 2180 plugins.
    :pypi:`pytest-testcase-collector`                        Pytest plugin for collecting test metadata and generating XML report                                                                                                                                                                                                                                                                                                                    Sep 09, 2026    4 - Beta               pytest>=6.0
    :pypi:`pytest-test-categories`                           A pytest plugin to enforce test timing constraints and size distributions.                                                                                                                                                                                                                                                                                                              Sep 14, 2026    5 - Production/Stable  pytest>=9.1.1
    :pypi:`pytest-testconfig`                                Test configuration plugin for pytest.                                                                                                                                                                                                                                                                                                                                                   Jan 11, 2020    4 - Beta               pytest (>=3.5.0)
-   :pypi:`pytest-testcontainers`                            Named pytest fixtures and a maker convention on top of testcontainers-python.                                                                                                                                                                                                                                                                                                           Aug 07, 2026    4 - Beta               pytest<10,>=7.4
+   :pypi:`pytest-testcontainers`                            Named pytest fixtures and a maker convention on top of testcontainers-python.                                                                                                                                                                                                                                                                                                           Nov 01, 2026    4 - Beta               pytest<10,>=7.4
    :pypi:`pytest-testcontainers-compose`                    Pytest plugin for Docker Compose                                                                                                                                                                                                                                                                                                                                                        Feb 11, 2026    N/A                    N/A
-   :pypi:`pytest-testcontainers-django`                     Bridge between pytest-testcontainers and pytest-django: starts the DB container before Django imports settings.                                                                                                                                                                                                                                                                         Aug 07, 2026    4 - Beta               pytest<10,>=7.4
+   :pypi:`pytest-testcontainers-django`                     Bridge between pytest-testcontainers and pytest-django: starts the DB container before Django imports settings.                                                                                                                                                                                                                                                                         Nov 08, 2026    4 - Beta               pytest<10,>=7.4
    :pypi:`pytest-testdata`                                  Get and load testdata in pytest projects                                                                                                                                                                                                                                                                                                                                                Aug 30, 2024    N/A                    pytest
    :pypi:`pytest-testdirectory`                             A py.test plugin providing temporary directories in unit tests.                                                                                                                                                                                                                                                                                                                         May 02, 2023    5 - Production/Stable  pytest
    :pypi:`pytest-testdox`                                   A testdox format reporter for pytest                                                                                                                                                                                                                                                                                                                                                    Jul 22, 2023    5 - Production/Stable  pytest (>=4.6.0)
    :pypi:`pytest-test-grouping`                             A Pytest plugin for running a subset of your tests by splitting them in to equally sized groups.                                                                                                                                                                                                                                                                                        Feb 01, 2023    5 - Production/Stable  pytest (>=2.5)
    :pypi:`pytest-test-groups`                               A Pytest plugin for running a subset of your tests by splitting them in to equally sized groups.                                                                                                                                                                                                                                                                                        May 08, 2025    5 - Production/Stable  pytest>=7.0.0
-   :pypi:`pytest-testinel`                                  Testinel’s pytest plugin captures structured Selenium and Playwright test execution data directly from pytest and sends it to Testinel, where your test results become searchable, comparable, and actually useful.                                                                                                                                                                     Oct 21, 2026    4 - Beta               pytest>=7
+   :pypi:`pytest-testinel`                                  Testinel’s pytest plugin captures structured Selenium and Playwright test execution data directly from pytest and sends it to Testinel, where your test results become searchable, comparable, and actually useful.                                                                                                                                                                     Nov 09, 2026    4 - Beta               pytest>=7
    :pypi:`pytest-testinfra`                                 Test infrastructures                                                                                                                                                                                                                                                                                                                                                                    Mar 30, 2025    5 - Production/Stable  pytest>=6
    :pypi:`pytest-testinfra-exporter`                        Pytest plugin that reports testinfra results to MariaDB or PostgreSQL backends and visualizes on Grafana.                                                                                                                                                                                                                                                                               Sep 18, 2026    N/A                    pytest>=7.0
    :pypi:`pytest-testinfra-jpic`                            Test infrastructures                                                                                                                                                                                                                                                                                                                                                                    Sep 21, 2023    5 - Production/Stable  N/A
    :pypi:`pytest-testinfra-winrm-transport`                 Test infrastructures                                                                                                                                                                                                                                                                                                                                                                    Sep 21, 2023    5 - Production/Stable  N/A
+   :pypi:`pytest-testing-files-generator`                   pytest plugin for testing-files-generator: real files of exact sizes and formats for tests, and what the system under test should do with each one.                                                                                                                                                                                                                                     Nov 28, 2026    4 - Beta               pytest>=8
    :pypi:`pytest-testit-parametrize`                        A pytest plugin for uploading parameterized tests parameters into TMS TestIT                                                                                                                                                                                                                                                                                                            Dec 04, 2024    4 - Beta               pytest>=8.3.3
-   :pypi:`pytest-testkit`                                   Pytest plugin for Infra logging framework and environment management                                                                                                                                                                                                                                                                                                                    Oct 22, 2026    4 - Beta               pytest>=8.3.2
+   :pypi:`pytest-testkit`                                   Pytest plugin for Infra logging framework and environment management                                                                                                                                                                                                                                                                                                                    Nov 04, 2026    4 - Beta               pytest>=8.3.2
    :pypi:`pytest-testlink-adaptor`                          pytest reporting plugin for testlink                                                                                                                                                                                                                                                                                                                                                    Dec 20, 2018    4 - Beta               pytest (>=2.6)
    :pypi:`pytest-testmap`                                   Pytest plugin for testmap: annotate tests and collect the validation matrix.                                                                                                                                                                                                                                                                                                            Jul 03, 2026    N/A                    pytest>=9.1.1
-   :pypi:`pytest-testmon`                                   selects tests affected by changed files and methods                                                                                                                                                                                                                                                                                                                                     Dec 01, 2025    4 - Beta               pytest<10,>=5
+   :pypi:`pytest-testmon`                                   selects tests affected by changed files and methods                                                                                                                                                                                                                                                                                                                                     Nov 26, 2026    4 - Beta               pytest<10,>=5
    :pypi:`pytest-testmon-dev`                               selects tests affected by changed files and methods                                                                                                                                                                                                                                                                                                                                     Mar 30, 2023    4 - Beta               pytest (<8,>=5)
    :pypi:`pytest-testmon-oc`                                nOly selects tests affected by changed files and methods                                                                                                                                                                                                                                                                                                                                Jun 01, 2022    4 - Beta               pytest (<8,>=5)
    :pypi:`pytest-testmon-skip-libraries`                    selects tests affected by changed files and methods                                                                                                                                                                                                                                                                                                                                     Mar 03, 2023    4 - Beta               pytest (<8,>=5)
+   :pypi:`pytest-testmu`                                    pytest plugin for Kane CLI by TestMu AI (Formerly LambdaTest): write browser tests in plain English                                                                                                                                                                                                                                                                                     Nov 18, 2026    3 - Alpha              pytest>=7
    :pypi:`pytest-testobject`                                Plugin to use TestObject Suites with Pytest                                                                                                                                                                                                                                                                                                                                             Sep 24, 2019    4 - Beta               pytest (>=3.1.1)
    :pypi:`pytest-test-observer`                             A pytest plugin for observing test execution events.                                                                                                                                                                                                                                                                                                                                    Jun 13, 2026    3 - Alpha              pytest>=7.0
    :pypi:`pytest-testpluggy`                                set your encoding                                                                                                                                                                                                                                                                                                                                                                       Jan 07, 2022    N/A                    pytest
    :pypi:`pytest-testpulse`                                 Report pytest results into TestPulse via its JUnit-XML import API                                                                                                                                                                                                                                                                                                                       Sep 02, 2026    N/A                    pytest>=7.0
    :pypi:`pytest-test-radar`                                A pytest plugin to send test statistics to Test Radar.                                                                                                                                                                                                                                                                                                                                  Aug 08, 2026    N/A                    N/A
    :pypi:`pytest-testrail`                                  A pytest plugin for creating TestRail runs and adding results                                                                                                                                                                                                                                                                                                                           Jan 25, 2026    5 - Production/Stable  pytest>=7.0.0
-   :pypi:`pytest-testrail2`                                 A pytest plugin to upload results to TestRail.                                                                                                                                                                                                                                                                                                                                          Feb 10, 2023    N/A                    pytest (<8.0,>=7.2.0)
    :pypi:`pytest-testrail-api`                              TestRail Api Python Client                                                                                                                                                                                                                                                                                                                                                              Mar 17, 2025    N/A                    pytest
    :pypi:`pytest-testrail-api-client`                       TestRail Api Python Client                                                                                                                                                                                                                                                                                                                                                              Dec 14, 2021    N/A                    pytest
    :pypi:`pytest-testrail-appetize`                         pytest plugin for creating TestRail runs and adding results                                                                                                                                                                                                                                                                                                                             Sep 29, 2021    N/A                    N/A
@@ -1981,7 +2033,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-testrail-results`                          A pytest plugin to upload results to TestRail.                                                                                                                                                                                                                                                                                                                                          Mar 04, 2024    N/A                    pytest >=7.2.0
    :pypi:`pytest-testreport`                                                                                                                                                                                                                                                                                                                                                                                                                        Dec 01, 2022    4 - Beta               pytest (>=3.5.0)
    :pypi:`pytest-testreport-new`                                                                                                                                                                                                                                                                                                                                                                                                                    Oct 07, 2023    4 - Beta               pytest >=3.5.0
-   :pypi:`pytest-testrex`                                   A pytest plugin that holds a test suite to one layout and one standard of test quality                                                                                                                                                                                                                                                                                                  Oct 22, 2026    N/A                    pytest>=8
+   :pypi:`pytest-testrex`                                   A pytest plugin that holds a test suite to one layout and one standard of test quality                                                                                                                                                                                                                                                                                                  Nov 28, 2026    N/A                    pytest>=8
    :pypi:`pytest-testslide`                                 TestSlide fixture for pytest                                                                                                                                                                                                                                                                                                                                                            Jan 07, 2021    5 - Production/Stable  pytest (~=6.2)
    :pypi:`pytest-test-this`                                 Plugin for py.test to run relevant tests, based on naively checking if a test contains a reference to the symbol you supply                                                                                                                                                                                                                                                             Sep 15, 2019    2 - Pre-Alpha          pytest (>=2.3)
    :pypi:`pytest-test-tracer-for-pytest`                    A plugin that allows coll test data for use on Test Tracer                                                                                                                                                                                                                                                                                                                              Jun 28, 2024    4 - Beta               pytest>=6.2.0
@@ -1999,7 +2051,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-threadlanes`                               Run pytest-xdist schedulers on thread lanes: in one process, or many processes x many lanes                                                                                                                                                                                                                                                                                             Sep 25, 2026    4 - Beta               pytest<10,>=8.0
    :pypi:`pytest-threadleak`                                Detects thread leaks                                                                                                                                                                                                                                                                                                                                                                    Jul 03, 2022    4 - Beta               pytest (>=3.1.1)
    :pypi:`pytest-threadpool`                                Parallel test execution using threads — true parallelism on free-threaded Python, concurrent I/O on standard builds                                                                                                                                                                                                                                                                     Mar 19, 2026    4 - Beta               pytest<=9.0.2,>=9.0.0
-   :pypi:`pytest-tia`                                       Test Impact Analysis for pytest — run only the tests your changes affect                                                                                                                                                                                                                                                                                                                Jun 20, 2026    N/A                    pytest>=7
+   :pypi:`pytest-tia`                                       Test Impact Analysis for pytest — run only the tests your changes affect                                                                                                                                                                                                                                                                                                                Nov 27, 2026    5 - Production/Stable  pytest>=7
    :pypi:`pytest-tick`                                      Ticking on tests                                                                                                                                                                                                                                                                                                                                                                        Aug 31, 2021    5 - Production/Stable  pytest (>=6.2.5,<7.0.0)
    :pypi:`pytest-tidy`                                      A static, AST-based test-smell linter for pytest suites.                                                                                                                                                                                                                                                                                                                                Jul 15, 2026    4 - Beta               pytest>=7.0; extra == "dev"
    :pypi:`pytest-time`                                                                                                                                                                                                                                                                                                                                                                                                                              Jul 08, 2026    4 - Beta               pytest
@@ -2036,10 +2088,11 @@ This list contains 2180 plugins.
    :pypi:`pytest-tornado5`                                  A py.test plugin providing fixtures and markers to simplify testing of asynchronous tornado applications.                                                                                                                                                                                                                                                                               Nov 16, 2018    5 - Production/Stable  pytest (>=3.6)
    :pypi:`pytest-tornado-yen3`                              A py.test plugin providing fixtures and markers to simplify testing of asynchronous tornado applications.                                                                                                                                                                                                                                                                               Oct 15, 2018    5 - Production/Stable  N/A
    :pypi:`pytest-tornasync`                                 py.test plugin for testing Python 3.5+ Tornado code                                                                                                                                                                                                                                                                                                                                     Jul 15, 2019    3 - Alpha              pytest (>=3.0)
-   :pypi:`pytest-tqdm`                                      A single aggregated tqdm progress bar for pytest, xdist-aware, with failures printed above the bar. Interactive-only.                                                                                                                                                                                                                                                                   Jul 13, 2026    4 - Beta               pytest>=8.0
+   :pypi:`pytest-tqdm`                                      A single aggregated tqdm progress bar for pytest, xdist-aware, with failures printed above the bar. Interactive-only.                                                                                                                                                                                                                                                                   Nov 08, 2026    4 - Beta               pytest>=8.0
    :pypi:`pytest-trace`                                     Save OpenTelemetry spans generated during testing                                                                                                                                                                                                                                                                                                                                       Jun 19, 2022    N/A                    pytest (>=4.6)
    :pypi:`pytest-traceoptix`                                Opt-in, policy-aware pytest publishing for TraceOptix                                                                                                                                                                                                                                                                                                                                   Oct 11, 2026    N/A                    pytest<10,>=8.4
    :pypi:`pytest-track`                                                                                                                                                                                                                                                                                                                                                                                                                             Feb 26, 2021    3 - Alpha              pytest (>=3.0)
+   :pypi:`pytest-traffic-capture`                           Capture requests/httpx/aiohttp traffic during tests as HAR 1.2 documents                                                                                                                                                                                                                                                                                                                Nov 23, 2026    4 - Beta               pytest>=8
    :pypi:`pytest-translate`                                 pytest terminal output in your language — 134 languages supported, zero configuration                                                                                                                                                                                                                                                                                                   Apr 08, 2026    5 - Production/Stable  pytest>=7.0.0
    :pypi:`pytest-translations`                              Test your translation files.                                                                                                                                                                                                                                                                                                                                                            Sep 11, 2023    5 - Production/Stable  pytest (>=7)
    :pypi:`pytest-travis-fold`                               Folds captured output sections in Travis CI build log                                                                                                                                                                                                                                                                                                                                   Nov 29, 2017    4 - Beta               pytest (>=2.6.0)
@@ -2057,8 +2110,10 @@ This list contains 2180 plugins.
    :pypi:`pytest-tui-run`                                   TUI for running pytest                                                                                                                                                                                                                                                                                                                                                                  Jun 12, 2026    N/A                    pytest
    :pypi:`pytest-tui-runner`                                Textual-based terminal UI for running pytest tests                                                                                                                                                                                                                                                                                                                                      Dec 12, 2025    N/A                    pytest<=9.0.1,>=7.4
    :pypi:`pytest-tuitest`                                   pytest plugin for testing TUI and regular command-line applications.                                                                                                                                                                                                                                                                                                                    Apr 11, 2025    N/A                    pytest>=7.4.0
+   :pypi:`pytest-turbo`                                     Run your pytest suite in parallel, slowest tests first, in long-lived pytest workers                                                                                                                                                                                                                                                                                                    Nov 17, 2026    3 - Alpha              pytest>=8
    :pypi:`pytest-tutorials`                                                                                                                                                                                                                                                                                                                                                                                                                         Mar 11, 2023    N/A                    N/A
    :pypi:`pytest-twilio-conversations-client-mock`                                                                                                                                                                                                                                                                                                                                                                                                  Aug 02, 2022    N/A                    N/A
+   :pypi:`pytest-twinport`                                  Pytest plugin that leases free TCP/UDP ports without race conditions between parallel test runs                                                                                                                                                                                                                                                                                         Nov 09, 2026    3 - Alpha              pytest>=7
    :pypi:`pytest-twisted`                                   A twisted plugin for pytest.                                                                                                                                                                                                                                                                                                                                                            Sep 10, 2024    5 - Production/Stable  pytest>=2.3
    :pypi:`pytest-txtar`                                     Txtar-driven contract testing for command-line tools: sandboxed runs, normalized assertions, golden update.                                                                                                                                                                                                                                                                             Oct 12, 2026    N/A                    pytest>=8
    :pypi:`pytest-ty`                                        A pytest plugin to run the ty type checker                                                                                                                                                                                                                                                                                                                                              Sep 05, 2026    4 - Beta               pytest>=7.0.0
@@ -2089,7 +2144,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-unmarked`                                  Run only unmarked tests                                                                                                                                                                                                                                                                                                                                                                 Aug 27, 2019    5 - Production/Stable  N/A
    :pypi:`pytest-unordered`                                 Test equality of unordered collections in pytest                                                                                                                                                                                                                                                                                                                                        Jun 16, 2026    4 - Beta               pytest>=7.0.0
    :pypi:`pytest-unstable`                                  Set a test as unstable to return 0 even if it failed                                                                                                                                                                                                                                                                                                                                    Sep 27, 2022    4 - Beta               N/A
-   :pypi:`pytest-unused-fixtures`                           A pytest plugin to list unused fixtures after a test run.                                                                                                                                                                                                                                                                                                                               Dec 23, 2025    4 - Beta               pytest>7.3.2
+   :pypi:`pytest-unused-fixtures`                           A pytest plugin to list unused fixtures after a test run.                                                                                                                                                                                                                                                                                                                               Nov 18, 2026    4 - Beta               pytest>7.3.2
    :pypi:`pytest-unused-port`                               pytest fixture finding an unused local port                                                                                                                                                                                                                                                                                                                                             Oct 22, 2025    N/A                    pytest
    :pypi:`pytest-upload-report`                             pytest-upload-report is a plugin for pytest that upload your test report for test results.                                                                                                                                                                                                                                                                                              Jun 18, 2021    5 - Production/Stable  N/A
    :pypi:`pytest-urllib3`                                   A pytest plugin to mock urllib3 requests                                                                                                                                                                                                                                                                                                                                                Mar 09, 2026    3 - Alpha              pytest>=7
@@ -2110,7 +2165,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-venv`                                      py.test fixture for creating a virtual environment                                                                                                                                                                                                                                                                                                                                      Nov 23, 2023    4 - Beta               pytest
    :pypi:`pytest-verbose-parametrize`                       More descriptive output for parametrized py.test tests                                                                                                                                                                                                                                                                                                                                  Nov 29, 2024    5 - Production/Stable  pytest
    :pypi:`pytest-verifier`                                  A pytest plugin providing soft assertions for test verification                                                                                                                                                                                                                                                                                                                         Oct 03, 2026    N/A                    pytest>=7.0
-   :pypi:`pytest-verifies`                                  Enterprise requirements traceability plugin for pytest                                                                                                                                                                                                                                                                                                                                  Oct 23, 2026    5 - Production/Stable  pytest>=7.0
+   :pypi:`pytest-verifies`                                  Enterprise requirements traceability plugin for pytest                                                                                                                                                                                                                                                                                                                                  Nov 20, 2026    5 - Production/Stable  pytest>=7.0
    :pypi:`pytest-verify`                                    A pytest plugin for snapshot verification with optional visual diff viewer.                                                                                                                                                                                                                                                                                                             Oct 25, 2025    5 - Production/Stable  N/A
    :pypi:`pytest-ves`                                       pytest fixtures and builders for ONAP VES 7.x events (fault, heartbeat, measurement, and more).                                                                                                                                                                                                                                                                                         Apr 18, 2026    3 - Alpha              N/A
    :pypi:`pytest-vigil`                                     A pytest plugin for enhanced test reliability and monitoring                                                                                                                                                                                                                                                                                                                            Apr 07, 2026    5 - Production/Stable  pytest>=9.0.0
@@ -2119,7 +2174,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-visionspec`                                Pytest plugin that auto-reports test results with screenshots to VisionSpec                                                                                                                                                                                                                                                                                                             Jul 16, 2026    N/A                    pytest>=7.0
    :pypi:`pytest-visual`                                                                                                                                                                                                                                                                                                                                                                                                                            Nov 28, 2024    4 - Beta               pytest>=7.0.0
    :pypi:`pytest-vitro`                                     A pytest plugin to leverage the Vitro framework for test automation.                                                                                                                                                                                                                                                                                                                    May 25, 2026    N/A                    pytest>=8
-   :pypi:`pytest-vivarium`                                  Shared pytest configuration for Vivarium projects.                                                                                                                                                                                                                                                                                                                                      Oct 16, 2026    N/A                    N/A
+   :pypi:`pytest-vivarium`                                  Shared pytest configuration for Vivarium projects.                                                                                                                                                                                                                                                                                                                                      Nov 18, 2026    N/A                    N/A
    :pypi:`pytest-vnc`                                       VNC client for Pytest                                                                                                                                                                                                                                                                                                                                                                   Nov 06, 2023    N/A                    pytest
    :pypi:`pytest-voluptuous`                                Pytest plugin for asserting data against voluptuous schema.                                                                                                                                                                                                                                                                                                                             Jun 09, 2020    N/A                    pytest
    :pypi:`pytest-vscodedebug`                               A pytest plugin to easily enable debugging tests within Visual Studio Code                                                                                                                                                                                                                                                                                                              Dec 04, 2020    4 - Beta               N/A
@@ -2132,7 +2187,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-wa-e2e-plugin`                             Pytest plugin for testing whatsapp bots with end to end tests                                                                                                                                                                                                                                                                                                                           Feb 18, 2020    4 - Beta               pytest (>=3.5.0)
    :pypi:`pytest-wake`                                                                                                                                                                                                                                                                                                                                                                                                                              Nov 19, 2024    N/A                    pytest
    :pypi:`pytest-warden`                                    Windows Job Object hard-kill supervision for real pytest subprocesses — a drop-in replacement for pytest-xdist + pytest-timeout on hang-prone CI.                                                                                                                                                                                                                                       Sep 29, 2026    4 - Beta               pytest>=7
-   :pypi:`pytest-wardenbot`                                 Pytest security tests for chatbots and tool-using agents — prompt injection, MCP boundary checks, data leaks and semantic regressions.                                                                                                                                                                                                                                                  Oct 12, 2026    3 - Alpha              pytest>=8.1.1
+   :pypi:`pytest-wardenbot`                                 Pytest security tests for chatbots and tool-using agents — prompt injection, MCP boundary checks, data leaks and semantic regressions.                                                                                                                                                                                                                                                  Nov 16, 2026    4 - Beta               pytest>=9.0.3
    :pypi:`pytest-warmup`                                    Batch preparation and distribution of expensive test resources for pytest.                                                                                                                                                                                                                                                                                                              Jun 02, 2026    3 - Alpha              pytest<10,>=8.4
    :pypi:`pytest-watch`                                     Local continuous test runner with pytest and watchdog.                                                                                                                                                                                                                                                                                                                                  May 20, 2018    N/A                    N/A
    :pypi:`pytest-watcher`                                   Automatically rerun your tests on file modifications                                                                                                                                                                                                                                                                                                                                    Jan 10, 2026    4 - Beta               N/A
@@ -2143,6 +2198,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-web`                                       Local web UI for running and monitoring pytest suites                                                                                                                                                                                                                                                                                                                                   May 10, 2026    3 - Alpha              pytest>=7.0
    :pypi:`pytest-web3-data`                                 A pytest plugin to fetch test data from IPFS HTTP gateways during pytest execution.                                                                                                                                                                                                                                                                                                     Oct 04, 2023    4 - Beta               pytest
    :pypi:`pytest-webdriver`                                 Selenium webdriver fixture for py.test                                                                                                                                                                                                                                                                                                                                                  Oct 17, 2024    5 - Production/Stable  pytest
+   :pypi:`pytest-webhooks-cc`                               pytest fixtures for testing webhooks and emails with webhooks.cc: capture what your app sends and assert on it                                                                                                                                                                                                                                                                          Nov 12, 2026    4 - Beta               pytest>=8
    :pypi:`pytest-webots`                                    pytest plugin for running Webots simulations with tests                                                                                                                                                                                                                                                                                                                                 Aug 23, 2026    4 - Beta               pytest>=8.3
    :pypi:`pytest-webstage`                                  Test web apps with pytest                                                                                                                                                                                                                                                                                                                                                               Sep 20, 2024    N/A                    pytest<9.0,>=7.0
    :pypi:`pytest-webtestpilot`                              Pytest plugin for running WebTestPilot JSON tests                                                                                                                                                                                                                                                                                                                                       Dec 28, 2025    N/A                    pytest>=9.0.2
@@ -2153,6 +2209,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-why`                                       Pytest plugin that explains why tests failed, in plain English, with next steps and a shareable report.                                                                                                                                                                                                                                                                                 Oct 19, 2026    3 - Alpha              pytest>=7
    :pypi:`pytest-win32consoletitle`                         Pytest progress in console title (Win32 only)                                                                                                                                                                                                                                                                                                                                           Aug 08, 2021    N/A                    N/A
    :pypi:`pytest-winnotify`                                 Windows tray notifications for py.test results.                                                                                                                                                                                                                                                                                                                                         Apr 22, 2016    N/A                    N/A
+   :pypi:`pytest-wirecheck`                                 Record what your code really sends to the Claude API in tests, and fail the build if a request would break under API version 2026-10-21.                                                                                                                                                                                                                                                Nov 01, 2026    3 - Alpha              pytest>=8.0
    :pypi:`pytest-wirefracture`                              Pytest fixtures for wirefracture                                                                                                                                                                                                                                                                                                                                                        Dec 31, 2025    N/A                    N/A
    :pypi:`pytest-wiremock`                                  A pytest plugin for programmatically using wiremock in integration tests                                                                                                                                                                                                                                                                                                                Mar 27, 2022    N/A                    pytest (>=7.1.1,<8.0.0)
    :pypi:`pytest-wiretap`                                   \`pytest\` plugin for recording call stacks                                                                                                                                                                                                                                                                                                                                             Mar 18, 2025    N/A                    pytest
@@ -2165,14 +2222,15 @@ This list contains 2180 plugins.
    :pypi:`pytest-xdist-forked`                              forked from pytest-xdist                                                                                                                                                                                                                                                                                                                                                                Feb 10, 2020    5 - Production/Stable  pytest (>=4.4.0)
    :pypi:`pytest-xdist-gnumake`                             A small example package                                                                                                                                                                                                                                                                                                                                                                 Jun 22, 2025    N/A                    pytest
    :pypi:`pytest-xdist-load-testing`                        xdist scheduler to repeately run tests                                                                                                                                                                                                                                                                                                                                                  Nov 22, 2025    4 - Beta               pytest>=8.4.2
+   :pypi:`pytest-xdist-memory`                              Size pytest-xdist by available RAM: measure worker memory (with browsers and other child processes), keep a per-machine profile, answer -n auto from it, and optionally kill a run before it freezes the machine.                                                                                                                                                                       Nov 06, 2026    3 - Alpha              pytest>=7
    :pypi:`pytest-xdist-rate-limit`                          Shared state management and rate limiting for pytest-xdist workers                                                                                                                                                                                                                                                                                                                      Dec 31, 2025    4 - Beta               pytest>=8.4.2
    :pypi:`pytest-xdist-tracker`                             pytest plugin helps to reproduce failures for particular xdist node                                                                                                                                                                                                                                                                                                                     Nov 18, 2021    3 - Alpha              pytest (>=3.5.1)
    :pypi:`pytest-xdist-worker-stats`                        A pytest plugin to list worker statistics after a xdist run.                                                                                                                                                                                                                                                                                                                            Feb 16, 2026    4 - Beta               pytest>=7.0.0
-   :pypi:`pytest-xdocker`                                   Pytest fixture to run docker across test runs.                                                                                                                                                                                                                                                                                                                                          May 21, 2026    N/A                    pytest>=9.0.0
+   :pypi:`pytest-xdocker`                                   Pytest fixture to run docker across test runs.                                                                                                                                                                                                                                                                                                                                          Nov 27, 2026    N/A                    pytest>=9.0.0
    :pypi:`pytest-xfaillist`                                 Maintain a xfaillist in an additional file to avoid merge-conflicts.                                                                                                                                                                                                                                                                                                                    Sep 17, 2021    N/A                    pytest (>=6.2.2,<7.0.0)
    :pypi:`pytest-xfiles`                                    Pytest fixtures providing data read from function, module or package related (x)files.                                                                                                                                                                                                                                                                                                  Feb 27, 2018    N/A                    N/A
    :pypi:`pytest-xflaky`                                    A simple plugin to use with pytest                                                                                                                                                                                                                                                                                                                                                      Oct 14, 2024    4 - Beta               pytest>=8.2.1
-   :pypi:`pytest-xharness-eval`                             pytest plugin for running the same evaluation suite across AI agent harnesses (cross-harness eval).                                                                                                                                                                                                                                                                                     Oct 18, 2026    3 - Alpha              pytest>=8.3
+   :pypi:`pytest-xharness-eval`                             pytest plugin for running the same evaluation suite across AI agent harnesses (cross-harness eval).                                                                                                                                                                                                                                                                                     Nov 09, 2026    3 - Alpha              pytest>=8.3
    :pypi:`pytest-xhtml`                                     pytest plugin for generating HTML reports                                                                                                                                                                                                                                                                                                                                               Aug 21, 2026    5 - Production/Stable  pytest>=7
    :pypi:`pytest-xiuyu`                                     This is a pytest plugin                                                                                                                                                                                                                                                                                                                                                                 Jul 25, 2023    5 - Production/Stable  N/A
    :pypi:`pytest-xlog`                                      Extended logging for test and decorators                                                                                                                                                                                                                                                                                                                                                May 31, 2020    4 - Beta               N/A
@@ -2184,7 +2242,7 @@ This list contains 2180 plugins.
    :pypi:`pytest-xrayjira`                                                                                                                                                                                                                                                                                                                                                                                                                          Mar 17, 2020    3 - Alpha              pytest (==4.3.1)
    :pypi:`pytest-xray-reporter`                             Pytest plugin for generating Xray JSON reports                                                                                                                                                                                                                                                                                                                                          May 21, 2025    4 - Beta               pytest>=7.0.0
    :pypi:`pytest-xray-server`                                                                                                                                                                                                                                                                                                                                                                                                                       May 03, 2022    3 - Alpha              pytest (>=5.3.1)
-   :pypi:`pytest-xspec`                                     Executable acceptance criteria for pytest                                                                                                                                                                                                                                                                                                                                               Oct 15, 2026    N/A                    pytest>=8
+   :pypi:`pytest-xspec`                                     Executable acceptance criteria for pytest                                                                                                                                                                                                                                                                                                                                               Nov 04, 2026    N/A                    pytest>=8
    :pypi:`pytest-xstress`                                                                                                                                                                                                                                                                                                                                                                                                                           Jun 01, 2024    N/A                    pytest<9.0.0,>=8.0.0
    :pypi:`pytest-xtime`                                     pytest plugin for recording execution time                                                                                                                                                                                                                                                                                                                                              Jun 05, 2025    4 - Beta               pytest
    :pypi:`pytest-xvfb`                                      A pytest plugin to run Xvfb (or Xephyr/Xvnc) for tests.                                                                                                                                                                                                                                                                                                                                 Mar 12, 2025    4 - Beta               pytest>=2.8.1
@@ -2212,29 +2270,36 @@ This list contains 2180 plugins.
    :pypi:`pytest-zigzag`                                    Extend py.test for RPC OpenStack testing.                                                                                                                                                                                                                                                                                                                                               Feb 27, 2019    4 - Beta               pytest (~=3.6)
    :pypi:`pytest-zulip`                                     Pytest report plugin for Zulip                                                                                                                                                                                                                                                                                                                                                          May 07, 2022    5 - Production/Stable  pytest
    :pypi:`pytest-zy`                                        接口自动化测试框架                                                                                                                                                                                                                                                                                                                                                                      Mar 24, 2024    N/A                    pytest~=7.2.0
-   :pypi:`pytest-zygote`                                    Run pytest in parallel workers forked from one warm process, so the imports are paid once                                                                                                                                                                                                                                                                                               Sep 14, 2026    4 - Beta               pytest>=7.0
-   :pypi:`tursu`                                            🎬 A pytest plugin that transpiles Gherkin feature files to Python using AST, enforcing typing for ease of use and debugging.                                                                                                                                                                                                                                                           Mar 02, 2026    5 - Production/Stable  pytest>=8.3.5
+   :pypi:`pytest-zygote`                                    Run pytest in parallel workers forked from one warm process, so the imports are paid once                                                                                                                                                                                                                                                                                               Nov 13, 2026    4 - Beta               pytest>=7.0
+   :pypi:`tursu`                                            🎬 A pytest plugin that transpiles Gherkin feature files to Python using AST, enforcing typing for ease of use and debugging.                                                                                                                                                                                                                                                           Nov 11, 2026    5 - Production/Stable  pytest>=8.3.5
    =======================================================  ======================================================================================================================================================================================================================================================================================================================================================================================  ==============  =====================  ================================================
 
 .. only:: latex
 
 
+  :pypi:`agentverify`
+     *last release*: Nov 06, 2026,
+     *status*: 3 - Alpha,
+     *requires*: pytest>=7
+
+     Deterministic testing for AI agents. Assert agent actions, not vibes.
+
   :pypi:`databricks-labs-pytester`
-     *last release*: Oct 17, 2025,
+     *last release*: Nov 06, 2026,
      *status*: 4 - Beta,
-     *requires*: pytest>=8.3
+     *requires*: pytest<9.2.0,>=9.0.2
 
      Python Testing for Databricks
 
   :pypi:`logassert`
-     *last release*: Aug 14, 2025,
+     *last release*: Nov 19, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest; extra == "dev"
 
      Simple but powerful assertion and verification of logged lines
 
   :pypi:`logot`
-     *last release*: Mar 31, 2026,
+     *last release*: Nov 02, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest<10,>=7; extra == "pytest"
 
@@ -2297,7 +2362,7 @@ This list contains 2180 plugins.
      pytest plugin for generating test execution results within Jira Test Management (tm4j)
 
   :pypi:`pytest-adbc-replay`
-     *last release*: Oct 14, 2026,
+     *last release*: Oct 27, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=8.0
 
@@ -2359,6 +2424,27 @@ This list contains 2180 plugins.
 
      Service that exposes a REST API that can be used to interract remotely with Pytest. It is shipped with a dashboard that enables running tests in a more convenient way.
 
+  :pypi:`pytest-agent-bdd`
+     *last release*: Nov 28, 2026,
+     *status*: 2 - Pre-Alpha,
+     *requires*: pytest>=8
+
+     Behavioral acceptance testing for AI agents with Gherkin and pytest-bdd.
+
+  :pypi:`pytest-agent-behavior`
+     *last release*: Oct 29, 2026,
+     *status*: 4 - Beta,
+     *requires*: pytest<10,>=8.3
+
+     Deterministic pytest assertions for AI agent tool calls, approval ordering, and repeated-call limits.
+
+  :pypi:`pytest-agent-chaos`
+     *last release*: Nov 03, 2026,
+     *status*: N/A,
+     *requires*: pytest>=8.2.0
+
+     Deterministic chaos engineering and fault-injection plugin for multi-agent LLM workflows and tool-calling pipelines.
+
   :pypi:`pytest-agent-check`
      *last release*: Jul 30, 2026,
      *status*: 3 - Alpha,
@@ -2379,6 +2465,13 @@ This list contains 2180 plugins.
      *requires*: pytest>=7.0
 
      A Pytest plugin to generate a Markdown report for AI Agents
+
+  :pypi:`pytest-agentest`
+     *last release*: Nov 28, 2026,
+     *status*: N/A,
+     *requires*: pytest>=7.0
+
+     pytest helpers for AiEnsured agentest, an Agentic AI Testing platform. The pytest plugin ships inside agentest-ai 3.8.0 and later; this package depends on it and keeps the 0.1.0 options.
 
   :pypi:`pytest-agent-eval`
      *last release*: Jul 21, 2026,
@@ -2535,9 +2628,9 @@ This list contains 2180 plugins.
      Send responses to aiohttp.
 
   :pypi:`pytest-aiohutils`
-     *last release*: Oct 09, 2026,
+     *last release*: Oct 30, 2026,
      *status*: N/A,
-     *requires*: pytest
+     *requires*: pytest>=9.2.0
 
      Pytest plugin providing fixtures and configuration for aiohutils projects (offline, record, cleanup modes).
 
@@ -2584,7 +2677,7 @@ This list contains 2180 plugins.
 
 
   :pypi:`pytest-alembic`
-     *last release*: Oct 02, 2026,
+     *last release*: Oct 28, 2026,
      *status*: N/A,
      *requires*: pytest>=7.0
 
@@ -2603,6 +2696,13 @@ This list contains 2180 plugins.
      *requires*: pytest
 
      Pytest fixture extending Numpy's allclose function
+
+  :pypi:`pytest-allpair`
+     *last release*: Nov 25, 2026,
+     *status*: N/A,
+     *requires*: pytest<10,>=8.4
+
+     Constraint-aware n-way parametrization for pytest
 
   :pypi:`pytest-allure-adaptor`
      *last release*: Jan 10, 2018,
@@ -2738,7 +2838,7 @@ This list contains 2180 plugins.
      Pytest plugin to allow use of Annotated in tests to resolve fixtures
 
   :pypi:`pytest-ansible`
-     *last release*: Oct 12, 2026,
+     *last release*: Nov 05, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=6
 
@@ -2800,6 +2900,13 @@ This list contains 2180 plugins.
 
      pytest report
 
+  :pypi:`pytest-apex`
+     *last release*: Nov 20, 2026,
+     *status*: N/A,
+     *requires*: pytest
+
+     Shared pytest fixtures
+
   :pypi:`pytest-api`
      *last release*: May 12, 2022,
      *status*: N/A,
@@ -2822,7 +2929,7 @@ This list contains 2180 plugins.
      pytest plugin for automated API contract testing from OpenAPI specs
 
   :pypi:`pytest-api-core`
-     *last release*: Jul 05, 2026,
+     *last release*: Nov 21, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest<10.0,>=7.4
 
@@ -2934,7 +3041,7 @@ This list contains 2180 plugins.
      pyest results colection plugin
 
   :pypi:`pytest-argus-reporter`
-     *last release*: Sep 28, 2026,
+     *last release*: Nov 25, 2026,
      *status*: 4 - Beta,
      *requires*: pytest~=9.0.0; extra == "dev"
 
@@ -3102,7 +3209,7 @@ This list contains 2180 plugins.
      pytest-async - Run your coroutine in event loop without decorator
 
   :pypi:`pytest-async-benchmark`
-     *last release*: May 28, 2025,
+     *last release*: Nov 12, 2026,
      *status*: N/A,
      *requires*: pytest>=8.3.5
 
@@ -3116,9 +3223,9 @@ This list contains 2180 plugins.
      Pytest fixtures for async generators
 
   :pypi:`pytest-asyncio`
-     *last release*: May 26, 2026,
+     *last release*: Nov 13, 2026,
      *status*: 5 - Production/Stable,
-     *requires*: pytest<10,>=8.4
+     *requires*: pytest>=8.4
 
      Pytest support for asyncio
 
@@ -3221,8 +3328,8 @@ This list contains 2180 plugins.
      Austin plugin for pytest
 
   :pypi:`pytest-authz-matrix`
-     *last release*: Aug 22, 2026,
-     *status*: 4 - Beta,
+     *last release*: Nov 22, 2026,
+     *status*: 3 - Alpha,
      *requires*: pytest>=7.4
 
      Authorization contract testing for Python web APIs
@@ -3249,7 +3356,7 @@ This list contains 2180 plugins.
      automatically check condition and log all the checks
 
   :pypi:`pytest-autofixture`
-     *last release*: Oct 22, 2026,
+     *last release*: Oct 27, 2026,
      *status*: N/A,
      *requires*: pytest>=8.4
 
@@ -3291,7 +3398,7 @@ This list contains 2180 plugins.
      Pytest plugin to auto generate parameter fixtures for your pytests
 
   :pypi:`pytest-autoprofile`
-     *last release*: Aug 22, 2026,
+     *last release*: Nov 16, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=7.0
 
@@ -3431,14 +3538,14 @@ This list contains 2180 plugins.
      A pytest plugin to repeat the entire test suite in batches.
 
   :pypi:`pytest-bazel`
-     *last release*: Oct 31, 2025,
-     *status*: 4 - Beta,
-     *requires*: pytest
+     *last release*: Nov 19, 2026,
+     *status*: 5 - Production/Stable,
+     *requires*: pytest>=7
 
      A pytest runner with bazel support
 
   :pypi:`pytest-bdd`
-     *last release*: Sep 30, 2026,
+     *last release*: Oct 31, 2026,
      *status*: 6 - Mature,
      *requires*: pytest>=7.0.0
 
@@ -3473,7 +3580,7 @@ This list contains 2180 plugins.
      BDD for pytest
 
   :pypi:`pytest-bdd-property`
-     *last release*: Mar 12, 2026,
+     *last release*: Nov 09, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest>=8.0
 
@@ -3515,7 +3622,7 @@ This list contains 2180 plugins.
 
 
   :pypi:`pytest-beacon`
-     *last release*: May 11, 2026,
+     *last release*: Nov 24, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest>=9.0.0
 
@@ -3543,7 +3650,7 @@ This list contains 2180 plugins.
      Pytest plugin that applies @beartype to every collected test function.
 
   :pypi:`pytest-bec-e2e`
-     *last release*: Oct 21, 2026,
+     *last release*: Nov 27, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest
 
@@ -3578,7 +3685,7 @@ This list contains 2180 plugins.
      Benchmark utility that plugs into pytest.
 
   :pypi:`pytest-benchmark`
-     *last release*: Aug 23, 2026,
+     *last release*: Nov 01, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=8.1
 
@@ -3590,6 +3697,13 @@ This list contains 2180 plugins.
      *requires*: pytest>=7
 
      Memory benchmarking for Python, on the pytest-benchmark suites you already time: a memray peak-memory pass on the same tests, plus param-driven plots and cross-version sweeps.
+
+  :pypi:`pytest-best-tempmail`
+     *last release*: Nov 23, 2026,
+     *status*: 5 - Production/Stable,
+     *requires*: pytest>=8.0
+
+     pytest fixtures for real disposable email inboxes: receive mail and read verification codes in your tests.
 
   :pypi:`pytest-better-datadir`
      *last release*: Mar 13, 2023,
@@ -3604,6 +3718,13 @@ This list contains 2180 plugins.
      *requires*: pytest >=6.2.0
 
      Better description of parametrized test cases
+
+  :pypi:`pytest-better-report`
+     *last release*: Nov 08, 2026,
+     *status*: 5 - Production/Stable,
+     *requires*: pytest>=9.2.0
+
+     A pytest plugin that writes structured JSON (and optional Markdown) reports of every run, with CI metadata and a CLI to compare two runs.
 
   :pypi:`pytest-bg-process`
      *last release*: Jan 24, 2022,
@@ -3934,6 +4055,13 @@ This list contains 2180 plugins.
 
 
 
+  :pypi:`pytest-busy`
+     *last release*: Nov 27, 2026,
+     *status*: 4 - Beta,
+     *requires*: pytest>=7
+
+     Parallel pytest runs (xdist -n) on one machine take turns instead of thrashing it: the next run waits for a free slot (flock). Plus a \`pytest-busy\` command showing what is running.
+
   :pypi:`pytest-bwrap`
      *last release*: Feb 25, 2024,
      *status*: 3 - Alpha,
@@ -3970,7 +4098,7 @@ This list contains 2180 plugins.
      Pytest support for cairo-lang and starknet
 
   :pypi:`pytest-calendar-chaos`
-     *last release*: Oct 23, 2026,
+     *last release*: Oct 31, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest>=8.0
 
@@ -3998,7 +4126,7 @@ This list contains 2180 plugins.
      A plugin which allows to compare results with canonical results, based on previous runs
 
   :pypi:`pytest-canvas`
-     *last release*: Jul 22, 2025,
+     *last release*: Oct 29, 2026,
      *status*: N/A,
      *requires*: pytest<9,>=8.4
 
@@ -4047,7 +4175,7 @@ This list contains 2180 plugins.
      A clean, modern, wrapper for pytest.mark.parametrize
 
   :pypi:`pytest-casebook`
-     *last release*: Oct 24, 2026,
+     *last release*: Nov 21, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest>=8.0.0
 
@@ -4186,6 +4314,13 @@ This list contains 2180 plugins.
 
      turn . into √，turn F into x
 
+  :pypi:`pytest-changes`
+     *last release*: Nov 28, 2026,
+     *status*: 3 - Alpha,
+     *requires*: pytest>=8.4
+
+     Assert value changes
+
   :pypi:`pytest-change-xds`
      *last release*: Apr 16, 2022,
      *status*: N/A,
@@ -4193,8 +4328,15 @@ This list contains 2180 plugins.
 
      turn . into √，turn F into x
 
+  :pypi:`pytest-channelstack`
+     *last release*: Nov 28, 2026,
+     *status*: 3 - Alpha,
+     *requires*: pytest<9,>=8.4.2
+
+     pytest fixtures and expect(...) checks for channelstack: test the apps and agents you build for Slack, GitHub, Linear, Notion, Resend, Gmail and Discord, and their OpenAI model.
+
   :pypi:`pytest-charisma`
-     *last release*: Oct 23, 2026,
+     *last release*: Nov 24, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest<10.0,>=7.0
 
@@ -4208,7 +4350,7 @@ This list contains 2180 plugins.
      A pytest fixture for changing current working directory
 
   :pypi:`pytest-check`
-     *last release*: Oct 14, 2026,
+     *last release*: Nov 18, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=7.0.0
 
@@ -4271,7 +4413,7 @@ This list contains 2180 plugins.
      pytest plugin to test Check_MK checks
 
   :pypi:`pytest-checkpoint`
-     *last release*: Oct 04, 2025,
+     *last release*: Oct 31, 2026,
      *status*: N/A,
      *requires*: pytest>=8.0.0
 
@@ -4306,7 +4448,7 @@ This list contains 2180 plugins.
      Provide the pytest with the ability to collect use cases based on rules in text files
 
   :pypi:`pytest-chronicle`
-     *last release*: Dec 15, 2025,
+     *last release*: Oct 28, 2026,
      *status*: N/A,
      *requires*: pytest>=8.0; extra == "dev"
 
@@ -4439,7 +4581,7 @@ This list contains 2180 plugins.
      A set of pytest fixtures to help with integration testing with Clerk.
 
   :pypi:`pytest-clerk-mock`
-     *last release*: Jul 06, 2026,
+     *last release*: Nov 28, 2026,
      *status*: N/A,
      *requires*: N/A
 
@@ -4453,9 +4595,9 @@ This list contains 2180 plugins.
 
 
   :pypi:`pytest-click`
-     *last release*: Feb 11, 2022,
+     *last release*: Nov 20, 2026,
      *status*: 5 - Production/Stable,
-     *requires*: pytest (>=5.0)
+     *requires*: pytest>=7.0
 
      Pytest plugin for Click
 
@@ -4474,11 +4616,11 @@ This list contains 2180 plugins.
      Automatically register fixtures for custom CLI arguments
 
   :pypi:`pytest-clld`
-     *last release*: Oct 23, 2024,
-     *status*: N/A,
-     *requires*: pytest>=3.9
+     *last release*: Nov 15, 2026,
+     *status*: 5 - Production/Stable,
+     *requires*: pytest>=9
 
-
+     Pytest plugin to simplify testing of clld apps.
 
   :pypi:`pytest-cloud`
      *last release*: Oct 05, 2020,
@@ -4565,7 +4707,7 @@ This list contains 2180 plugins.
      Pytest plugin that enables using pytest as the regression manager for running pyuvm tests.
 
   :pypi:`pytest-codeblock`
-     *last release*: Sep 24, 2026,
+     *last release*: Oct 30, 2026,
      *status*: 4 - Beta,
      *requires*: pytest
 
@@ -4593,7 +4735,7 @@ This list contains 2180 plugins.
      pytest plugin to add source code sanity checks (pep8 and friends)
 
   :pypi:`pytest-codecov`
-     *last release*: Mar 25, 2025,
+     *last release*: Oct 28, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=4.6.0
 
@@ -4628,7 +4770,7 @@ This list contains 2180 plugins.
      Test Codex behavior with pytest fixtures, offline record/replay, and pass-rate checks.
 
   :pypi:`pytest-codspeed`
-     *last release*: May 22, 2026,
+     *last release*: Oct 31, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=3.8
 
@@ -4858,6 +5000,13 @@ This list contains 2180 plugins.
 
      A pytest plugin to help testing Copier templates
 
+  :pypi:`pytest-copilot`
+     *last release*: Nov 19, 2026,
+     *status*: 4 - Beta,
+     *requires*: pytest>=9.2.0
+
+     Run GitHub Copilot tasks in pytest. Check results with your own assertions.
+
   :pypi:`pytest-couchdbkit`
      *last release*: Apr 17, 2012,
      *status*: N/A,
@@ -4887,7 +5036,7 @@ This list contains 2180 plugins.
      Run pytest and report coverage only for git-affected modules.
 
   :pypi:`pytest-cov-container`
-     *last release*: Sep 26, 2026,
+     *last release*: Nov 14, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest>=9.1.1
 
@@ -4915,7 +5064,7 @@ This list contains 2180 plugins.
      Coverage dynamic context support for PyTest, including sub-processes
 
   :pypi:`pytest-coverage-gate`
-     *last release*: Apr 14, 2026,
+     *last release*: Oct 27, 2026,
      *status*: 5 - Production/Stable,
      *requires*: N/A
 
@@ -5055,7 +5204,7 @@ This list contains 2180 plugins.
      CSV output for pytest.
 
   :pypi:`pytest-csv-params`
-     *last release*: Oct 22, 2026,
+     *last release*: Nov 11, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest<10,>=8.3
 
@@ -5181,7 +5330,7 @@ This list contains 2180 plugins.
      Useful functions for managing data for pytest fixtures
 
   :pypi:`pytest-databases`
-     *last release*: May 23, 2026,
+     *last release*: Nov 12, 2026,
      *status*: 4 - Beta,
      *requires*: pytest
 
@@ -5195,14 +5344,14 @@ This list contains 2180 plugins.
      Pytest plugin for remote Databricks notebooks testing
 
   :pypi:`pytest-databricks-lakeflow`
-     *last release*: Oct 21, 2026,
+     *last release*: Nov 20, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=8
 
      Run Lakeflow Jobs from a Databricks Asset Bundle as throwaway jobs inside pytest tests.
 
   :pypi:`pytest-datadir`
-     *last release*: Jul 30, 2025,
+     *last release*: Nov 03, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=7.0
 
@@ -5286,7 +5435,7 @@ This list contains 2180 plugins.
      Data validation and integrity testing for your datasets using pytest.
 
   :pypi:`pytest-data-loader`
-     *last release*: Oct 02, 2026,
+     *last release*: Nov 04, 2026,
      *status*: 4 - Beta,
      *requires*: pytest<10,>=7.0.0
 
@@ -5390,6 +5539,13 @@ This list contains 2180 plugins.
 
      Fearless testing for dbt models, powered by DuckDB.
 
+  :pypi:`pytest-dbt-macros`
+     *last release*: Nov 03, 2026,
+     *status*: N/A,
+     *requires*: pytest>=7
+
+     Unit-test dbt macros (Jinja) with pytest, without dbt-core, an adapter, profiles.yml or a database.
+
   :pypi:`pytest-dbt-postgres`
      *last release*: Sep 03, 2024,
      *status*: N/A,
@@ -5419,25 +5575,25 @@ This list contains 2180 plugins.
      Manages Docker containers during your integration tests
 
   :pypi:`pytest-deadfixtures`
-     *last release*: Jan 15, 2026,
+     *last release*: Oct 29, 2026,
      *status*: 5 - Production/Stable,
-     *requires*: pytest>=7.0.0
+     *requires*: pytest>=9.0
 
      A simple plugin to list unused fixtures in pytest
 
   :pypi:`pytest-deck`
-     *last release*: Sep 04, 2026,
+     *last release*: Nov 18, 2026,
      *status*: N/A,
      *requires*: pytest>=8.0
 
      Interactive browser dashboard for pytest
 
-  :pypi:`pytest-deduplicate`
-     *last release*: Aug 12, 2023,
+  :pypi:`pytest_deduplicate`
+     *last release*: Nov 28, 2026,
      *status*: 4 - Beta,
-     *requires*: pytest
+     *requires*: pytest>=7.4.4
 
-     Identifies duplicate unit tests
+     Reports observed test coverage overlap with optional stability and mutation checks
 
   :pypi:`pytest-deepassert`
      *last release*: Nov 04, 2025,
@@ -5481,6 +5637,13 @@ This list contains 2180 plugins.
 
      pytest示例插件
 
+  :pypi:`pytest-denpex`
+     *last release*: Nov 19, 2026,
+     *status*: 4 - Beta,
+     *requires*: N/A
+
+     Pytest plugin for automatic GPU, CUDA, PyTorch, NCCL, and vLLM test failure root-cause analysis with Denpex.
+
   :pypi:`pytest-dependency`
      *last release*: Feb 15, 2026,
      *status*: 4 - Beta,
@@ -5496,7 +5659,7 @@ This list contains 2180 plugins.
      Tests that depend on other tests
 
   :pypi:`pytest-depends-on`
-     *last release*: Oct 20, 2026,
+     *last release*: Nov 22, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=9.0.1
 
@@ -5515,6 +5678,13 @@ This list contains 2180 plugins.
      *requires*: N/A
 
      Mark tests as testing a deprecated feature with a warning note.
+
+  :pypi:`pytest-deprecation-radar`
+     *last release*: Oct 29, 2026,
+     *status*: 4 - Beta,
+     *requires*: pytest>=7.0
+
+     See every deprecation your code depends on, grouped by library, before the upgrade breaks it.
 
   :pypi:`pytest-deprecator`
      *last release*: Dec 02, 2024,
@@ -5636,7 +5806,7 @@ This list contains 2180 plugins.
      PyTest plugin for generating Difido reports
 
   :pypi:`pytest-digline`
-     *last release*: Oct 21, 2026,
+     *last release*: Nov 10, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest>=8.0
 
@@ -5734,11 +5904,11 @@ This list contains 2180 plugins.
      A Django plugin for pytest.
 
   :pypi:`pytest-django-admin-kit`
-     *last release*: Oct 13, 2026,
+     *last release*: Nov 25, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=7.0
 
-     A pytest toolkit for writing conscious tests against the Django admin.
+     Pytest plugin for testing the Django admin in a real browser, with plain asserts.
 
   :pypi:`pytest-django-ahead`
      *last release*: Oct 27, 2016,
@@ -5748,21 +5918,21 @@ This list contains 2180 plugins.
      A Django plugin for pytest.
 
   :pypi:`pytest-djangoapp`
-     *last release*: Apr 25, 2026,
+     *last release*: Nov 14, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest
 
      Nice pytest plugin to help you with Django pluggable application testing.
 
   :pypi:`pytest-django-asyncio`
-     *last release*: Mar 26, 2026,
+     *last release*: Nov 05, 2026,
      *status*: 4 - Beta,
-     *requires*: pytest>=8.0
+     *requires*: pytest>=8.2
 
      Temporary pytest plugin backport for async Django DB fixture handling.
 
   :pypi:`pytest-django-autocheck`
-     *last release*: Aug 29, 2026,
+     *last release*: Nov 28, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest>=8.0
 
@@ -6203,7 +6373,7 @@ This list contains 2180 plugins.
      Pytest plugin for regression testing via branch comparison
 
   :pypi:`pytest-drill-sergeant`
-     *last release*: Feb 20, 2026,
+     *last release*: Nov 20, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=7.0.0
 
@@ -6258,8 +6428,15 @@ This list contains 2180 plugins.
 
      Playwright-based UI automation keywords for pytest-dsl framework
 
+  :pypi:`pytest-dst-vectors`
+     *last release*: Nov 27, 2026,
+     *status*: N/A,
+     *requires*: pytest>=7
+
+     pytest plugin: parametrize tests over DST gap, overlap and normal local times (dst-test-vectors). Offline, MIT.
+
   :pypi:`pytest-duckdb`
-     *last release*: May 10, 2026,
+     *last release*: Nov 11, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest>=7.0
 
@@ -6287,7 +6464,7 @@ This list contains 2180 plugins.
 
 
   :pypi:`pytest-durations`
-     *last release*: Oct 24, 2026,
+     *last release*: Nov 17, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=7.0; python_version < "3.13"
 
@@ -6399,7 +6576,7 @@ This list contains 2180 plugins.
 
 
   :pypi:`pytest-elasticsearch`
-     *last release*: Oct 10, 2026,
+     *last release*: Nov 10, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=8.4.0
 
@@ -6448,91 +6625,91 @@ This list contains 2180 plugins.
      Send execution result email
 
   :pypi:`pytest-embedded`
-     *last release*: Aug 31, 2026,
+     *last release*: Nov 25, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=7.0
 
      A pytest plugin that designed for embedded testing.
 
   :pypi:`pytest-embedded-arduino`
-     *last release*: Aug 31, 2026,
+     *last release*: Nov 25, 2026,
      *status*: 5 - Production/Stable,
      *requires*: N/A
 
      Make pytest-embedded plugin work with Arduino.
 
   :pypi:`pytest-embedded-arduino-cli`
-     *last release*: Oct 24, 2026,
+     *last release*: Nov 13, 2026,
      *status*: N/A,
      *requires*: pytest>=8
 
      A pytest plugin to test Arduino projects using pytest-embedded and arduino-cli
 
   :pypi:`pytest-embedded-arduino-cli-ch32rv`
-     *last release*: Oct 22, 2026,
+     *last release*: Nov 13, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=8
 
-     pytest-embedded-arduino-cli plugin for CH32 boards flashed by ch32rv: the ch32rv path, the OEP probe host, and the DUT's UART on the probe
+     pytest-embedded-arduino-cli plugin for CH32 boards flashed by ch32rv: the ch32rv path, the DUT's UART through a WCH-Link, and the WCH-Link's device lock
 
   :pypi:`pytest-embedded-espemu`
-     *last release*: Aug 31, 2026,
+     *last release*: Nov 25, 2026,
      *status*: 4 - Beta,
      *requires*: N/A
 
      Make pytest-embedded plugin work with esp-emu.
 
   :pypi:`pytest-embedded-idf`
-     *last release*: Aug 31, 2026,
+     *last release*: Nov 25, 2026,
      *status*: 5 - Production/Stable,
      *requires*: N/A
 
      Make pytest-embedded plugin work with ESP-IDF.
 
   :pypi:`pytest-embedded-jtag`
-     *last release*: Aug 31, 2026,
+     *last release*: Nov 25, 2026,
      *status*: 5 - Production/Stable,
      *requires*: N/A
 
      Make pytest-embedded plugin work with JTAG.
 
   :pypi:`pytest-embedded-nuttx`
-     *last release*: Aug 31, 2026,
+     *last release*: Nov 25, 2026,
      *status*: 5 - Production/Stable,
      *requires*: N/A
 
      Make pytest-embedded plugin work with NuttX.
 
   :pypi:`pytest-embedded-qemu`
-     *last release*: Aug 31, 2026,
+     *last release*: Nov 25, 2026,
      *status*: 5 - Production/Stable,
      *requires*: N/A
 
      Make pytest-embedded plugin work with QEMU.
 
   :pypi:`pytest-embedded-serial`
-     *last release*: Aug 31, 2026,
+     *last release*: Nov 25, 2026,
      *status*: 5 - Production/Stable,
      *requires*: N/A
 
      Make pytest-embedded plugin work with Serial.
 
   :pypi:`pytest-embedded-serial-esp`
-     *last release*: Aug 31, 2026,
+     *last release*: Nov 25, 2026,
      *status*: 5 - Production/Stable,
      *requires*: N/A
 
      Make pytest-embedded plugin work with Espressif target boards.
 
   :pypi:`pytest-embedded-wireskein`
-     *last release*: Sep 30, 2026,
+     *last release*: Nov 22, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=8
 
      pytest-embedded plugin: record logic-analyzer captures per test with WireSkein and fail the test when a waveform check fails
 
   :pypi:`pytest-embedded-wokwi`
-     *last release*: Aug 31, 2026,
+     *last release*: Nov 25, 2026,
      *status*: 5 - Production/Stable,
      *requires*: N/A
 
@@ -6609,11 +6786,11 @@ This list contains 2180 plugins.
      Improvements for pytest (rejected upstream)
 
   :pypi:`pytest-env`
-     *last release*: Oct 18, 2026,
+     *last release*: Nov 23, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=9.1.1
 
-     pytest plugin that allows you to add environment variables.
+     Set environment variables for pytest sessions.
 
   :pypi:`pytest-envfiles`
      *last release*: Oct 08, 2015,
@@ -6665,7 +6842,7 @@ This list contains 2180 plugins.
 
 
   :pypi:`pytest-eo`
-     *last release*: Oct 22, 2026,
+     *last release*: Oct 27, 2026,
      *status*: N/A,
      *requires*: pytest>=8
 
@@ -6783,6 +6960,13 @@ This list contains 2180 plugins.
 
      Parse queries in Lucene and Elasticsearch syntaxes
 
+  :pypi:`pytest-exam`
+     *last release*: Nov 21, 2026,
+     *status*: N/A,
+     *requires*: pytest<10,>=9
+
+     pytest plugin to grade student code against a solution
+
   :pypi:`pytest-examples`
      *last release*: May 06, 2025,
      *status*: N/A,
@@ -6875,9 +7059,9 @@ This list contains 2180 plugins.
      A timer for the phases of Pytest's execution.
 
   :pypi:`pytest-exit-code`
-     *last release*: May 06, 2024,
+     *last release*: Nov 25, 2026,
      *status*: 4 - Beta,
-     *requires*: pytest>=6.2.0
+     *requires*: pytest>=7.0
 
      A pytest plugin that overrides the built-in exit codes to retain more information about the test results.
 
@@ -6980,9 +7164,9 @@ This list contains 2180 plugins.
      Pytest fixtures and assertions for projects using extended-data
 
   :pypi:`pytest-extended-mock`
-     *last release*: Mar 12, 2025,
+     *last release*: Nov 07, 2026,
      *status*: N/A,
-     *requires*: pytest<9.0.0,>=8.3.5
+     *requires*: N/A
 
      a pytest extension for easy mock setup
 
@@ -7070,6 +7254,13 @@ This list contains 2180 plugins.
 
      A pytest plugin that plays FAHHH meme sound when a test session fails.
 
+  :pypi:`pytest-fail2skip`
+     *last release*: Oct 31, 2026,
+     *status*: 5 - Production/Stable,
+     *requires*: pytest>=9.2.0
+
+     A pytest plugin that reports failures of marked tests as skipped, so known failures don't block the run.
+
   :pypi:`pytest-failed-screen-record`
      *last release*: Jan 05, 2023,
      *status*: 4 - Beta,
@@ -7106,7 +7297,7 @@ This list contains 2180 plugins.
      pytest plugin to collect UI test failures and upload to failure-analyzer server
 
   :pypi:`pytest-failurefix`
-     *last release*: Oct 23, 2026,
+     *last release*: Nov 09, 2026,
      *status*: N/A,
      *requires*: pytest>=7.0
 
@@ -7162,7 +7353,7 @@ This list contains 2180 plugins.
      Pytest plugin for Flask Fantasy Framework
 
   :pypi:`pytest-fast`
-     *last release*: Jul 19, 2026,
+     *last release*: Oct 31, 2026,
      *status*: N/A,
      *requires*: pytest>=8.0
 
@@ -7181,6 +7372,13 @@ This list contains 2180 plugins.
      *requires*: pytest
 
      A fixture which allows easy replacement of fastapi dependencies for testing
+
+  :pypi:`pytest-fastassert`
+     *last release*: Oct 29, 2026,
+     *status*: N/A,
+     *requires*: N/A
+
+     Placeholder. FastAssert MCP is the contract lockfile and policy compiler for MCP servers; not yet released.
 
   :pypi:`pytest-fastcollect`
      *last release*: Nov 19, 2025,
@@ -7265,6 +7463,13 @@ This list contains 2180 plugins.
      *requires*: pytest
 
      A pytest plugin that runs marked tests when files change.
+
+  :pypi:`pytest-filemon`
+     *last release*: Nov 03, 2026,
+     *status*: 4 - Beta,
+     *requires*: pytest>=7.4
+
+     File-level test impact analysis for pytest: per-test import dependencies recorded by wrapping __import_ (cached imports included), stored as local JSON, selected by file fingerprints.
 
   :pypi:`pytest-file-watcher`
      *last release*: Mar 23, 2023,
@@ -7385,6 +7590,13 @@ This list contains 2180 plugins.
 
      A pytest plugin for creating fixtures that holds different forms between tests.
 
+  :pypi:`pytest-fixture-lens`
+     *last release*: Nov 04, 2026,
+     *status*: 3 - Alpha,
+     *requires*: pytest<10,>=8
+
+     See which pytest fixtures your tests build, reuse, and pay for — as an offline HTML report.
+
   :pypi:`pytest-fixture-maker`
      *last release*: Sep 21, 2021,
      *status*: N/A,
@@ -7456,7 +7668,7 @@ This list contains 2180 plugins.
      Tiny plugin to report total duration per fixture
 
   :pypi:`pytest-fixture-tools`
-     *last release*: Apr 30, 2025,
+     *last release*: Nov 16, 2026,
      *status*: 6 - Mature,
      *requires*: pytest
 
@@ -7743,7 +7955,7 @@ This list contains 2180 plugins.
      Deterministically frozen UUID's for your tests
 
   :pypi:`pytest-fsd`
-     *last release*: Oct 13, 2026,
+     *last release*: Oct 26, 2026,
      *status*: 4 - Beta,
      *requires*: N/A
 
@@ -7882,6 +8094,13 @@ This list contains 2180 plugins.
 
      GCS fixtures and fixture factories for Pytest.
 
+  :pypi:`pytest-gc-steward`
+     *last release*: Nov 05, 2026,
+     *status*: 3 - Alpha,
+     *requires*: pytest>=7
+
+     Keep pytest workers from bloating: gc.freeze(), periodic or RSS-triggered garbage collection, and reports of what the cyclic GC collects.
+
   :pypi:`pytest-gee`
      *last release*: Oct 16, 2025,
      *status*: 3 - Alpha,
@@ -7932,7 +8151,7 @@ This list contains 2180 plugins.
      For finding/executing Ghost Inspector tests
 
   :pypi:`pytest-girder`
-     *last release*: Oct 23, 2026,
+     *last release*: Nov 24, 2026,
      *status*: N/A,
      *requires*: pytest>=3.6
 
@@ -8044,16 +8263,16 @@ This list contains 2180 plugins.
      Utility to select tests that have had its dependencies modified (as identified by git diff)
 
   :pypi:`pytest-given`
-     *last release*: Oct 24, 2026,
+     *last release*: Nov 21, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest>=9.0
 
      A pytest plugin that generates interactive HTML reports from Given/When/Then annotated tests.
 
   :pypi:`pytest-glamor-allure`
-     *last release*: Oct 11, 2026,
+     *last release*: Nov 02, 2026,
      *status*: 5 - Production/Stable,
-     *requires*: pytest<=9.1.1
+     *requires*: pytest<=9.2.0
 
      Extends allure-pytest functionality
 
@@ -8065,7 +8284,7 @@ This list contains 2180 plugins.
      A thin, transparent coat that makes your test output shine.
 
   :pypi:`pytest-glow-report`
-     *last release*: Aug 29, 2026,
+     *last release*: Oct 25, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=6.0; extra == "dev"
 
@@ -8107,11 +8326,18 @@ This list contains 2180 plugins.
      Pytest custom features, e.g. fixtures and various tests. Aimed to emulate Google Cloud Storage service
 
   :pypi:`pytest-gpu-proof`
-     *last release*: Oct 13, 2026,
+     *last release*: Nov 03, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=7.0
 
      pytest plugin for GPU equivalence testing with signed receipts verified via GitHub SSH keys
+
+  :pypi:`pytest-graded`
+     *last release*: Nov 12, 2026,
+     *status*: N/A,
+     *requires*: pytest>=7
+
+     Run each test script as one pytest item, and fail a script that graded nothing
 
   :pypi:`pytest-grader`
      *last release*: Oct 07, 2026,
@@ -8128,7 +8354,7 @@ This list contains 2180 plugins.
      A pytest plugin for Gradescope integration
 
   :pypi:`pytest-graphql`
-     *last release*: Oct 22, 2026,
+     *last release*: Nov 06, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=7.4; extra == "dev"
 
@@ -8163,7 +8389,7 @@ This list contains 2180 plugins.
 
 
   :pypi:`pytest-gremlins`
-     *last release*: Oct 19, 2026,
+     *last release*: Nov 26, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest>=8.4.2
 
@@ -8323,6 +8549,13 @@ This list contains 2180 plugins.
 
 
 
+  :pypi:`pytest-hexaqueue`
+     *last release*: Nov 28, 2026,
+     *status*: N/A,
+     *requires*: pytest>=8.3.0
+
+     pytest-hexaqueue - Distributed Test Slicing, Remote Execution, and Multi-CSP Free-Tier Runner Plugin
+
   :pypi:`pytest-hidecaptured`
      *last release*: May 04, 2018,
      *status*: 4 - Beta,
@@ -8366,21 +8599,21 @@ This list contains 2180 plugins.
      Home directory fixtures
 
   :pypi:`pytest-homeassistant`
-     *last release*: Aug 12, 2020,
-     *status*: 4 - Beta,
-     *requires*: N/A
+     *last release*: Nov 26, 2026,
+     *status*: N/A,
+     *requires*: pytest==9.0.3
 
-     A pytest plugin for use with homeassistant custom components.
+     Pytest fixtures and test helpers for Home Assistant.
 
   :pypi:`pytest-homeassistant-custom-component`
-     *last release*: Oct 24, 2026,
+     *last release*: Oct 25, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest==9.0.3
 
      Experimental package to automatically extract test plugins for Home Assistant custom components
 
   :pypi:`pytest-homeassistant-custom-component-framework`
-     *last release*: Oct 24, 2026,
+     *last release*: Oct 25, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest==9.0.3
 
@@ -8513,11 +8746,11 @@ This list contains 2180 plugins.
      Pytest report plugin for send HTML report on object-storage
 
   :pypi:`pytest-html-plus`
-     *last release*: Oct 08, 2026,
+     *last release*: Oct 31, 2026,
      *status*: 5 - Production/Stable,
      *requires*: N/A
 
-     Generate Actionable, automatic screenshots, unified Mobile friendly Pytest HTML report in less than 3 seconds — no hooks, merge plugins, no config, xdist-ready.
+     Self contained pytest HTML reports with automatic screenshots, similar-error detection, shareable test links, and xdist support. No reporting server or complex setup.
 
   :pypi:`pytest-html-profiling`
      *last release*: Feb 11, 2020,
@@ -8541,7 +8774,7 @@ This list contains 2180 plugins.
      A pytest plugin that generates self-contained HTML automation reports with visual charts.
 
   :pypi:`pytest-html-reporter`
-     *last release*: Sep 06, 2026,
+     *last release*: Nov 02, 2026,
      *status*: N/A,
      *requires*: pytest
 
@@ -8590,14 +8823,14 @@ This list contains 2180 plugins.
      Record and replay real HTTP traffic in pytest so tests run offline and third-party changes can't break them.
 
   :pypi:`pytest-httpchain`
-     *last release*: Oct 02, 2026,
+     *last release*: Nov 21, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=9.0
 
      pytest plugin for HTTP testing using JSON files
 
   :pypi:`pytest-httpdbg`
-     *last release*: Aug 06, 2026,
+     *last release*: Oct 30, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=7.0.0
 
@@ -8618,7 +8851,7 @@ This list contains 2180 plugins.
      A thin wrapper of HTTPretty for pytest
 
   :pypi:`pytest_httpserver`
-     *last release*: Oct 05, 2026,
+     *last release*: Nov 10, 2026,
      *status*: 3 - Alpha,
      *requires*: N/A
 
@@ -8709,11 +8942,11 @@ This list contains 2180 plugins.
      help hypo module for pytest
 
   :pypi:`pytest-iam`
-     *last release*: Jun 20, 2026,
+     *last release*: Oct 28, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=7.0.0
 
-     A fully functional OAUTH2 / OpenID Connect (OIDC) / SCIM server to be used in your testsuite
+     A fully functional OAuth2 / OpenID Connect (OIDC) / SCIM server to be used in your test suite
 
   :pypi:`pytest-ibutsu`
      *last release*: Jul 17, 2026,
@@ -8758,7 +8991,7 @@ This list contains 2180 plugins.
      ignore failures from flaky tests (pytest plugin)
 
   :pypi:`pytest-ignore-test-results`
-     *last release*: Feb 03, 2025,
+     *last release*: Nov 26, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=7.0
 
@@ -8786,14 +9019,14 @@ This list contains 2180 plugins.
      Fixture- and conftest-aware test impact analysis for pytest -- select only the tests affected by a git diff, no coverage tracing, no database.
 
   :pypi:`pytest-impacted`
-     *last release*: Oct 24, 2026,
+     *last release*: Nov 27, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=8.0.0
 
      A pytest plugin that selectively runs tests impacted by code changes via git introspection, AST parsing, and dependency graph analysis.
 
   :pypi:`pytest-impacted-rs`
-     *last release*: Oct 24, 2026,
+     *last release*: Nov 27, 2026,
      *status*: 4 - Beta,
      *requires*: N/A
 
@@ -8870,7 +9103,7 @@ This list contains 2180 plugins.
      display more node ininformation.
 
   :pypi:`pytest-infrahouse`
-     *last release*: Aug 14, 2026,
+     *last release*: Nov 26, 2026,
      *status*: 4 - Beta,
      *requires*: pytest~=9.0
 
@@ -8904,6 +9137,13 @@ This list contains 2180 plugins.
 
      A pytest plugin that allows you to inject arguments into fixtures and parametrized tests using pytest command-line options.
 
+  :pypi:`pytest-inject-config`
+     *last release*: Oct 31, 2026,
+     *status*: 5 - Production/Stable,
+     *requires*: pytest>=9.2.0
+
+     A pytest plugin that loads a JSON or YAML file given by --config-path and injects it into test classes as self.config.
+
   :pypi:`pytest-inline`
      *last release*: Oct 24, 2024,
      *status*: 4 - Beta,
@@ -8926,7 +9166,7 @@ This list contains 2180 plugins.
      A pytest plugin for writing inline tests
 
   :pypi:`pytest-inmanta`
-     *last release*: Nov 18, 2025,
+     *last release*: Nov 09, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest
 
@@ -8940,7 +9180,7 @@ This list contains 2180 plugins.
      Inmanta tests package
 
   :pypi:`pytest-inmanta-lsm`
-     *last release*: Aug 26, 2026,
+     *last release*: Nov 24, 2026,
      *status*: 5 - Production/Stable,
      *requires*: N/A
 
@@ -8975,7 +9215,7 @@ This list contains 2180 plugins.
      The extension enables easy execution of pytest tests within the Robot Framework environment.
 
   :pypi:`pytest-inspect-evals`
-     *last release*: Oct 09, 2026,
+     *last release*: Nov 11, 2026,
      *status*: N/A,
      *requires*: pytest>=8.0
 
@@ -9059,7 +9299,7 @@ This list contains 2180 plugins.
      Pytest plugin for checking charm relation interface protocol compliance.
 
   :pypi:`pytest-invenio`
-     *last release*: Oct 08, 2026,
+     *last release*: Nov 19, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest<9.0.0,>=6
 
@@ -9108,21 +9348,21 @@ This list contains 2180 plugins.
      Pytest plugin to run tests in Jupyter Notebooks
 
   :pypi:`pytest-ipywidgets`
-     *last release*: Oct 20, 2026,
+     *last release*: Nov 10, 2026,
      *status*: N/A,
      *requires*: pytest
 
 
 
   :pypi:`pytest-isolate`
-     *last release*: Sep 23, 2026,
+     *last release*: Nov 22, 2026,
      *status*: 4 - Beta,
      *requires*: pytest
 
      Run pytest tests in isolated subprocesses
 
   :pypi:`pytest-isolated`
-     *last release*: Oct 16, 2026,
+     *last release*: Nov 06, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=7.0
 
@@ -9241,7 +9481,7 @@ This list contains 2180 plugins.
      Pytest plugin to lint Jinja2 templates in FastAPI applications
 
   :pypi:`pytest-jira`
-     *last release*: Jul 13, 2026,
+     *last release*: Nov 23, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=2.2.4
 
@@ -9262,7 +9502,7 @@ This list contains 2180 plugins.
      pytest plugin to integrate tests with JIRA XRAY
 
   :pypi:`pytest-jira-xray-plus`
-     *last release*: Oct 23, 2026,
+     *last release*: Nov 27, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest<10,>=9.1.1
 
@@ -9311,9 +9551,9 @@ This list contains 2180 plugins.
      Generate JSON test reports
 
   :pypi:`pytest-json-ctrf`
-     *last release*: Oct 04, 2026,
+     *last release*: Nov 10, 2026,
      *status*: N/A,
-     *requires*: pytest>6.0.0
+     *requires*: pytest>=7.4
 
      Pytest plugin to generate json report in CTRF (Common Test Report Format)
 
@@ -9367,14 +9607,14 @@ This list contains 2180 plugins.
      pytest plugin supporting json test report output
 
   :pypi:`pytest-jubilant`
-     *last release*: Sep 03, 2026,
+     *last release*: Nov 13, 2026,
      *status*: N/A,
      *requires*: pytest>=9.1.1
 
      Add your description here
 
   :pypi:`pytest-jubilant-bdd`
-     *last release*: Oct 22, 2026,
+     *last release*: Nov 06, 2026,
      *status*: N/A,
      *requires*: pytest~=9.0; extra == "dev"
 
@@ -9409,7 +9649,7 @@ This list contains 2180 plugins.
      A pytest plugin for testing Jupyter libraries and extensions.
 
   :pypi:`pytest-jupyter-deploy`
-     *last release*: Oct 17, 2026,
+     *last release*: Nov 02, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest>=8.3.5
 
@@ -9451,7 +9691,7 @@ This list contains 2180 plugins.
      Zookeeper, Kafka server, and Kafka consumer fixtures for Pytest
 
   :pypi:`pytest-kafka-broker`
-     *last release*: Aug 13, 2026,
+     *last release*: Oct 28, 2026,
      *status*: N/A,
      *requires*: N/A
 
@@ -9570,7 +9810,7 @@ This list contains 2180 plugins.
      pytest krtech common library
 
   :pypi:`pytest-kubernetes`
-     *last release*: Oct 20, 2026,
+     *last release*: Nov 11, 2026,
      *status*: N/A,
      *requires*: pytest<10.0.0,>=9.0.0
 
@@ -9626,7 +9866,7 @@ This list contains 2180 plugins.
      Pytest-style test runner for langchain agents
 
   :pypi:`pytest-language-server`
-     *last release*: Jul 14, 2026,
+     *last release*: Nov 14, 2026,
      *status*: 4 - Beta,
      *requires*: N/A
 
@@ -9710,7 +9950,7 @@ This list contains 2180 plugins.
      A simple plugin to use with pytest
 
   :pypi:`pytest-leela`
-     *last release*: Oct 14, 2026,
+     *last release*: Nov 28, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest>=7.0
 
@@ -9870,12 +10110,33 @@ This list contains 2180 plugins.
 
      Simple LLM-powered assertions for any pytest test
 
+  :pypi:`pytest-llmchaos`
+     *last release*: Nov 17, 2026,
+     *status*: 3 - Alpha,
+     *requires*: pytest>=8
+
+     Record real LLM API responses once, replay them offline, and inject provider-accurate failures.
+
+  :pypi:`pytest-llm-cost`
+     *last release*: Nov 16, 2026,
+     *status*: 4 - Beta,
+     *requires*: pytest>=7
+
+     pytest plugin: what each test's OpenAI, Anthropic and LiteLLM calls cost in USD, with a budget that fails the run
+
   :pypi:`pytest-llmeval`
      *last release*: Mar 19, 2025,
      *status*: 4 - Beta,
      *requires*: pytest>=6.2.0
 
      A pytest plugin to evaluate/benchmark LLM prompts
+
+  :pypi:`pytest-llm-replay`
+     *last release*: Oct 30, 2026,
+     *status*: 3 - Alpha,
+     *requires*: pytest>=8; extra == "dev"
+
+     Record LLM calls once, replay them in tests and CI: deterministic, free, with prompt-drift and cost reports.
 
   :pypi:`pytest-llm-report`
      *last release*: Jan 21, 2026,
@@ -10067,11 +10328,18 @@ This list contains 2180 plugins.
      pytest fixture logging configured from packaged YAML
 
   :pypi:`pytest-logikal`
-     *last release*: Sep 18, 2026,
+     *last release*: Nov 09, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest==9.1.1
 
      Common testing environment
+
+  :pypi:`pytest-log-leak`
+     *last release*: Oct 29, 2026,
+     *status*: 4 - Beta,
+     *requires*: pytest>=7.0
+
+     Fail your test run when personal data or secrets show up in your logs.
 
   :pypi:`pytest-log-report`
      *last release*: Dec 26, 2019,
@@ -10088,9 +10356,9 @@ This list contains 2180 plugins.
      Pytest plugin for logscanner (A logger for python logging outputting to easily viewable (and filterable) html files. Good for people not grep savey, and color higlighting and quickly changing filters might even bye useful for commandline wizards.)
 
   :pypi:`pytest-loguru`
-     *last release*: May 16, 2026,
+     *last release*: Nov 11, 2026,
      *status*: 5 - Production/Stable,
-     *requires*: N/A
+     *requires*: pytest>=6.2
 
      Pytest Loguru
 
@@ -10304,6 +10572,13 @@ This list contains 2180 plugins.
 
      Compute the maximum coverage available through pytest with the minimum execution time cost
 
+  :pypi:`pytest-max-fail-streak`
+     *last release*: Oct 31, 2026,
+     *status*: 5 - Production/Stable,
+     *requires*: pytest>=9.2.0
+
+     A pytest plugin that stops the run after N consecutive failing tests, so a broken environment fails fast.
+
   :pypi:`pytest-maybe-context`
      *last release*: Apr 16, 2023,
      *status*: N/A,
@@ -10324,6 +10599,13 @@ This list contains 2180 plugins.
      *requires*: pytest (>=5.4.0)
 
      pytest plugin to run the mccabe code complexity checker.
+
+  :pypi:`pytest-mcdc`
+     *last release*: Nov 10, 2026,
+     *status*: 2 - Pre-Alpha,
+     *requires*: N/A
+
+     Alias of mcdc-lens: installs MCDCLens, MC/DC (masking variant) measurement for Python under pytest.
 
   :pypi:`pytest-mcp`
      *last release*: Jul 07, 2025,
@@ -10359,6 +10641,13 @@ This list contains 2180 plugins.
      *requires*: pytest>=7.0
 
      pytest for MCP servers — the testing framework for the Model Context Protocol
+
+  :pypi:`pytest-mcp-server`
+     *last release*: Nov 25, 2026,
+     *status*: 4 - Beta,
+     *requires*: pytest>=7; extra == "test"
+
+     Test MCP servers in CI: a pytest plugin and CLI for any server language, with a linter (incl. tool poisoning and readOnlyHint/destructiveHint annotations), schema snapshots, breaking-change diffs and a GitHub Action
 
   :pypi:`pytest-mcptest`
      *last release*: Oct 20, 2026,
@@ -10431,9 +10720,9 @@ This list contains 2180 plugins.
      pytest plugin to write integration tests for projects using Mercurial Python internals
 
   :pypi:`pytest-mergify`
-     *last release*: Oct 23, 2026,
+     *last release*: Nov 27, 2026,
      *status*: N/A,
-     *requires*: pytest>=6.2.5
+     *requires*: pytest>=7.0
 
      Pytest plugin for Mergify
 
@@ -10627,7 +10916,7 @@ This list contains 2180 plugins.
      Help you mock HTTP call and generate mock code
 
   :pypi:`pytest-mockito`
-     *last release*: Feb 10, 2026,
+     *last release*: Nov 10, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=6
 
@@ -10739,7 +11028,7 @@ This list contains 2180 plugins.
      PyTest Molecule Plugin :: discover and run molecule tests
 
   :pypi:`pytest-mongo`
-     *last release*: Oct 09, 2026,
+     *last release*: Nov 09, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=8.4
 
@@ -10800,6 +11089,13 @@ This list contains 2180 plugins.
      *requires*: N/A
 
      pytest-monkeytype: Generate Monkeytype annotations from your pytest tests.
+
+  :pypi:`pytest-mortadelo`
+     *last release*: Nov 03, 2026,
+     *status*: 4 - Beta,
+     *requires*: pytest>=8.0
+
+     Test impact analysis for pytest: per-test dependencies at function and class level recorded with sys.monitoring, hashed from compiled bytecode, stored as JSON under .pytest_mortadelo/, selected by comparing file fingerprints.
 
   :pypi:`pytest-moto`
      *last release*: Aug 28, 2015,
@@ -11074,6 +11370,13 @@ This list contains 2180 plugins.
 
      "Automated software testing for switches using pytest"
 
+  :pypi:`pytest-netscenario`
+     *last release*: Nov 11, 2026,
+     *status*: 3 - Alpha,
+     *requires*: pytest>=8
+
+     pytest plugin for netscenario: fixtures and markers to run network scenarios in tests
+
   :pypi:`pytest-network`
      *last release*: May 07, 2020,
      *status*: N/A,
@@ -11131,7 +11434,7 @@ This list contains 2180 plugins.
      pytest ngs fixtures
 
   :pypi:`pytest-nhsd-apim`
-     *last release*: Oct 13, 2026,
+     *last release*: Nov 10, 2026,
      *status*: N/A,
      *requires*: pytest<10.0.0,>=8.2.0
 
@@ -11306,7 +11609,7 @@ This list contains 2180 plugins.
      PyTest plugin for the OAR testing framework
 
   :pypi:`pytest-oarepo`
-     *last release*: Jun 07, 2026,
+     *last release*: Nov 11, 2026,
      *status*: N/A,
      *requires*: pytest>=7.1.2; extra == "dev"
 
@@ -11320,7 +11623,7 @@ This list contains 2180 plugins.
      Import any object from a 3rd party module while mocking its namespace on demand.
 
   :pypi:`pytest-obligation`
-     *last release*: Oct 24, 2026,
+     *last release*: Nov 09, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest>=8
 
@@ -11453,9 +11756,9 @@ This list contains 2180 plugins.
      Auto-open HTML reports after pytest runs
 
   :pypi:`pytest-opentelemetry`
-     *last release*: Apr 25, 2025,
+     *last release*: Nov 20, 2026,
      *status*: N/A,
-     *requires*: pytest
+     *requires*: pytest>=8.0.0
 
      A pytest plugin for instrumenting test runs via OpenTelemetry
 
@@ -11551,14 +11854,14 @@ This list contains 2180 plugins.
      A pytest plugin for instrumenting test runs via OpenTelemetry
 
   :pypi:`pytest-otel`
-     *last release*: Oct 14, 2026,
+     *last release*: Nov 05, 2026,
      *status*: N/A,
-     *requires*: pytest==9.1.1
+     *requires*: pytest==9.2.0
 
      OpenTelemetry plugin for Pytest
 
   :pypi:`pytest-otel-capture`
-     *last release*: Oct 05, 2026,
+     *last release*: Nov 20, 2026,
      *status*: 3 - Alpha,
      *requires*: N/A
 
@@ -11649,11 +11952,11 @@ This list contains 2180 plugins.
      pytest plugin that parallelizes test execution across multiple hosts
 
   :pypi:`pytest-parallex`
-     *last release*: Oct 19, 2026,
+     *last release*: Nov 21, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=8.1
 
-     Parallel pytest where session fixtures run once for the whole run, not once per worker
+     pytest plugin that runs tests in parallel by fork, so a session fixture runs once per run
 
   :pypi:`pytest-param`
      *last release*: Sep 11, 2016,
@@ -11880,11 +12183,11 @@ This list contains 2180 plugins.
      An opinionated, self-contained performance report for your pytest suite: time, CPU, database, HTTP, sleeps, files, and a prioritized TODO list.
 
   :pypi:`pytest-persistence`
-     *last release*: Aug 21, 2024,
+     *last release*: Nov 12, 2026,
      *status*: N/A,
-     *requires*: N/A
+     *requires*: pytest
 
-     Pytest tool for persistent objects
+     Pytest plugin for persistent objects
 
   :pypi:`pytest-pexpect`
      *last release*: Sep 10, 2025,
@@ -11900,8 +12203,15 @@ This list contains 2180 plugins.
 
      A tiny plugin for pytest which runs PostgreSQL in Docker
 
+  :pypi:`pytest-pghealth`
+     *last release*: Nov 15, 2026,
+     *status*: 3 - Alpha,
+     *requires*: pytest>=8
+
+     PostgreSQL schema health checks in pytest: unindexed foreign keys, duplicate and invalid indexes, missing primary keys, int4 keys near overflow.
+
   :pypi:`pytest-pglite`
-     *last release*: Oct 13, 2026,
+     *last release*: Oct 26, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest<10,>=9.1
 
@@ -11941,6 +12251,13 @@ This list contains 2180 plugins.
      *requires*: pytest>=3.7.0
 
      Run the tests related to the changed files
+
+  :pypi:`pytest-picker`
+     *last release*: Nov 03, 2026,
+     *status*: 4 - Beta,
+     *requires*: pytest>=8.3.5
+
+     勾选 pytest 测试用例 + Allure 选项，生成可执行命令的 Flask Web 工具
 
   :pypi:`pytest-pickle-cache`
      *last release*: Feb 06, 2026,
@@ -12012,6 +12329,13 @@ This list contains 2180 plugins.
 
      runs tests in an order such that coverage increases as fast as possible
 
+  :pypi:`pytest-pktbin`
+     *last release*: Nov 25, 2026,
+     *status*: 4 - Beta,
+     *requires*: pytest>=8
+
+     pytest fixtures for pktbin: a new capture for each test, to check the traffic it sends.
+
   :pypi:`pytest-platform-adapter`
      *last release*: Mar 23, 2026,
      *status*: 5 - Production/Stable,
@@ -12048,7 +12372,7 @@ This list contains 2180 plugins.
      A pytest wrapper with fixtures for Playwright to automate web browsers
 
   :pypi:`pytest-playwright-artifacts`
-     *last release*: May 21, 2026,
+     *last release*: Nov 05, 2026,
      *status*: N/A,
      *requires*: N/A
 
@@ -12069,7 +12393,7 @@ This list contains 2180 plugins.
      A pytest wrapper with async fixtures for Playwright to automate web browsers
 
   :pypi:`pytest-playwright-axe`
-     *last release*: Oct 13, 2026,
+     *last release*: Nov 27, 2026,
      *status*: 5 - Production/Stable,
      *requires*: N/A
 
@@ -12088,6 +12412,13 @@ This list contains 2180 plugins.
      *requires*: pytest>=7.0.0
 
      Generate Playwright-compatible JSON reports from pytest-playwright test runs
+
+  :pypi:`pytest-playwright-pause`
+     *last release*: Nov 13, 2026,
+     *status*: N/A,
+     *requires*: N/A
+
+     Pause Playwright tests before fixture teardown so the inspector still has a live page
 
   :pypi:`pytest-playwrights`
      *last release*: Dec 02, 2021,
@@ -12307,9 +12638,9 @@ This list contains 2180 plugins.
      Run PostgreSQL in Docker container in Pytest.
 
   :pypi:`pytest-postgresql`
-     *last release*: Oct 04, 2026,
+     *last release*: Nov 04, 2026,
      *status*: 5 - Production/Stable,
-     *requires*: pytest>=8.2
+     *requires*: pytest>=8.4
 
      Postgresql fixtures and fixture factories for Pytest.
 
@@ -12328,11 +12659,18 @@ This list contains 2180 plugins.
      A plugin containing extra batteries for pytest
 
   :pypi:`pytest-prairielearn-grader`
-     *last release*: May 21, 2026,
+     *last release*: Nov 26, 2026,
      *status*: 3 - Alpha,
-     *requires*: pytest
+     *requires*: pytest<10,>=9.0
 
      A pytest plugin for autograding Python code. Designed for use with the PrairieLearn platform.
+
+  :pypi:`pytest-predicate`
+     *last release*: Nov 16, 2026,
+     *status*: 4 - Beta,
+     *requires*: pytest>=8
+
+     Pytest integration for py-predicate
 
   :pypi:`pytest-prefer-nested-dup-tests`
      *last release*: Apr 27, 2022,
@@ -12363,7 +12701,7 @@ This list contains 2180 plugins.
      Minitest-style test colors
 
   :pypi:`pytest-print`
-     *last release*: Oct 10, 2026,
+     *last release*: Nov 18, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=9.1.1
 
@@ -12538,7 +12876,7 @@ This list contains 2180 plugins.
      A pytest plugin that makes your test reporting pumpkin-spiced
 
   :pypi:`pytest-pure-report`
-     *last release*: Sep 29, 2026,
+     *last release*: Nov 19, 2026,
      *status*: N/A,
      *requires*: pytest>=7.0.0
 
@@ -12657,7 +12995,7 @@ This list contains 2180 plugins.
      Record PyMySQL queries and mock with the stored data.
 
   :pypi:`pytest-pyodide`
-     *last release*: Apr 27, 2026,
+     *last release*: Nov 19, 2026,
      *status*: N/A,
      *requires*: pytest
 
@@ -12831,6 +13169,13 @@ This list contains 2180 plugins.
 
      Pytest plugin for Qase.io integration
 
+  :pypi:`pytest-qasight`
+     *last release*: Nov 07, 2026,
+     *status*: 5 - Production/Stable,
+     *requires*: pytest>=7
+
+     pytest --qasight: record every pytest run and see what broke, what's flaky and what got slower (installs qasight).
+
   :pypi:`pytest-qasync`
      *last release*: Jul 12, 2021,
      *status*: 4 - Beta,
@@ -12853,11 +13198,18 @@ This list contains 2180 plugins.
      pytest plugin for QEMU-based functional tests targeting PIC32MK (MIPS32) firmware
 
   :pypi:`pytest-qfield`
-     *last release*: Oct 13, 2026,
+     *last release*: Nov 27, 2026,
      *status*: N/A,
      *requires*: N/A
 
      A pytest plugin for testing QField qml plugins
+
+  :pypi:`pytest-qfield-e2e`
+     *last release*: Nov 27, 2026,
+     *status*: N/A,
+     *requires*: pytest>=8
+
+     Pytest fixtures for plugin and end-to-end tests on a real QField app
 
   :pypi:`pytest-qgis`
      *last release*: Oct 22, 2026,
@@ -12916,11 +13268,11 @@ This list contains 2180 plugins.
      Fail your tests when they run too many SQL queries. Catch N+1 problems in CI, not in production.
 
   :pypi:`pytest-queryguard`
-     *last release*: Oct 24, 2026,
-     *status*: 4 - Beta,
+     *last release*: Nov 20, 2026,
+     *status*: 5 - Production/Stable,
      *requires*: pytest>=8
 
-     Detect N+1 queries and enforce query budgets for SQLAlchemy 2 in pytest.
+     pytest plugin that fails tests with N+1 queries and enforces query-count budgets, for SQLAlchemy 2 and the Django ORM.
 
   :pypi:`pytest-quickcheck`
      *last release*: Nov 05, 2022,
@@ -12936,6 +13288,13 @@ This list contains 2180 plugins.
 
      Run test suites with pytest-quickify.
 
+  :pypi:`pytest-quint-connect`
+     *last release*: Nov 09, 2026,
+     *status*: 5 - Production/Stable,
+     *requires*: pytest>=8
+
+     Model-based testing for Python: replay Quint-generated histories against real implementations under pytest
+
   :pypi:`pytest-rabbitmq`
      *last release*: Oct 11, 2026,
      *status*: 5 - Production/Stable,
@@ -12949,6 +13308,13 @@ This list contains 2180 plugins.
      *requires*: N/A
 
      Race conditions tester for pytest
+
+  :pypi:`pytest-racekit`
+     *last release*: Nov 25, 2026,
+     *status*: 3 - Alpha,
+     *requires*: N/A
+
+     Race testing for live services: release many requests from one starting gate, repeat for many rounds, and count the rounds that broke a database invariant.
 
   :pypi:`pytest-rage`
      *last release*: Oct 21, 2011,
@@ -13000,7 +13366,7 @@ This list contains 2180 plugins.
      py.test plugin to randomize tests
 
   :pypi:`pytest-randomly`
-     *last release*: Sep 01, 2026,
+     *last release*: Nov 08, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=8
 
@@ -13077,7 +13443,7 @@ This list contains 2180 plugins.
      Capture your test sessions. Recap the results.
 
   :pypi:`pytest-receptor`
-     *last release*: Oct 24, 2026,
+     *last release*: Nov 11, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=8.0.0
 
@@ -13091,9 +13457,9 @@ This list contains 2180 plugins.
      Pytest plugin, meant to facilitate unit tests writing for tools consumming Web APIs.
 
   :pypi:`pytest-recording`
-     *last release*: Oct 01, 2026,
+     *last release*: Nov 15, 2026,
      *status*: 4 - Beta,
-     *requires*: pytest>=3.5.0
+     *requires*: pytest>=6.2.5
 
      A pytest plugin powered by VCR.py to record and replay HTTP traffic
 
@@ -13105,7 +13471,7 @@ This list contains 2180 plugins.
      Provides pytest plugins for reporting request/response traffic, screenshots, and more to ReportPortal
 
   :pypi:`pytest-record-replay`
-     *last release*: Oct 17, 2026,
+     *last release*: Nov 24, 2026,
      *status*: N/A,
      *requires*: pytest<9,>=7; python_version < "3.10"
 
@@ -13224,7 +13590,7 @@ This list contains 2180 plugins.
      An extension plugin to pytest-relay to relay pytest information via websockets
 
   :pypi:`pytest-remaster`
-     *last release*: Sep 24, 2026,
+     *last release*: Nov 22, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest>=7
 
@@ -13238,9 +13604,9 @@ This list contains 2180 plugins.
      Pytest plugin to create a temporary directory with remote files
 
   :pypi:`pytest-remotedata`
-     *last release*: Aug 03, 2026,
+     *last release*: Oct 27, 2026,
      *status*: 5 - Production/Stable,
-     *requires*: pytest>=5.0
+     *requires*: pytest>=7.2
 
      Pytest plugin for controlling remote data access.
 
@@ -13287,7 +13653,7 @@ This list contains 2180 plugins.
      py.test plugin for repeating single test multiple times.
 
   :pypi:`pytest-replay`
-     *last release*: Dec 23, 2025,
+     *last release*: Oct 26, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest
 
@@ -13392,7 +13758,7 @@ This list contains 2180 plugins.
      pytest plugin for adding tests' parameters to junit report
 
   :pypi:`pytest-reportportal`
-     *last release*: Oct 20, 2026,
+     *last release*: Oct 26, 2026,
      *status*: N/A,
      *requires*: N/A
 
@@ -13532,7 +13898,7 @@ This list contains 2180 plugins.
      pytest plugin that runs your LLM app under controlled chaos (timeouts, brownouts, rate limits, MCP errors, composed failures) and asserts it still meets its contract
 
   :pypi:`pytest-resilient-circuits`
-     *last release*: Oct 20, 2026,
+     *last release*: Nov 06, 2026,
      *status*: N/A,
      *requires*: pytest>=9.0.3
 
@@ -13553,7 +13919,7 @@ This list contains 2180 plugins.
      Provides path for uniform access to test resources in isolated directory
 
   :pypi:`pytest-resources`
-     *last release*: Sep 27, 2026,
+     *last release*: Nov 04, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=8.0
 
@@ -13574,11 +13940,11 @@ This list contains 2180 plugins.
      Pytest plugin to load resource files relative to test code and to expect values to match them.
 
   :pypi:`pytest-responsemock`
-     *last release*: Mar 10, 2022,
+     *last release*: Nov 17, 2026,
      *status*: 5 - Production/Stable,
-     *requires*: N/A
+     *requires*: pytest
 
-     Simplified requests calls mocking for pytest
+     Simplified HTTP calls mocking for pytest (requests, httpx)
 
   :pypi:`pytest-responses`
      *last release*: Jun 29, 2026,
@@ -13623,7 +13989,7 @@ This list contains 2180 plugins.
      Default template for PDM package
 
   :pypi:`pytest-results`
-     *last release*: Jun 21, 2026,
+     *last release*: Nov 14, 2026,
      *status*: 4 - Beta,
      *requires*: pytest
 
@@ -13742,7 +14108,7 @@ This list contains 2180 plugins.
      A pytest plugin that reviews the quality of your tests
 
   :pypi:`pytest-rhiza`
-     *last release*: Sep 30, 2026,
+     *last release*: Nov 27, 2026,
      *status*: N/A,
      *requires*: pytest>=8.1
 
@@ -13812,7 +14178,7 @@ This list contains 2180 plugins.
      pytest plugin for ROAST configuration override and fixtures
 
   :pypi:`pytest_robotframework`
-     *last release*: Jul 14, 2026,
+     *last release*: Nov 23, 2026,
      *status*: N/A,
      *requires*: pytest<10,>=7
 
@@ -13824,6 +14190,13 @@ This list contains 2180 plugins.
      *requires*: N/A
 
      Pytest to Rocket.Chat reporting plugin
+
+  :pypi:`pytest-ros`
+     *last release*: Oct 27, 2026,
+     *status*: N/A,
+     *requires*: pytest>=7.0.0
+
+     A pytest plugin for integration testing of ROS 2 systems
 
   :pypi:`pytest-rotest`
      *last release*: Sep 08, 2019,
@@ -13861,7 +14234,7 @@ This list contains 2180 plugins.
      Extend py.test for RPC OpenStack testing.
 
   :pypi:`pytest-rs`
-     *last release*: Jul 27, 2026,
+     *last release*: Nov 25, 2026,
      *status*: 3 - Alpha,
      *requires*: N/A
 
@@ -13924,7 +14297,7 @@ This list contains 2180 plugins.
      Pytest plugin that runs changed tests only
 
   :pypi:`pytest-run-context`
-     *last release*: Oct 11, 2026,
+     *last release*: Oct 25, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest>=7.0.0
 
@@ -14071,7 +14444,7 @@ This list contains 2180 plugins.
      pytest_sauce provides sane and helpful methods worked    out in clearcode to run py.test tests with selenium/saucelabs
 
   :pypi:`pytest-sbase`
-     *last release*: Oct 21, 2026,
+     *last release*: Nov 25, 2026,
      *status*: 5 - Production/Stable,
      *requires*: N/A
 
@@ -14112,6 +14485,13 @@ This list contains 2180 plugins.
 
      👍 Validate return values against a schema-like object in testing
 
+  :pypi:`pytest-sciapi`
+     *last release*: Nov 28, 2026,
+     *status*: N/A,
+     *requires*: pytest>=9
+
+     Record in pytest's JUnit XML file which requirements of a SciAPI contract each test covers.
+
   :pypi:`pytest-scim2-server`
      *last release*: Oct 05, 2026,
      *status*: 4 - Beta,
@@ -14148,7 +14528,7 @@ This list contains 2180 plugins.
      A pytest plugin which allows to (de-)select tests from a file.
 
   :pypi:`pytest-selective`
-     *last release*: Oct 24, 2026,
+     *last release*: Nov 27, 2026,
      *status*: N/A,
      *requires*: pytest>=8
 
@@ -14169,7 +14549,7 @@ This list contains 2180 plugins.
      pytest plugin to automatically capture screenshots upon selenium webdriver events
 
   :pypi:`pytest-seleniumbase`
-     *last release*: Oct 21, 2026,
+     *last release*: Nov 25, 2026,
      *status*: 5 - Production/Stable,
      *requires*: N/A
 
@@ -14204,7 +14584,7 @@ This list contains 2180 plugins.
      Auto-heal broken Playwright selectors using a local or cloud LLM
 
   :pypi:`pytest-selfie`
-     *last release*: Dec 16, 2024,
+     *last release*: Nov 02, 2026,
      *status*: N/A,
      *requires*: pytest>=8.0.0
 
@@ -14246,14 +14626,14 @@ This list contains 2180 plugins.
      Send pytest execution result email
 
   :pypi:`pytest-sentry`
-     *last release*: Oct 20, 2026,
+     *last release*: Oct 27, 2026,
      *status*: N/A,
      *requires*: pytest>=9.1.1
 
      A pytest plugin to send testrun information to Sentry.io
 
   :pypi:`pytest-sentry-capture`
-     *last release*: Oct 23, 2026,
+     *last release*: Nov 19, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest<10,>=9
 
@@ -14294,6 +14674,13 @@ This list contains 2180 plugins.
 
      pytest servers
 
+  :pypi:`pytest-servex`
+     *last release*: Nov 21, 2026,
+     *status*: 4 - Beta,
+     *requires*: pytest>=8
+
+     pytest plugin that starts the Docker containers your tests need, with one database per worker
+
   :pypi:`pytest-service`
      *last release*: Aug 06, 2024,
      *status*: 5 - Production/Stable,
@@ -14302,7 +14689,7 @@ This list contains 2180 plugins.
 
 
   :pypi:`pytest-services`
-     *last release*: Jul 16, 2025,
+     *last release*: Nov 18, 2026,
      *status*: 6 - Mature,
      *requires*: pytest
 
@@ -14421,7 +14808,7 @@ This list contains 2180 plugins.
      pytest plugin help to find coupled tests
 
   :pypi:`pytest-shm`
-     *last release*: Oct 12, 2026,
+     *last release*: Oct 25, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=8.4
 
@@ -14484,7 +14871,7 @@ This list contains 2180 plugins.
      simple-settings plugin for pytest
 
   :pypi:`pytest-simplified`
-     *last release*: Jan 19, 2026,
+     *last release*: Oct 30, 2026,
      *status*: 4 - Beta,
      *requires*: pytest<9.0.0,>=8.3.5
 
@@ -14504,15 +14891,8 @@ This list contains 2180 plugins.
 
      Test agent skills against real coding agents: run a prompt, assert on what happened, grade the rest with an LLM.
 
-  :pypi:`pytest-skill-engineering`
-     *last release*: Oct 01, 2026,
-     *status*: 4 - Beta,
-     *requires*: pytest>=9.1.1
-
-     Reliable Copilot execution and evidence for coding-agent-led testing of MCP servers, CLI tools, skills, and custom agents.
-
   :pypi:`pytest-skip`
-     *last release*: Sep 12, 2025,
+     *last release*: Nov 02, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest
 
@@ -14560,6 +14940,13 @@ This list contains 2180 plugins.
 
      Pytest to Slack reporting plugin
 
+  :pypi:`pytest-sloppy-tools`
+     *last release*: Nov 25, 2026,
+     *status*: N/A,
+     *requires*: pytest<10,>=9
+
+     Helpers and fixtures for pytest workflows
+
   :pypi:`pytest-slow`
      *last release*: Sep 28, 2021,
      *status*: N/A,
@@ -14568,9 +14955,9 @@ This list contains 2180 plugins.
      A pytest plugin to skip \`@pytest.mark.slow\` tests by default.
 
   :pypi:`pytest-slowest-first`
-     *last release*: Dec 11, 2022,
+     *last release*: Oct 29, 2026,
      *status*: 4 - Beta,
-     *requires*: N/A
+     *requires*: pytest<9.2,>=7.0.0
 
      Sort tests by their last duration, slowest first
 
@@ -14638,7 +15025,7 @@ This list contains 2180 plugins.
      Automated bad smell detection tool for Pytest
 
   :pypi:`pytest-smoke`
-     *last release*: Oct 02, 2026,
+     *last release*: Nov 04, 2026,
      *status*: 4 - Beta,
      *requires*: pytest<10,>=7.0.0
 
@@ -14785,7 +15172,7 @@ This list contains 2180 plugins.
      Solr process and client fixtures for py.test.
 
   :pypi:`pytest-sort`
-     *last release*: Apr 04, 2026,
+     *last release*: Nov 01, 2026,
      *status*: N/A,
      *requires*: pytest>=7.4.0
 
@@ -14854,6 +15241,13 @@ This list contains 2180 plugins.
 
      Library pytest-spec2md is a pytest plugin to create a markdown specification while running pytest.
 
+  :pypi:`pytest-spectest`
+     *last release*: Oct 29, 2026,
+     *status*: 3 - Alpha,
+     *requires*: pytest>=8
+
+     A formal specification language and the tooling to test implementations against specs
+
   :pypi:`pytest-speed`
      *last release*: Jan 22, 2023,
      *status*: 3 - Alpha,
@@ -14888,13 +15282,6 @@ This list contains 2180 plugins.
      *requires*: pytest (>=3.0.0)
 
      Splinter plugin for pytest testing framework
-
-  :pypi:`pytest-splinter4`
-     *last release*: Feb 01, 2024,
-     *status*: 6 - Mature,
-     *requires*: pytest >=8.0.0
-
-     Pytest plugin for the splinter automation library
 
   :pypi:`pytest-split`
      *last release*: Feb 03, 2026,
@@ -14981,7 +15368,7 @@ This list contains 2180 plugins.
      sqitch for pytest
 
   :pypi:`pytest-sqla`
-     *last release*: Oct 22, 2026,
+     *last release*: Nov 20, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest>=8.2
 
@@ -15064,6 +15451,13 @@ This list contains 2180 plugins.
 
      Start pytest run from a given point
 
+  :pypi:`pytest-state-guard`
+     *last release*: Nov 24, 2026,
+     *status*: N/A,
+     *requires*: pytest>=9.1.1
+
+     Deterministic concurrency auditor for ThreadPoolExecutor task lifetimes against pytest owners
+
   :pypi:`pytest-static`
      *last release*: May 25, 2025,
      *status*: 3 - Alpha,
@@ -15112,6 +15506,13 @@ This list contains 2180 plugins.
      *requires*: pytest
 
      A small description
+
+  :pypi:`pytest-stepline`
+     *last release*: Nov 22, 2026,
+     *status*: 3 - Alpha,
+     *requires*: N/A
+
+     Structured pytest tests with steps, typed assertions, and test documentation.
 
   :pypi:`pytest-step-logger`
      *last release*: Mar 11, 2026,
@@ -15210,6 +15611,13 @@ This list contains 2180 plugins.
      *requires*: pytest>=8.3.5
 
      Plugin for testing pubsub, pulsar, and kafka systems with pytest locally and in ci/cd
+
+  :pypi:`pytest-stream-lifecycle`
+     *last release*: Nov 12, 2026,
+     *status*: 3 - Alpha,
+     *requires*: pytest<10,>=8
+
+     Real-network streaming and explicit cleanup assertions for ASGI tests
 
   :pypi:`pytest-stress`
      *last release*: Dec 07, 2019,
@@ -15372,6 +15780,13 @@ This list contains 2180 plugins.
 
      A pytest plugin for OpenAPI contract test coverage
 
+  :pypi:`pytest-systemd-slice`
+     *last release*: Nov 27, 2026,
+     *status*: 4 - Beta,
+     *requires*: pytest>=7
+
+     Run each pytest session (with all xdist workers) in its own systemd scope inside a user slice, so memory limits and systemd-oomd hit the tests, not your desktop.
+
   :pypi:`pytest-system-statistics`
      *last release*: Feb 16, 2022,
      *status*: 5 - Production/Stable,
@@ -15422,7 +15837,7 @@ This list contains 2180 plugins.
      A Pytest plugin to generate realtime summary stats, and display them in-console using a text-based dashboard.
 
   :pypi:`pytest-tap`
-     *last release*: Jan 30, 2025,
+     *last release*: Nov 11, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=3.0
 
@@ -15499,7 +15914,7 @@ This list contains 2180 plugins.
      Telegram notification plugin for Pytest
 
   :pypi:`pytest-telescope`
-     *last release*: Oct 23, 2026,
+     *last release*: Nov 21, 2026,
      *status*: 2 - Pre-Alpha,
      *requires*: pytest<10,>=8.3
 
@@ -15576,7 +15991,7 @@ This list contains 2180 plugins.
      Test configuration plugin for pytest.
 
   :pypi:`pytest-testcontainers`
-     *last release*: Aug 07, 2026,
+     *last release*: Nov 01, 2026,
      *status*: 4 - Beta,
      *requires*: pytest<10,>=7.4
 
@@ -15590,7 +16005,7 @@ This list contains 2180 plugins.
      Pytest plugin for Docker Compose
 
   :pypi:`pytest-testcontainers-django`
-     *last release*: Aug 07, 2026,
+     *last release*: Nov 08, 2026,
      *status*: 4 - Beta,
      *requires*: pytest<10,>=7.4
 
@@ -15632,7 +16047,7 @@ This list contains 2180 plugins.
      A Pytest plugin for running a subset of your tests by splitting them in to equally sized groups.
 
   :pypi:`pytest-testinel`
-     *last release*: Oct 21, 2026,
+     *last release*: Nov 09, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=7
 
@@ -15666,6 +16081,13 @@ This list contains 2180 plugins.
 
      Test infrastructures
 
+  :pypi:`pytest-testing-files-generator`
+     *last release*: Nov 28, 2026,
+     *status*: 4 - Beta,
+     *requires*: pytest>=8
+
+     pytest plugin for testing-files-generator: real files of exact sizes and formats for tests, and what the system under test should do with each one.
+
   :pypi:`pytest-testit-parametrize`
      *last release*: Dec 04, 2024,
      *status*: 4 - Beta,
@@ -15674,7 +16096,7 @@ This list contains 2180 plugins.
      A pytest plugin for uploading parameterized tests parameters into TMS TestIT
 
   :pypi:`pytest-testkit`
-     *last release*: Oct 22, 2026,
+     *last release*: Nov 04, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=8.3.2
 
@@ -15695,7 +16117,7 @@ This list contains 2180 plugins.
      Pytest plugin for testmap: annotate tests and collect the validation matrix.
 
   :pypi:`pytest-testmon`
-     *last release*: Dec 01, 2025,
+     *last release*: Nov 26, 2026,
      *status*: 4 - Beta,
      *requires*: pytest<10,>=5
 
@@ -15721,6 +16143,13 @@ This list contains 2180 plugins.
      *requires*: pytest (<8,>=5)
 
      selects tests affected by changed files and methods
+
+  :pypi:`pytest-testmu`
+     *last release*: Nov 18, 2026,
+     *status*: 3 - Alpha,
+     *requires*: pytest>=7
+
+     pytest plugin for Kane CLI by TestMu AI (Formerly LambdaTest): write browser tests in plain English
 
   :pypi:`pytest-testobject`
      *last release*: Sep 24, 2019,
@@ -15763,13 +16192,6 @@ This list contains 2180 plugins.
      *requires*: pytest>=7.0.0
 
      A pytest plugin for creating TestRail runs and adding results
-
-  :pypi:`pytest-testrail2`
-     *last release*: Feb 10, 2023,
-     *status*: N/A,
-     *requires*: pytest (<8.0,>=7.2.0)
-
-     A pytest plugin to upload results to TestRail.
 
   :pypi:`pytest-testrail-api`
      *last release*: Mar 17, 2025,
@@ -15849,7 +16271,7 @@ This list contains 2180 plugins.
 
 
   :pypi:`pytest-testrex`
-     *last release*: Oct 22, 2026,
+     *last release*: Nov 28, 2026,
      *status*: N/A,
      *requires*: pytest>=8
 
@@ -15975,8 +16397,8 @@ This list contains 2180 plugins.
      Parallel test execution using threads — true parallelism on free-threaded Python, concurrent I/O on standard builds
 
   :pypi:`pytest-tia`
-     *last release*: Jun 20, 2026,
-     *status*: N/A,
+     *last release*: Nov 27, 2026,
+     *status*: 5 - Production/Stable,
      *requires*: pytest>=7
 
      Test Impact Analysis for pytest — run only the tests your changes affect
@@ -16234,7 +16656,7 @@ This list contains 2180 plugins.
      py.test plugin for testing Python 3.5+ Tornado code
 
   :pypi:`pytest-tqdm`
-     *last release*: Jul 13, 2026,
+     *last release*: Nov 08, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=8.0
 
@@ -16260,6 +16682,13 @@ This list contains 2180 plugins.
      *requires*: pytest (>=3.0)
 
 
+
+  :pypi:`pytest-traffic-capture`
+     *last release*: Nov 23, 2026,
+     *status*: 4 - Beta,
+     *requires*: pytest>=8
+
+     Capture requests/httpx/aiohttp traffic during tests as HAR 1.2 documents
 
   :pypi:`pytest-translate`
      *last release*: Apr 08, 2026,
@@ -16380,6 +16809,13 @@ This list contains 2180 plugins.
 
      pytest plugin for testing TUI and regular command-line applications.
 
+  :pypi:`pytest-turbo`
+     *last release*: Nov 17, 2026,
+     *status*: 3 - Alpha,
+     *requires*: pytest>=8
+
+     Run your pytest suite in parallel, slowest tests first, in long-lived pytest workers
+
   :pypi:`pytest-tutorials`
      *last release*: Mar 11, 2023,
      *status*: N/A,
@@ -16393,6 +16829,13 @@ This list contains 2180 plugins.
      *requires*: N/A
 
 
+
+  :pypi:`pytest-twinport`
+     *last release*: Nov 09, 2026,
+     *status*: 3 - Alpha,
+     *requires*: pytest>=7
+
+     Pytest plugin that leases free TCP/UDP ports without race conditions between parallel test runs
 
   :pypi:`pytest-twisted`
      *last release*: Sep 10, 2024,
@@ -16605,7 +17048,7 @@ This list contains 2180 plugins.
      Set a test as unstable to return 0 even if it failed
 
   :pypi:`pytest-unused-fixtures`
-     *last release*: Dec 23, 2025,
+     *last release*: Nov 18, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>7.3.2
 
@@ -16752,7 +17195,7 @@ This list contains 2180 plugins.
      A pytest plugin providing soft assertions for test verification
 
   :pypi:`pytest-verifies`
-     *last release*: Oct 23, 2026,
+     *last release*: Nov 20, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=7.0
 
@@ -16815,7 +17258,7 @@ This list contains 2180 plugins.
      A pytest plugin to leverage the Vitro framework for test automation.
 
   :pypi:`pytest-vivarium`
-     *last release*: Oct 16, 2026,
+     *last release*: Nov 18, 2026,
      *status*: N/A,
      *requires*: N/A
 
@@ -16906,9 +17349,9 @@ This list contains 2180 plugins.
      Windows Job Object hard-kill supervision for real pytest subprocesses — a drop-in replacement for pytest-xdist + pytest-timeout on hang-prone CI.
 
   :pypi:`pytest-wardenbot`
-     *last release*: Oct 12, 2026,
-     *status*: 3 - Alpha,
-     *requires*: pytest>=8.1.1
+     *last release*: Nov 16, 2026,
+     *status*: 4 - Beta,
+     *requires*: pytest>=9.0.3
 
      Pytest security tests for chatbots and tool-using agents — prompt injection, MCP boundary checks, data leaks and semantic regressions.
 
@@ -16982,6 +17425,13 @@ This list contains 2180 plugins.
 
      Selenium webdriver fixture for py.test
 
+  :pypi:`pytest-webhooks-cc`
+     *last release*: Nov 12, 2026,
+     *status*: 4 - Beta,
+     *requires*: pytest>=8
+
+     pytest fixtures for testing webhooks and emails with webhooks.cc: capture what your app sends and assert on it
+
   :pypi:`pytest-webots`
      *last release*: Aug 23, 2026,
      *status*: 4 - Beta,
@@ -17051,6 +17501,13 @@ This list contains 2180 plugins.
      *requires*: N/A
 
      Windows tray notifications for py.test results.
+
+  :pypi:`pytest-wirecheck`
+     *last release*: Nov 01, 2026,
+     *status*: 3 - Alpha,
+     *requires*: pytest>=8.0
+
+     Record what your code really sends to the Claude API in tests, and fail the build if a request would break under API version 2026-10-21.
 
   :pypi:`pytest-wirefracture`
      *last release*: Dec 31, 2025,
@@ -17136,6 +17593,13 @@ This list contains 2180 plugins.
 
      xdist scheduler to repeately run tests
 
+  :pypi:`pytest-xdist-memory`
+     *last release*: Nov 06, 2026,
+     *status*: 3 - Alpha,
+     *requires*: pytest>=7
+
+     Size pytest-xdist by available RAM: measure worker memory (with browsers and other child processes), keep a per-machine profile, answer -n auto from it, and optionally kill a run before it freezes the machine.
+
   :pypi:`pytest-xdist-rate-limit`
      *last release*: Dec 31, 2025,
      *status*: 4 - Beta,
@@ -17158,7 +17622,7 @@ This list contains 2180 plugins.
      A pytest plugin to list worker statistics after a xdist run.
 
   :pypi:`pytest-xdocker`
-     *last release*: May 21, 2026,
+     *last release*: Nov 27, 2026,
      *status*: N/A,
      *requires*: pytest>=9.0.0
 
@@ -17186,7 +17650,7 @@ This list contains 2180 plugins.
      A simple plugin to use with pytest
 
   :pypi:`pytest-xharness-eval`
-     *last release*: Oct 18, 2026,
+     *last release*: Nov 09, 2026,
      *status*: 3 - Alpha,
      *requires*: pytest>=8.3
 
@@ -17270,7 +17734,7 @@ This list contains 2180 plugins.
 
 
   :pypi:`pytest-xspec`
-     *last release*: Oct 15, 2026,
+     *last release*: Nov 04, 2026,
      *status*: N/A,
      *requires*: pytest>=8
 
@@ -17466,14 +17930,14 @@ This list contains 2180 plugins.
      接口自动化测试框架
 
   :pypi:`pytest-zygote`
-     *last release*: Sep 14, 2026,
+     *last release*: Nov 13, 2026,
      *status*: 4 - Beta,
      *requires*: pytest>=7.0
 
      Run pytest in parallel workers forked from one warm process, so the imports are paid once
 
   :pypi:`tursu`
-     *last release*: Mar 02, 2026,
+     *last release*: Nov 11, 2026,
      *status*: 5 - Production/Stable,
      *requires*: pytest>=8.3.5
 

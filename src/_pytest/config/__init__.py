@@ -512,6 +512,11 @@ class PytestPluginManager(PluginManager):
         # This includes the directory's own conftest modules as well
         # as those of its parent directories.
         self._dirpath2confmods: dict[pathlib.Path, list[types.ModuleType]] = {}
+        # The conftest module of a conftest path.
+        # Keyed by Path rather than by str so that on case-insensitive
+        # platforms (Windows) the same conftest reached through paths that
+        # differ only in casing is not imported twice (#13296).
+        self._conftestpath2mod: dict[pathlib.Path, types.ModuleType] = {}
         # Cutoff directory above which conftests are no longer discovered.
         self._confcutdir: pathlib.Path | None = None
         # If set, conftest loading is skipped.
@@ -772,6 +777,9 @@ class PytestPluginManager(PluginManager):
         existing = self.get_plugin(conftestpath_plugin_name)
         if existing is not None:
             return cast(types.ModuleType, existing)
+        existing_mod = self._conftestpath2mod.get(conftestpath)
+        if existing_mod is not None:
+            return existing_mod
 
         # conftest.py files there are not in a Python package all have module
         # name "conftest", and thus conflict with each other. Clear the existing
@@ -798,6 +806,7 @@ class PytestPluginManager(PluginManager):
         self._check_non_top_pytest_plugins(mod, conftestpath)
 
         self._conftest_plugins.add(mod)
+        self._conftestpath2mod[conftestpath] = mod
         dirpath = conftestpath.parent
         if dirpath in self._dirpath2confmods:
             for path, mods in self._dirpath2confmods.items():
@@ -911,6 +920,18 @@ class PytestPluginManager(PluginManager):
         self, spec: types.ModuleType | str | Sequence[str] | None
     ) -> None:
         plugins = _get_plugin_specs_as_list(spec)
+        # Pre-mark plugins so side-effect imports are rewritten too (#2353).
+        # Skip blocked, registered or already imported ones. Their own import
+        # handles the warning.
+        self.rewrite_hook.mark_rewrite(
+            *(
+                _resolve_plugin_import_spec(plugin)
+                for plugin in plugins
+                if _resolve_plugin_import_spec(plugin) not in sys.modules
+                and not self.is_blocked(plugin)
+                and self.get_plugin(plugin) is None
+            )
+        )
         for import_spec in plugins:
             self.import_plugin(import_spec, consider_entry_points=True)
 
@@ -930,7 +951,7 @@ class PytestPluginManager(PluginManager):
         if self.is_blocked(modname) or self.get_plugin(modname) is not None:
             return
 
-        importspec = "_pytest." + modname if modname in builtin_plugins else modname
+        importspec = _resolve_plugin_import_spec(modname)
         self.rewrite_hook.mark_rewrite(importspec)
 
         if consider_entry_points:
@@ -1006,6 +1027,11 @@ def _get_plugin_specs_as_list(
     raise UsageError(
         f"Plugins may be specified as a sequence or a ','-separated string of plugin names. Got: {specs!r}"
     )
+
+
+def _resolve_plugin_import_spec(modname: str) -> str:
+    """Resolve a plugin name to its import name (builtins live under ``_pytest``)."""
+    return "_pytest." + modname if modname in builtin_plugins else modname
 
 
 def _plugin_rewrite_name(module: str) -> str | None:
