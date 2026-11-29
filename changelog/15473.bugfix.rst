@@ -1,0 +1,1 @@
+Fixed ``TypeError`` when parametrizing with ``bytes`` values or IDs while ``disable_test_id_escaping_and_forfeit_all_rights_to_community_support`` is enabled.
