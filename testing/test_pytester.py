@@ -915,8 +915,10 @@ def test_runpytest_keeps_inner_tmp_path_of_earlier_tests(
 
         def test_inner(tmp_path):
             artifact = tmp_path / "artifact.txt"
-            artifact.write_text("keep me")
-            pathlib.Path("artifact_path.txt").write_text(str(artifact))
+            artifact.write_text("keep me", encoding="utf-8")
+            pathlib.Path("artifact_path.txt").write_text(
+                str(artifact), encoding="utf-8"
+            )
             assert False
         '''
 
@@ -925,14 +927,14 @@ def test_runpytest_keeps_inner_tmp_path_of_earlier_tests(
         def test_1_failing_inner_test_leaves_artifact(pytester):
             pytester.makepyfile(test_inner=FAILING)
             pytester.runpytest().assert_outcomes(failed=1)
-            ARTIFACTS.append((pytester.path / "artifact_path.txt").read_text())
+            ARTIFACTS.append((pytester.path / "artifact_path.txt").read_text(encoding="utf-8"))
 
         def test_2_another_pytester_test_runs(pytester):
             pytester.makepyfile(test_inner="def test_inner(tmp_path): pass")
             pytester.runpytest().assert_outcomes(passed=1)
 
         def test_3_artifact_still_exists():
-            assert pathlib.Path(ARTIFACTS[0]).read_text() == "keep me"
+            assert pathlib.Path(ARTIFACTS[0]).read_text(encoding="utf-8") == "keep me"
         """
     )
     result = pytester.runpytest("-p", "pytester", f"--runpytest={method}")
