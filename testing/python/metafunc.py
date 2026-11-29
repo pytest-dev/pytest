@@ -789,6 +789,44 @@ class TestMetafunc:
             ).make_unique_parameterset_ids()
             assert result == [expected]
 
+    def test_idmaker_bytes_with_escaping_disabled(self) -> None:
+        """Bytes values and IDs should still be escaped when test-id escaping is disabled (#15473)."""
+        option = "disable_test_id_escaping_and_forfeit_all_rights_to_community_support"
+        config = cast(pytest.Config, _IdMakerConfig({option: True}))
+
+        # Bytes parameter value
+        result = IdMaker(
+            ("v",),
+            [pytest.param(b"\xff")],
+            None,
+            None,
+            config,
+            None,
+        ).make_unique_parameterset_ids()
+        assert result == [r"\xff"]
+
+        # Explicit bytes ID via ids=[...]
+        result = IdMaker(
+            ("v",),
+            [pytest.param(1)],
+            None,
+            [b"\xff"],  # type: ignore[list-item]
+            config,
+            None,
+        ).make_unique_parameterset_ids()
+        assert result == [r"\xff"]
+
+        # Callable ids= returning bytes
+        result = IdMaker(
+            ("v",),
+            [pytest.param(1)],
+            lambda _: b"\xff",  # type: ignore[arg-type, return-value]
+            None,
+            config,
+            None,
+        ).make_unique_parameterset_ids()
+        assert result == [r"\xff"]
+
     def test_idmaker_duplicated_empty_str(self) -> None:
         """Regression test for empty strings parametrized more than once (#11563)."""
         result = IdMaker(
