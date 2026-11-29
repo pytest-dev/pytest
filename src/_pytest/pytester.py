@@ -1238,9 +1238,11 @@ class Pytester:
             if str(x).startswith("--basetemp"):
                 break
         else:
-            # Use a directory private to this Pytester instance: a directory
-            # shared by all pytester tests would make inner runs of different
-            # tests share the same tmp_path (#12731).
+            # Use a basetemp private to this Pytester instance. A basetemp
+            # shared by all pytester tests is wiped when each inner session
+            # starts, so inner runs of different tests would reuse the same
+            # numbered tmp_path directories and delete the ones an earlier
+            # (possibly failing) test left behind (#12731).
             new_args.append("--basetemp={}".format(self._test_tmproot / "basetemp"))
         return new_args
 

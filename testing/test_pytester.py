@@ -896,26 +896,44 @@ def test_pytester_subprocess_with_non_string_plugins(pytester: Pytester) -> None
         pytester.runpytest_subprocess()
 
 
-def test_runpytest_basetemp_not_shared_between_tests(pytester: Pytester) -> None:
-    """runpytest() in different tests must not share the same --basetemp (#12731)."""
+@pytest.mark.parametrize("method", ["inprocess", "subprocess"])
+def test_runpytest_keeps_inner_tmp_path_of_earlier_tests(
+    pytester: Pytester, method: str
+) -> None:
+    """A later pytester test must not delete an earlier one's inner tmp_path (#12731).
+
+    With a --basetemp shared by all pytester tests, each inner session wiped it
+    at startup, so files a failing inner test left in tmp_path were lost as soon
+    as the next pytester test called runpytest().
+    """
     pytester.makepyfile(
         """
-        import pytest
+        import pathlib
 
-        pytest_plugins = ["pytester"]
+        FAILING = '''
+        import pathlib
 
-        INNER = '''
-        def test_inner(tmp_path, tmp_path_factory):
-            marker = tmp_path_factory.getbasetemp().parent / "marker"
-            assert not marker.exists(), tmp_path
-            marker.touch()
+        def test_inner(tmp_path):
+            artifact = tmp_path / "artifact.txt"
+            artifact.write_text("keep me")
+            pathlib.Path("artifact_path.txt").write_text(str(artifact))
+            assert False
         '''
 
-        @pytest.mark.parametrize("i", [1, 2])
-        def test_outer(pytester, i):
-            pytester.makepyfile(test_inner=INNER)
+        ARTIFACTS = []
+
+        def test_1_failing_inner_test_leaves_artifact(pytester):
+            pytester.makepyfile(test_inner=FAILING)
+            pytester.runpytest().assert_outcomes(failed=1)
+            ARTIFACTS.append((pytester.path / "artifact_path.txt").read_text())
+
+        def test_2_another_pytester_test_runs(pytester):
+            pytester.makepyfile(test_inner="def test_inner(tmp_path): pass")
             pytester.runpytest().assert_outcomes(passed=1)
+
+        def test_3_artifact_still_exists():
+            assert pathlib.Path(ARTIFACTS[0]).read_text() == "keep me"
         """
     )
-    result = pytester.runpytest()
-    result.assert_outcomes(passed=2)
+    result = pytester.runpytest("-p", "pytester", f"--runpytest={method}")
+    result.assert_outcomes(passed=3)
