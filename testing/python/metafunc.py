@@ -423,6 +423,45 @@ class TestMetafunc:
             actual = IdMaker([], [], None, None, config, None)._idval(val, "a", 6)
             assert actual == expected
 
+    def test_bytes_idval_with_disabled_escaping(self) -> None:
+        """Bytes values still produce str ids when escaping is disabled (#15473)."""
+        option = "disable_test_id_escaping_and_forfeit_all_rights_to_community_support"
+        config = _IdMakerConfig({option: True})
+
+        values: list[tuple[bytes, str]] = [
+            (b"\xff", r"\xff"),
+            (b"ascii", "ascii"),
+            ("αρά".encode(), r"\xce\xb1\xcf\x81\xce\xac"),
+        ]
+        for val, expected in values:
+            assert (
+                IdMaker([], [], None, None, config, None)._idval(val, "a", 6)
+                == expected
+            )
+
+    def test_non_printable_idval_with_disabled_escaping(self) -> None:
+        """Printable characters are shown as-is, control characters are escaped."""
+        option = "disable_test_id_escaping_and_forfeit_all_rights_to_community_support"
+        config = _IdMakerConfig({option: True})
+
+        maker = IdMaker([], [], None, None, config, None)
+        assert maker._idval("ação", "a", 6) == "ação"
+        assert maker._idval("a\nb", "a", 6) == r"a\nb"
+        assert maker._idval("c\x1b[31md", "a", 6) == r"c\x1b[31md"
+
+    def test_regex_idval_with_disabled_escaping(self) -> None:
+        """The escaping option also applies to re.Pattern values."""
+        option = "disable_test_id_escaping_and_forfeit_all_rights_to_community_support"
+        values: list[tuple[object, object, str]] = [
+            (_IdMakerConfig({option: True}), re.compile("ação"), "ação"),
+            (_IdMakerConfig({option: False}), re.compile("ação"), "a\\xe7\\xe3o"),
+        ]
+        for config, val, expected in values:
+            assert (
+                IdMaker([], [], None, None, config, None)._idval(val, "a", 6)
+                == expected
+            )
+
     def test_bytes_idval(self) -> None:
         """Unit test for the expected behavior to obtain ids for parametrized
         bytes values: bytes objects are always escaped using "binary escape"."""
@@ -2532,3 +2571,35 @@ class TestHiddenParam:
             "test_func[x]",
             "test_func[y]",
         ]
+
+
+def test_bytes_parametrize_id_with_disabled_escaping(pytester: Pytester) -> None:
+    """Parametrizing with bytes must not crash collection (#15473)."""
+    pytester.makeini(
+        """
+        [pytest]
+        disable_test_id_escaping_and_forfeit_all_rights_to_community_support = true
+        """
+    )
+    pytester.makepyfile(
+        r"""
+        import pytest
+
+        @pytest.mark.parametrize("v", [b"\xff"])
+        def test_value(v):
+            assert isinstance(v, bytes)
+
+        @pytest.mark.parametrize("v", ["value"], ids=[b"\xff"])
+        def test_explicit_id(v):
+            assert v == "value"
+
+        @pytest.mark.parametrize("v", ["value"], ids=lambda _: b"\xff")
+        def test_id_function(v):
+            assert v == "value"
+        """
+    )
+    result = pytester.runpytest("-q", "--collect-only")
+    result.assert_outcomes()
+    result.stdout.fnmatch_lines_random(
+        ["*test_value*\\xff*", "*test_explicit_id*\\xff*", "*test_id_function*\\xff*"]
+    )
