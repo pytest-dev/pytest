@@ -235,14 +235,26 @@ class TracebackEntry:
         @property
         def end_colno(self) -> int | None:
             return None
+
+        def _get_positions(self) -> tuple[int | None, int | None, int | None]:
+            return None, None, None
     else:
 
         @property
         def end_lineno_relative(self) -> int | None:
+            return self._get_positions()[0]
+
+        def _get_positions(self) -> tuple[int | None, int | None, int | None]:
+            """Return ``(end_lineno_relative, colno, end_colno)``, computed
+            from a single frame summary."""
             frame_summary = self.get_python_framesummary()
             if frame_summary.end_lineno is None:  # pragma: no cover
-                return None
-            return frame_summary.end_lineno - 1 - self.frame.code.firstlineno
+                end_lineno_relative = None
+            else:
+                end_lineno_relative = (
+                    frame_summary.end_lineno - 1 - self.frame.code.firstlineno
+                )
+            return end_lineno_relative, frame_summary.colno, frame_summary.end_colno
 
         @property
         def colno(self) -> int | None:
@@ -959,76 +971,108 @@ class ExceptionInfoFormatter:
             # we're processing AST with pathological position attributes.
             source = Source("???")
             line_index = 0
+            end_line_index = colno = end_colno = None
         space_prefix = "    "
+        spans = self._get_highlight_spans(
+            source, line_index, end_line_index, colno, end_colno
+        )
         if short:
-            lines.append(space_prefix + source.lines[line_index].strip())
+            line = source.lines[line_index].strip()
+            lines.append(space_prefix + line)
             lines.extend(
-                self.get_highlight_arrows_for_line(
-                    raw_line=source.raw_lines[line_index],
-                    line=source.lines[line_index].strip(),
-                    lineno=line_index,
-                    end_lineno=end_line_index,
-                    colno=colno,
-                    end_colno=end_colno,
+                self._get_highlight_arrows(
+                    source.raw_lines[line_index], line, spans.get(line_index)
                 )
             )
         else:
-            for line in source.lines[:line_index]:
-                lines.append(space_prefix + line)
-            lines.append(self.flow_marker + "   " + source.lines[line_index])
-            lines.extend(
-                self.get_highlight_arrows_for_line(
-                    raw_line=source.raw_lines[line_index],
-                    line=source.lines[line_index],
-                    lineno=line_index,
-                    end_lineno=end_line_index,
-                    colno=colno,
-                    end_colno=end_colno,
+            for index, line in enumerate(source.lines):
+                if index == line_index:
+                    lines.append(self.flow_marker + "   " + line)
+                else:
+                    lines.append(space_prefix + line)
+                lines.extend(
+                    self._get_highlight_arrows(
+                        source.raw_lines[index], line, spans.get(index)
+                    )
                 )
-            )
-            for line in source.lines[line_index + 1 :]:
-                lines.append(space_prefix + line)
         if excinfo is not None:
             indent = 4 if short else self._getindent(source)
             lines.extend(self.get_exconly(excinfo, indent=indent, markall=True))
         return lines
 
-    def get_highlight_arrows_for_line(
-        self,
-        line: str,
-        raw_line: str,
-        lineno: int | None,
-        end_lineno: int | None,
+    @staticmethod
+    def _get_highlight_spans(
+        source: Source,
+        line_index: int,
+        end_line_index: int | None,
         colno: int | None,
         end_colno: int | None,
-    ) -> list[str]:
-        """Return characters highlighting a source line.
+    ) -> dict[int, tuple[int, int]]:
+        """Return the character spans of the failing expression, per line.
 
-        Example with colno and end_colno pointing to the bar expression:
+        Maps the index of each source line the expression covers to the
+        ``(start, end)`` character offsets of the expression within that line
+        of ``source.raw_lines``. An expression spanning several lines covers
+        the end of its first line, the whole of the lines in between and the
+        start of its last line, as in CPython's own tracebacks.
+
+        Returns an empty dict when there is no column information, or when the
+        expression covers all of the code on its lines: highlighting it would
+        add nothing.
+        """
+        if end_line_index is None or colno is None or end_colno is None:
+            # Can't do anything without column information.
+            return {}
+        if end_line_index < line_index:
+            # Pathological position information.
+            return {}
+        last_index = min(end_line_index, len(source.raw_lines) - 1)
+        spans: dict[int, tuple[int, int]] = {}
+        # Whether the expression covers all of the code on its lines; when it
+        # runs past the end of the source we have, we can't tell, so highlight.
+        covers_everything = last_index == end_line_index
+        for index in range(line_index, last_index + 1):
+            raw_line = source.raw_lines[index]
+            code_start = len(raw_line) - len(raw_line.lstrip())
+            code_end = len(raw_line.rstrip())
+            if index == line_index:
+                start = _byte_offset_to_character_offset(raw_line, colno)
+            else:
+                start = code_start
+            if index == end_line_index:
+                end = _byte_offset_to_character_offset(raw_line, end_colno)
+            else:
+                end = code_end
+            if start >= end:
+                # Blank line inside the expression.
+                continue
+            spans[index] = (start, end)
+            if start > code_start or end < code_end:
+                covers_everything = False
+        if covers_everything:
+            return {}
+        return spans
+
+    @staticmethod
+    def _get_highlight_arrows(
+        raw_line: str, line: str, span: tuple[int, int] | None
+    ) -> list[str]:
+        """Return the line of carets marking ``span`` under ``line``.
+
+        ``line`` is ``raw_line`` as displayed, with some of its leading
+        whitespace removed.
+
+        Example with a span pointing to the bar expression:
                    "foo() + bar()"
         returns    "        ^^^^^"
         """
-        if lineno != end_lineno:
-            # Don't handle expressions that span multiple lines.
+        if span is None:
             return []
-        if colno is None or end_colno is None:
-            # Can't do anything without column information.
-            return []
-
-        num_stripped_chars = len(raw_line) - len(line)
-
-        start_char_offset = _byte_offset_to_character_offset(raw_line, colno)
-        end_char_offset = _byte_offset_to_character_offset(raw_line, end_colno)
-        num_carets = end_char_offset - start_char_offset
-        # If the highlight would span the whole line, it is redundant, don't
-        # show it.
-        if num_carets >= len(line.strip()):
-            return []
-
-        highlights = "    "
-        highlights += " " * (start_char_offset - num_stripped_chars + 1)
-        highlights += "^" * num_carets
-        return [highlights]
+        start, end = span
+        removed_indent = (len(raw_line) - len(raw_line.lstrip())) - (
+            len(line) - len(line.lstrip())
+        )
+        return ["    " + " " * (start - removed_indent) + "^" * (end - start)]
 
     def get_exconly(
         self,
@@ -1094,9 +1138,7 @@ class ExceptionInfoFormatter:
                 end_line_index, colno, end_colno = None, None, None
             else:
                 line_index = entry.relline
-                end_line_index = entry.end_lineno_relative
-                colno = entry.colno
-                end_colno = entry.end_colno
+                end_line_index, colno, end_colno = entry._get_positions()
             short = style == "short"
             reprargs = self.repr_args(entry) if not short else None
             s = self.get_source(

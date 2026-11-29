@@ -1,0 +1,1 @@
+Traceback carets (``^^^``) now also mark failing expressions that span several lines, on each line they cover, as Python's own tracebacks do; and trailing whitespace on a line no longer shifts the carets left in ``--tb=short`` and ``--tb=long``.

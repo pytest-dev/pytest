@@ -963,6 +963,101 @@ raise ValueError()
         assert reprtb.lines[0] == "    return 1 / 0"
         assert reprtb.lines[1] == "           ^^^^^"
 
+    @pytest.mark.skipif(
+        "sys.version_info < (3,11)",
+        reason="Column level traceback info added in python 3.11",
+    )
+    def test_repr_traceback_entry_carets_multiline(self, importasmod) -> None:
+        mod = importasmod(
+            """
+            def foo(a, b):
+                raise ValueError
+            def entry():
+                x = 1
+                result = foo(
+                    1,
+
+                    2,
+                ) + x
+        """
+        )
+        with pytest.raises(ValueError) as excinfo:
+            mod.entry()
+        entry = excinfo.traceback[-2]
+
+        reprtb = ExceptionInfoFormatter(style="long").repr_traceback_entry(entry)
+        assert reprtb.lines == [
+            "    def entry():",
+            "        x = 1",
+            ">       result = foo(",
+            "                 ^^^^",
+            "            1,",
+            "            ^^",
+            "    ",
+            "            2,",
+            "            ^^",
+            "        ) + x",
+            "        ^",
+        ]
+
+        reprtb = ExceptionInfoFormatter(style="short").repr_traceback_entry(entry)
+        assert reprtb.lines == [
+            "    result = foo(",
+            "             ^^^^",
+        ]
+
+    @pytest.mark.skipif(
+        "sys.version_info < (3,11)",
+        reason="Column level traceback info added in python 3.11",
+    )
+    def test_repr_traceback_entry_carets_multiline_whole_statement(
+        self, importasmod
+    ) -> None:
+        """No carets when the expression is all of the code on its lines."""
+        mod = importasmod(
+            """
+            def foo(a, b):
+                raise ValueError
+            def entry():
+                foo(
+                    1,
+                    2,
+                )
+        """
+        )
+        with pytest.raises(ValueError) as excinfo:
+            mod.entry()
+        entry = excinfo.traceback[-2]
+
+        reprtb = ExceptionInfoFormatter(style="long").repr_traceback_entry(entry)
+        assert reprtb.lines == [
+            "    def entry():",
+            ">       foo(",
+            "            1,",
+            "            2,",
+            "        )",
+        ]
+
+        reprtb = ExceptionInfoFormatter(style="short").repr_traceback_entry(entry)
+        assert reprtb.lines == ["    foo("]
+
+    @pytest.mark.skipif(
+        "sys.version_info < (3,11)",
+        reason="Column level traceback info added in python 3.11",
+    )
+    @pytest.mark.parametrize("style", ["short", "long"])
+    def test_repr_traceback_entry_carets_trailing_whitespace(
+        self, importasmod, style
+    ) -> None:
+        """Trailing whitespace on the line does not shift the carets."""
+        mod = importasmod("def entry():\n    return 1 / 0   \n")
+        with pytest.raises(ZeroDivisionError) as excinfo:
+            mod.entry()
+        p = ExceptionInfoFormatter(style=style)
+        reprtb = p.repr_traceback_entry(excinfo.traceback[-1])
+        indent = {"short": 11, "long": 15}[style]
+        assert reprtb.lines[-1] == " " * indent + "^^^^^"
+
     def test_repr_tracebackentry_no(self, importasmod):
         mod = importasmod(
             """
