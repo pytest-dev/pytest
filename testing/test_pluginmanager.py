@@ -272,6 +272,32 @@ def test_is_missing_module_without_name() -> None:
     assert not _is_missing_module(ModuleNotFoundError("boom"), "myplugin")
 
 
+def test_failed_entrypoint_name(
+    pytestpm: PytestPluginManager, monkeypatch: MonkeyPatch
+) -> None:
+    """The failed entry point is the first one in the group that is neither
+    registered nor blocked (#15504)."""
+
+    class EP:
+        def __init__(self, name: str, group: str = "pytest11") -> None:
+            self.name = name
+            self.group = group
+
+    class Distribution:
+        entry_points = (EP("other", "console_scripts"), EP("loaded"), EP("blocked"))
+
+    class Distribution2:
+        entry_points = (EP("failed"),)
+
+    monkeypatch.setattr(
+        importlib.metadata, "distributions", lambda: (Distribution, Distribution2)
+    )
+    pytestpm.register(types.ModuleType("loaded"), "loaded")
+    pytestpm.set_blocked("blocked")
+    assert pytestpm._failed_entrypoint_name("pytest11") == "failed"
+    assert pytestpm._failed_entrypoint_name("nothing_here") is None
+
+
 def test_importplugin_missing_own_metadata(
     pytester: Pytester, pytestpm: PytestPluginManager
 ) -> None:
