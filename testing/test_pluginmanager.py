@@ -272,6 +272,23 @@ def test_is_missing_module_without_name() -> None:
     assert not _is_missing_module(ModuleNotFoundError("boom"), "myplugin")
 
 
+def test_importplugin_missing_own_metadata(
+    pytester: Pytester, pytestpm: PytestPluginManager
+) -> None:
+    """A plugin failing its own metadata lookup was found, so it is a plugin
+    defect, not a missing plugin (#15505)."""
+    pytester.syspathinsert(pytester.path)
+    pytester.makepyfile(
+        local_demo_plugin="""\
+        from importlib.metadata import version
+        __version__ = version(__name__)
+        """
+    )
+    with pytest.raises(PluginImportFailure) as excinfo:
+        pytestpm.import_plugin("local_demo_plugin")
+    assert isinstance(excinfo.value.__cause__, importlib.metadata.PackageNotFoundError)
+
+
 class TestPytestPluginManager:
     def test_register_imported_modules(self) -> None:
         pm = PytestPluginManager()
