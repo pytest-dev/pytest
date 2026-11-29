@@ -22,7 +22,6 @@ import os
 from pathlib import Path
 import platform
 import re
-import errno
 import select
 import shutil
 import subprocess
@@ -1559,7 +1558,9 @@ class Pytester:
                 if not timed_out:
                     if stdin_cancel is not None:
                         stdin_cancel.set()
-                    _join_stdin_writer(None if timeout is None else time.monotonic() + 1)
+                    _join_stdin_writer(
+                        None if timeout is None else time.monotonic() + 1
+                    )
             f1.flush()
             f2.flush()
 
