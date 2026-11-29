@@ -43,6 +43,8 @@ from _pytest.stash import StashKey
 if TYPE_CHECKING:
     from typing_extensions import Self
 
+    from _pytest.nodes import Item
+
 
 def pytest_addoption(parser: Parser) -> None:
     Config._add_verbosity_ini(
@@ -355,6 +357,12 @@ failed_subtests_key = StashKey[defaultdict[NodeId, int]]()
 
 def pytest_configure(config: Config) -> None:
     config.stash[failed_subtests_key] = defaultdict(int)
+
+
+@hookimpl(tryfirst=True)
+def pytest_runtest_setup(item: Item) -> None:
+    # A repeated item has the same node ID as its previous execution.
+    item.config.stash[failed_subtests_key].pop(item.id, None)
 
 
 @hookimpl(tryfirst=True)

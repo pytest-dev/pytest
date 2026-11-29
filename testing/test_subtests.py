@@ -96,6 +96,22 @@ def test_failures(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) ->
     result.stdout.no_fnmatch_line("test_*.py::test_zaz SUBPASSED[[]zaz subtest[]]*")
 
 
+def test_repeated_item_does_not_inherit_failed_subtests(
+    pytester: pytest.Pytester,
+) -> None:
+    path = pytester.makepyfile(
+        """
+        results = iter([False, True])
+
+        def test_item(subtests):
+            with subtests.test():
+                assert next(results)
+        """
+    )
+    result = pytester.runpytest("-vv", "--keep-duplicates", path, path)
+    result.stdout.fnmatch_lines(["*::test_item FAILED *", "*::test_item PASSED *"])
+
+
 def test_passes(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("COLUMNS", "120")
     pytester.makepyfile(
