@@ -1058,6 +1058,37 @@ raise ValueError()
         indent = {"short": 11, "long": 15}[style]
         assert reprtb.lines[-1] == " " * indent + "^^^^^"
 
+    @pytest.mark.skipif(
+        "sys.version_info < (3,11)",
+        reason="Column level traceback info added in python 3.11",
+    )
+    def test_traceback_entry_positions(self, importasmod) -> None:
+        mod = importasmod(
+            """
+            def foo(a, b):
+                raise ValueError
+            def entry():
+                foo(
+                    1,
+                    2) + 1
+        """
+        )
+        with pytest.raises(ValueError) as excinfo:
+            mod.entry()
+        entry = excinfo.traceback[-2]
+        assert entry._get_positions() == (3, 4, 10)
+        assert entry.end_lineno_relative == 3
+        assert entry.colno == 4
+        assert entry.end_colno == 10
+
+    def test_highlight_spans_backwards_positions(self) -> None:
+        """Positions ending before they start give no highlight."""
+        source = _pytest._code.Source("a = 1\nb = 2")
+        spans = ExceptionInfoFormatter._get_highlight_spans(
+            source, line_index=1, end_line_index=0, colno=0, end_colno=1
+        )
+        assert spans == {}
+
     def test_repr_tracebackentry_no(self, importasmod):
         mod = importasmod(
             """
