@@ -894,3 +894,48 @@ def test_pytester_subprocess_with_non_string_plugins(pytester: Pytester) -> None
 
     with pytest.raises(ValueError, match="plugins as objects is not supported"):
         pytester.runpytest_subprocess()
+
+
+@pytest.mark.parametrize("method", ["inprocess", "subprocess"])
+def test_runpytest_keeps_inner_tmp_path_of_earlier_tests(
+    pytester: Pytester, method: str
+) -> None:
+    """A later pytester test must not delete an earlier one's inner tmp_path (#12731).
+
+    With a --basetemp shared by all pytester tests, each inner session wiped it
+    at startup, so files a failing inner test left in tmp_path were lost as soon
+    as the next pytester test called runpytest().
+    """
+    pytester.makepyfile(
+        """
+        import pathlib
+
+        FAILING = '''
+        import pathlib
+
+        def test_inner(tmp_path):
+            artifact = tmp_path / "artifact.txt"
+            artifact.write_text("keep me", encoding="utf-8")
+            pathlib.Path("artifact_path.txt").write_text(
+                str(artifact), encoding="utf-8"
+            )
+            assert False
+        '''
+
+        ARTIFACTS = []
+
+        def test_1_failing_inner_test_leaves_artifact(pytester):
+            pytester.makepyfile(test_inner=FAILING)
+            pytester.runpytest().assert_outcomes(failed=1)
+            ARTIFACTS.append((pytester.path / "artifact_path.txt").read_text(encoding="utf-8"))
+
+        def test_2_another_pytester_test_runs(pytester):
+            pytester.makepyfile(test_inner="def test_inner(tmp_path): pass")
+            pytester.runpytest().assert_outcomes(passed=1)
+
+        def test_3_artifact_still_exists():
+            assert pathlib.Path(ARTIFACTS[0]).read_text(encoding="utf-8") == "keep me"
+        """
+    )
+    result = pytester.runpytest("-p", "pytester", f"--runpytest={method}")
+    result.assert_outcomes(passed=3)
