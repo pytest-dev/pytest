@@ -442,8 +442,7 @@ class TestMetafunc:
         option = "disable_test_id_escaping_and_forfeit_all_rights_to_community_support"
         config = _IdMakerConfig({option: True})
         assert (
-            IdMaker([], [], None, None, config, None)._idval(b"\xff", "v", 0)
-            == r"\xff"
+            IdMaker([], [], None, None, config, None)._idval(b"\xff", "v", 0) == r"\xff"
         )
         pytester.makeini(
             f"""
