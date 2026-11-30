@@ -400,7 +400,7 @@ def _decode_capture(data: bytes, encoding: str, errors: str) -> str:
             if errors == "surrogatepass":
                 try:
                     return _decode_surrogatepass(data, encoding, exc.start)
-                except UnicodeDecodeError:
+                except UnicodeError:
                     pass
     return data.decode(encoding, "replace")
 
