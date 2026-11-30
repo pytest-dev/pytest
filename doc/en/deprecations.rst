@@ -20,7 +20,7 @@ Below is a complete list of all pytest features which are considered deprecated.
 ``pytest_plugins`` in test modules
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-.. deprecated:: 9.2
+.. deprecated:: 9.3
 
 Defining :globalvar:`pytest_plugins` in a test module is deprecated, because the
 plugins it lists are activated for the *entire* test suite, not only for that
