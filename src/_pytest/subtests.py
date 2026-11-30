@@ -372,16 +372,12 @@ def pytest_runtest_makereport(
     if call.when == "call" and not item.config.stash.get(
         making_subtest_report_key, False
     ):
-        failed_subtests_count = item.config.stash[failed_subtests_key].pop(
-            report.id, 0
-        )
+        failed_subtests_count = item.config.stash[failed_subtests_key].pop(report.id, 0)
         # Top-level test, fail if it contains failed subtests and it has passed.
         if report.passed and failed_subtests_count > 0:
             report.outcome = "failed"
             suffix = "s" if failed_subtests_count > 1 else ""
-            report.longrepr = (
-                f"contains {failed_subtests_count} failed subtest{suffix}"
-            )
+            report.longrepr = f"contains {failed_subtests_count} failed subtest{suffix}"
     return report
 
 
