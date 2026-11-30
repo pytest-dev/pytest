@@ -1077,7 +1077,7 @@ raise ValueError()
     )
     @pytest.mark.parametrize("style", ["short", "long"])
     def test_repr_traceback_entry_carets_wide_characters(
-        self, importasmod, style: str
+        self, importasmod, style: TracebackStyle
     ) -> None:
         """Carets are aligned by display width: each of these CJK characters
         takes two terminal columns."""
