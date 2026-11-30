@@ -43,6 +43,7 @@ from _pytest._code.source import Source
 from _pytest._io import TerminalWriter
 from _pytest._io.saferepr import safeformat
 from _pytest._io.saferepr import saferepr
+from _pytest._io.wcwidth import wcwidth
 from _pytest.compat import get_real_func
 from _pytest.deprecated import check_ispytest
 from _pytest.pathlib import absolutepath
@@ -985,7 +986,25 @@ class ExceptionInfoFormatter:
                 )
             )
         else:
+            # Like CPython, shorten a highlighted expression spanning many
+            # lines to its first and last lines.
+            elided = range(0)
+            if spans:
+                first, last = min(spans), max(spans)
+                if last - first > 2:
+                    elided = range(first + 1, last)
             for index, line in enumerate(source.lines):
+                if index in elided:
+                    if index == elided.start:
+                        # Indent the marker like the expression's first line.
+                        first_line = source.lines[first]
+                        code_indent = len(first_line) - len(first_line.lstrip())
+                        lines.append(
+                            space_prefix
+                            + " " * code_indent
+                            + f"...<{len(elided)} lines>..."
+                        )
+                    continue
                 if index == line_index:
                     lines.append(self.flow_marker + "   " + line)
                 else:
@@ -1072,7 +1091,11 @@ class ExceptionInfoFormatter:
         removed_indent = (len(raw_line) - len(raw_line.lstrip())) - (
             len(line) - len(line.lstrip())
         )
-        return ["    " + " " * (start - removed_indent) + "^" * (end - start)]
+        # Count terminal columns, not characters: wide characters such as
+        # CJK ones take two columns.
+        padding = _display_width(line[: start - removed_indent])
+        num_carets = _display_width(raw_line[start:end])
+        return ["    " + " " * padding + "^" * num_carets]
 
     def get_exconly(
         self,
@@ -1636,6 +1659,18 @@ def getfslineno(obj: object) -> tuple[str | Path, int]:
         return fspath, lineno
 
     return code.path, code.firstlineno
+
+
+def _display_width(text: str) -> int:
+    """Return the number of terminal columns ``text`` takes.
+
+    Non-printable characters, such as tabs, count as one column.
+    """
+    width = 0
+    for c in text:
+        char_width = wcwidth(c)
+        width += 1 if char_width < 0 else char_width
+    return width
 
 
 def _byte_offset_to_character_offset(str, offset):

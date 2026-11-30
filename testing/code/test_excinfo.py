@@ -975,9 +975,7 @@ raise ValueError()
             def entry():
                 x = 1
                 result = foo(
-                    1,
-
-                    2,
+                    1, 2,
                 ) + x
         """
         )
@@ -991,11 +989,8 @@ raise ValueError()
             "        x = 1",
             ">       result = foo(",
             "                 ^^^^",
-            "            1,",
-            "            ^^",
-            "    ",
-            "            2,",
-            "            ^^",
+            "            1, 2,",
+            "            ^^^^^",
             "        ) + x",
             "        ^",
         ]
@@ -1005,6 +1000,112 @@ raise ValueError()
             "    result = foo(",
             "             ^^^^",
         ]
+
+    @pytest.mark.skipif(
+        "sys.version_info < (3,11)",
+        reason="Column level traceback info added in python 3.11",
+    )
+    def test_repr_traceback_entry_carets_multiline_blank_line(
+        self, importasmod
+    ) -> None:
+        """A blank line inside the expression gets no carets."""
+        mod = importasmod(
+            """
+            def foo(a, b):
+                raise ValueError
+            def entry():
+                result = foo(1,
+
+                    2) + 1
+        """
+        )
+        with pytest.raises(ValueError) as excinfo:
+            mod.entry()
+        entry = excinfo.traceback[-2]
+
+        reprtb = ExceptionInfoFormatter(style="long").repr_traceback_entry(entry)
+        assert reprtb.lines == [
+            "    def entry():",
+            ">       result = foo(1,",
+            "                 ^^^^^^",
+            "    ",
+            "            2) + 1",
+            "            ^^",
+        ]
+
+    @pytest.mark.skipif(
+        "sys.version_info < (3,11)",
+        reason="Column level traceback info added in python 3.11",
+    )
+    def test_repr_traceback_entry_carets_multiline_elided(self, importasmod) -> None:
+        """Like CPython, a long expression is shortened to its first and last
+        lines; the lines of the statement around it are all shown."""
+        mod = importasmod(
+            """
+            def foo(*args):
+                raise ValueError
+            def entry():
+                r = 0 + foo(
+                    1,
+                    2,
+                    3,
+                    4,
+                    5,
+                    6,
+                    7,
+                    8,
+                ) + 0
+        """
+        )
+        with pytest.raises(ValueError) as excinfo:
+            mod.entry()
+        entry = excinfo.traceback[-2]
+
+        reprtb = ExceptionInfoFormatter(style="long").repr_traceback_entry(entry)
+        assert reprtb.lines == [
+            "    def entry():",
+            ">       r = 0 + foo(",
+            "                ^^^^",
+            "        ...<8 lines>...",
+            "        ) + 0",
+            "        ^",
+        ]
+
+    @pytest.mark.skipif(
+        "sys.version_info < (3,11)",
+        reason="Column level traceback info added in python 3.11",
+    )
+    @pytest.mark.parametrize("style", ["short", "long"])
+    def test_repr_traceback_entry_carets_wide_characters(
+        self, importasmod, style: str
+    ) -> None:
+        """Carets are aligned by display width: each of these CJK characters
+        takes two terminal columns."""
+        mod = importasmod(
+            """
+            def foo(a):
+                raise ValueError
+            def entry():
+                r = "日本語" + foo(1)
+        """
+        )
+        with pytest.raises(ValueError) as excinfo:
+            mod.entry()
+        p = ExceptionInfoFormatter(style=style)
+        reprtb = p.repr_traceback_entry(excinfo.traceback[-2])
+        # `r = "日本語" + ` is 12 characters but 15 columns wide.
+        indent = {"short": 4, "long": 8}[style]
+        assert reprtb.lines[-1] == " " * (indent + 15) + "^^^^^^"
+
+    def test_display_width(self) -> None:
+        from _pytest._code.code import _display_width
+
+        assert _display_width("abc") == 3
+        assert _display_width("日本語") == 6
+        # Combining characters take no column.
+        assert _display_width("é") == 1
+        # Non-printable characters, like tabs, count as one column.
+        assert _display_width("\t") == 1
 
     @pytest.mark.skipif(
         "sys.version_info < (3,11)",
