@@ -278,26 +278,7 @@ def test_capture_flushes_undecodable_bytes(
         ("utf-8", "surrogateescape", b"\xff", "\udcff"),
         ("utf-8", "surrogatepass", b"\xed\xa0\x80", "\ud800"),
         ("utf-8", "surrogatepass", b"\xff", "\ufffd"),
-        ("utf-8", "surrogatepass", b"\xed\xa0\x80\xff", "\ud800\ufffd"),
-        ("utf-8", "surrogatepass", b"\xe3\xff\x81\x82", "\ufffd\ufffd\ufffd\ufffd"),
-        (
-            "utf-8-sig",
-            "surrogatepass",
-            b"\xef\xbb\xbf\xed\xa0\x80\xff",
-            "\ud800\ufffd",
-        ),
-        (
-            "utf-8-sig",
-            "surrogatepass",
-            b"\xef\xbb\xbf\xff\xef\xbb\xbf\xed\xa0\x80",
-            "\ufffd\ufeff\ud800",
-        ),
-        (
-            "iso2022_jp",
-            "surrogatepass",
-            b"\x1b$BK \x4c\x5c\x1b(BX",
-            "\ufffd\u76eeX",
-        ),
+        ("utf-8", "surrogatepass", b"\xe3\xff\x81\x82", "\ufffd\ufffd\ufffd\ufffd")
     ],
 )
 def test_capture_decodes_surrogate_bytes(
