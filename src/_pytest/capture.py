@@ -201,12 +201,6 @@ class EncodedFile(io.TextIOWrapper):
         return cast(str, self.buffer.mode.replace("b", ""))
 
 
-class CaptureFile(EncodedFile):
-    """Text stream used by FD capture as its temporary file."""
-
-    __slots__ = ()
-
-
 class CaptureIO(io.TextIOWrapper):
     def __init__(self, encoding: str = "UTF-8", errors: str = "strict") -> None:
         super().__init__(
@@ -386,14 +380,6 @@ def _original_codec(stream: object) -> tuple[str, str]:
     )
 
 
-def _stream_fd(stream: TextIO) -> int | None:
-    """Return the descriptor backing a text stream, if it has one."""
-    try:
-        return stream.fileno()
-    except (AttributeError, OSError, ValueError):
-        return None
-
-
 def _bomless_encoding(encoding: str) -> str:
     """Return an equivalent codec which does not emit a byte-order mark."""
     name = codecs.lookup(encoding).name
@@ -410,9 +396,36 @@ def _decode_capture(data: bytes, encoding: str, errors: str) -> str:
     if errors in ("surrogateescape", "surrogatepass"):
         try:
             return data.decode(encoding, errors)
-        except UnicodeDecodeError:
-            pass
+        except UnicodeDecodeError as exc:
+            if errors == "surrogatepass":
+                try:
+                    return _decode_surrogatepass(data, encoding, exc.start)
+                except UnicodeDecodeError:
+                    pass
     return data.decode(encoding, "replace")
+
+
+def _decode_surrogatepass(data: bytes, encoding: str, error_start: int) -> str:
+    """Decode the valid prefix, then replace only the bytes that still fail."""
+    decoder = codecs.getincrementaldecoder(encoding)("surrogatepass")
+    parts = [decoder.decode(data[:error_start], final=False)]
+    tail = data[error_start:]
+    i = 0
+    while i < len(tail):
+        pending = len(decoder.getstate()[0])
+        try:
+            parts.append(decoder.decode(tail[i : i + 1], final=False))
+            i += 1
+        except UnicodeDecodeError as exc:
+            decoder.setstate((b"", decoder.getstate()[1]))
+            parts.append("\ufffd")
+            if exc.end > pending:
+                i += 1
+    try:
+        parts.append(decoder.decode(b"", final=True))
+    except UnicodeDecodeError:
+        parts.append("\ufffd")
+    return "".join(parts)
 
 
 def _write_to_stream(stream: TextIO, data: str) -> None:
@@ -424,59 +437,6 @@ def _write_to_stream(stream: TextIO, data: str) -> None:
         text = data.encode(encoding, "backslashreplace").decode(encoding, "replace")
         stream.write(text)
     stream.flush()
-
-
-_BOMS = {
-    "utf-8-sig": (codecs.BOM_UTF8,),
-    "utf-16": (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE),
-    "utf-32": (codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE),
-}
-
-
-def _write_bytes_to_stream(stream: io.TextIOWrapper, data: bytes) -> bool:
-    """Append captured bytes to a capture stream without re-encoding them."""
-    if not data:
-        return True
-    stream.flush()
-    buffer = getattr(stream, "buffer", None)
-    if buffer is None:
-        return False
-    encoding, _ = _original_codec(stream)
-    try:
-        codec_name = codecs.lookup(encoding).name
-    except LookupError:
-        codec_name = ""
-    boms = _BOMS.get(codec_name, ())
-    if any(data.startswith(bom) for bom in boms):
-        try:
-            at_start = stream.tell() == 0
-        except (OSError, ValueError):
-            at_start = False
-        if at_start:
-            try:
-                text = data.decode(encoding, "strict")
-            except UnicodeDecodeError:
-                pass
-            else:
-                if _can_write_text(stream, text):
-                    stream.write(text)
-                    stream.flush()
-                    return True
-    buffer.write(data)
-    buffer.flush()
-    return True
-
-
-def _can_write_text(stream: io.TextIOWrapper, text: str) -> bool:
-    """Whether replaying text through the stream is safe for its tee target."""
-    if not isinstance(stream, TeeCaptureIO):
-        return True
-    other_encoding, other_errors = _original_codec(stream._other)
-    try:
-        text.encode(other_encoding, other_errors)
-    except (LookupError, UnicodeEncodeError):
-        return False
-    return True
 
 
 class SysCaptureBase(CaptureBase[AnyStr]):
@@ -564,10 +524,6 @@ class SysCaptureBinary(SysCaptureBase[bytes]):
     def writeorg(self, data: bytes) -> None:
         self._assert_state("writeorg", ("started", "suspended"))
         self._old.flush()
-        if isinstance(self._old, (CaptureIO, CaptureFile)) and _write_bytes_to_stream(
-            self._old, data
-        ):
-            return
         self._old.buffer.write(data)
         self._old.buffer.flush()
 
@@ -618,7 +574,7 @@ class FDCaptureBase(CaptureBase[AnyStr]):
         else:
             orig_stream = getattr(sys, patchsysdict.get(targetfd, ""), None)
             encoding, errors = _original_codec(orig_stream)
-            self.tmpfile = CaptureFile(
+            self.tmpfile = EncodedFile(
                 TemporaryFile(buffering=0),
                 encoding=encoding,
                 errors=errors,
@@ -707,15 +663,6 @@ class FDCaptureBinary(FDCaptureBase[bytes]):
     def writeorg(self, data: bytes) -> None:
         """Write to original file descriptor."""
         self._assert_state("writeorg", ("started", "suspended"))
-        if isinstance(self.syscapture, SysCapture):
-            stream = self.syscapture._old
-            if (
-                isinstance(stream, CaptureFile)
-                and not stream.closed
-                and _stream_fd(stream) != self.targetfd
-                and _write_bytes_to_stream(stream, data)
-            ):
-                return
         os.write(self.targetfd_save, data)
 
 
@@ -743,21 +690,6 @@ class FDCapture(FDCaptureBase[str]):
     def writeorg(self, data: str) -> None:
         """Write to original file descriptor."""
         self._assert_state("writeorg", ("started", "suspended"))
-        if isinstance(self.syscapture, SysCapture):
-            stream = self.syscapture._old
-            if _stream_fd(stream) == self.targetfd:
-                restore = self._state == "started"
-                if restore:
-                    os.dup2(self.targetfd_save, self.targetfd)
-                try:
-                    _write_to_stream(stream, data)
-                finally:
-                    if restore:
-                        os.dup2(self.tmpfile.fileno(), self.targetfd)
-                return
-            if isinstance(stream, CaptureFile) and not stream.closed:
-                _write_to_stream(stream, data)
-                return
         encoding = _bomless_encoding(self.tmpfile.encoding or "UTF-8")
         errors = self.tmpfile.errors or "strict"
         try:

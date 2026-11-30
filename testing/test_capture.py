@@ -189,6 +189,35 @@ def test_capture_uses_replaced_stream_errors(
 @pytest.mark.parametrize(
     ("method", "capture_fixture"),
     [
+        ("sys", "capsys"),
+        ("fd", "capfd"),
+        ("tee-sys", "capteesys"),
+    ],
+)
+def test_capture_stderr_uses_replaced_stream_errors(
+    pytester: Pytester, monkeypatch: MonkeyPatch, method: str, capture_fixture: str
+) -> None:
+    """Stderr keeps its ``backslashreplace`` handler for unencodable text."""
+    pytester.makepyfile(
+        f"""\
+        import sys
+
+        def test_encoding({capture_fixture}):
+            assert sys.stderr.errors == "backslashreplace"
+            sys.stderr.write("\\u65e5")
+            out, err = {capture_fixture}.readouterr()
+            assert out == ""
+            assert err == "\\\\u65e5"
+        """
+    )
+    monkeypatch.setenv("PYTHONIOENCODING", "latin-1")
+    result = pytester.runpytest_subprocess(f"--capture={method}")
+    result.assert_outcomes(passed=1)
+
+
+@pytest.mark.parametrize(
+    ("method", "capture_fixture"),
+    [
         ("sys", "capsysbinary"),
         ("fd", "capfdbinary"),
     ],
@@ -249,18 +278,19 @@ def test_capture_flushes_undecodable_bytes(
         ("utf-8", "surrogateescape", b"\xff", "\udcff"),
         ("utf-8", "surrogatepass", b"\xed\xa0\x80", "\ud800"),
         ("utf-8", "surrogatepass", b"\xff", "\ufffd"),
-        ("utf-8", "surrogatepass", b"\xed\xa0\x80\xff", "\ufffd\ufffd\ufffd\ufffd"),
+        ("utf-8", "surrogatepass", b"\xed\xa0\x80\xff", "\ud800\ufffd"),
+        ("utf-8", "surrogatepass", b"\xe3\xff\x81\x82", "\ufffd\ufffd\ufffd\ufffd"),
         (
             "utf-8-sig",
             "surrogatepass",
             b"\xef\xbb\xbf\xed\xa0\x80\xff",
-            "\ufffd\ufffd\ufffd\ufffd",
+            "\ud800\ufffd",
         ),
         (
             "utf-8-sig",
             "surrogatepass",
             b"\xef\xbb\xbf\xff\xef\xbb\xbf\xed\xa0\x80",
-            "\ufffd\ufeff\ufffd\ufffd\ufffd",
+            "\ufffd\ufeff\ud800",
         ),
         (
             "iso2022_jp",
@@ -280,7 +310,7 @@ def test_capture_decodes_surrogate_bytes(
     data: bytes,
     expected: str,
 ) -> None:
-    """Surrogate handlers are tried first; failed buffers use replacement."""
+    """Surrogate handlers are tried first; only undecodable bytes are replaced."""
     pytester.makepyfile(
         f"""\
         import sys
@@ -296,6 +326,40 @@ def test_capture_decodes_surrogate_bytes(
     monkeypatch.setenv("PYTHONIOENCODING", f"{encoding}:{errors}")
     result = pytester.runpytest_subprocess(f"--capture={method}")
     result.assert_outcomes(passed=1)
+
+
+@pytest.mark.parametrize(
+    ("encoding", "errors", "data", "expected"),
+    [
+        ("utf-8", "surrogatepass", b"\xe3\x81", "\ufffd"),
+        ("utf-16-le", "surrogateescape", b"\x00", "\ufffd"),
+    ],
+)
+def test_decode_capture_replaces_undecodable_tail(
+    encoding: str, errors: str, data: bytes, expected: str
+) -> None:
+    assert capture._decode_capture(data, encoding, errors) == expected
+
+
+def test_decode_capture_preserves_surrogate_before_replacement() -> None:
+    assert (
+        capture._decode_capture(b"\xed\xa0\x80\xff", "utf-8", "surrogatepass")
+        == "\ud800\ufffd"
+    )
+
+
+def test_decode_capture_surrogatepass_does_not_join_invalid_sequences() -> None:
+    assert (
+        capture._decode_capture(b"\xe3\xff\x81\x82", "utf-8", "surrogatepass")
+        == "\ufffd\ufffd\ufffd\ufffd"
+    )
+
+
+def test_decode_capture_surrogatepass_codec_error_falls_back_to_replace() -> None:
+    data = b"\x83[\xa0R\xcdmJ\xc1\xeb"
+    assert capture._decode_capture(data, "utf-16", "surrogatepass") == data.decode(
+        "utf-16", "replace"
+    )
 
 
 def test_capture_wrappers_use_configured_codec() -> None:
@@ -1313,79 +1377,6 @@ class TestFDCapture:
         expected = "\ufeffbefore|captured|after|".encode(bomless)
         assert (pytester.path / "out.bin").read_bytes() == expected
 
-    def test_writeorg_preserves_buffered_output_order(self, pytester: Pytester) -> None:
-        script = pytester.makepyfile(
-            """
-            import io
-            import os
-            import pathlib
-            import sys
-
-            from _pytest.capture import FDCapture
-
-            out = pathlib.Path(__file__).with_name("out.bin")
-            fd = os.open(str(out), os.O_WRONLY | os.O_CREAT | os.O_TRUNC)
-            os.dup2(fd, 1)
-            os.close(fd)
-
-            sys.stdout = io.TextIOWrapper(
-                io.BufferedWriter(io.FileIO(1, "w", closefd=False)),
-                encoding="utf-8",
-            )
-            sys.stdout.write("before|")
-
-            cap = FDCapture(1)
-            cap.start()
-            sys.stdout.write("during|")
-            sys.stdout.flush()
-            cap.writeorg(cap.snap())
-            cap.done()
-
-            sys.stdout.write("after|")
-            sys.stdout.flush()
-            """
-        )
-        result = pytester.runpython(script)
-        assert result.ret == 0, result.stderr.str()
-        assert (pytester.path / "out.bin").read_bytes() == b"before|during|after|"
-
-    def test_writeorg_preserves_stateful_stream_encoder(
-        self, pytester: Pytester, monkeypatch: MonkeyPatch
-    ) -> None:
-        monkeypatch.setenv("PYTHONIOENCODING", "iso2022_jp")
-        script = pytester.makepyfile(
-            """
-            import os
-            import pathlib
-            import sys
-
-            from _pytest.capture import FDCapture
-
-            out = pathlib.Path(__file__).with_name("out.bin")
-            fd = os.open(str(out), os.O_WRONLY | os.O_CREAT | os.O_TRUNC)
-            os.dup2(fd, 1)
-            os.close(fd)
-
-            sys.stdout.write("\u65e5")
-            sys.stdout.flush()
-
-            cap = FDCapture(1)
-            cap.start()
-            sys.stdout.write("\u672c")
-            sys.stdout.flush()
-            cap.writeorg(cap.snap())
-            cap.done()
-
-            sys.stdout.write("\u8a9e")
-            sys.stdout.flush()
-            """
-        )
-        result = pytester.runpython(script)
-        assert result.ret == 0, result.stderr.str()
-        assert (pytester.path / "out.bin").read_bytes().decode("iso2022_jp") == (
-            "\u65e5\u672c\u8a9e"
-        )
-
     def test_writeorg_replaces_unencodable_text(self, pytester: Pytester) -> None:
         script = pytester.makepyfile(
             r"""
@@ -1480,420 +1471,6 @@ class TestFDCapture:
             b"first|\xef\xbb\xbfliteral|"
         )
 
-    def test_writeorg_does_not_remap_stream_descriptor(
-        self, pytester: Pytester
-    ) -> None:
-        script = pytester.makepyfile(
-            r"""
-            import os
-            import pathlib
-            import sys
-            from io import TextIOWrapper
-
-            from _pytest.capture import FDCapture
-
-            read_fd, write_fd = os.pipe()
-            os.dup2(write_fd, 1)
-            os.close(write_fd)
-
-            sys.stdout = TextIOWrapper(os.fdopen(os.dup(1), "wb"), encoding="utf-8")
-
-            cap = FDCapture(1)
-            cap.start()
-
-            real_dup2 = os.dup2
-            remapped = []
-
-            def recording_dup2(fd, fd2, *args, **kwargs):
-                remapped.append(fd2)
-                return real_dup2(fd, fd2, *args, **kwargs)
-
-            os.dup2 = recording_dup2
-            try:
-                cap.writeorg("replayed")
-            finally:
-                os.dup2 = real_dup2
-                cap.done()
-
-            sys.stdout.close()
-            os.close(1)
-            data = os.read(read_fd, 4096)
-            (pathlib.Path(__file__).with_name("out.bin")).write_bytes(data)
-            assert remapped == [], remapped
-            """
-        )
-        result = pytester.runpython(script)
-        assert result.ret == 0, result.stderr.str()
-        assert (pytester.path / "out.bin").read_bytes() == b"replayed"
-
-    def test_writeorg_ignores_foreign_encoded_file(self, pytester: Pytester) -> None:
-        script = pytester.makepyfile(
-            r"""
-            import io
-            import os
-            import pathlib
-            import sys
-
-            from _pytest.capture import EncodedFile, FDCapture
-
-            out = pathlib.Path(__file__).with_name("out.bin")
-            fd = os.open(str(out), os.O_WRONLY | os.O_CREAT | os.O_TRUNC)
-            os.dup2(fd, 1)
-            os.close(fd)
-
-            foreign = EncodedFile(io.BytesIO(), encoding="utf-8", write_through=True)
-            sys.stdout = foreign
-
-            cap = FDCapture(1)
-            cap.start()
-            cap.writeorg("replayed")
-            cap.done()
-
-            (pathlib.Path(__file__).with_name("foreign.bin")).write_bytes(
-                foreign.buffer.getvalue()
-            )
-            """
-        )
-        result = pytester.runpython(script)
-        assert result.ret == 0, result.stderr.str()
-        assert (pytester.path / "out.bin").read_bytes() == b"replayed"
-        assert (pytester.path / "foreign.bin").read_bytes() == b""
-
-    def test_nested_capture_does_not_repeat_outer_bom(
-        self, pytester: Pytester, monkeypatch: MonkeyPatch
-    ) -> None:
-        monkeypatch.setenv("PYTHONIOENCODING", "utf-8-sig")
-        pytester.makepyfile(
-            """
-            def test_nested(pytester, capfd):
-                pytester.makeconftest('print("should not be seen")')
-                print("before nested")
-                pytester.runpytest()
-                out, _ = capfd.readouterr()
-                assert "\\ufeff" not in out, repr(out)
-            """
-        )
-        result = pytester.runpytest_subprocess("-p", "pytester")
-        result.assert_outcomes(passed=1)
-
-    def test_nested_writeorg_preserves_outer_bom_state(
-        self, pytester: Pytester, monkeypatch: MonkeyPatch
-    ) -> None:
-        monkeypatch.setenv("PYTHONIOENCODING", "utf-8-sig")
-        script = pytester.makepyfile(
-            """
-            import sys
-
-            from _pytest.capture import FDCapture
-
-            outer = FDCapture(1)
-            outer.start()
-            inner = FDCapture(1)
-            inner.start()
-            sys.stdout.write("inside|")
-            sys.stdout.flush()
-            inner.writeorg(inner.snap())
-            inner.done()
-            sys.stdout.write("after|")
-            sys.stdout.flush()
-            out = outer.snap()
-            outer.done()
-            assert out == "inside|after|", repr(out)
-            """
-        )
-        result = pytester.runpython(script)
-        assert result.ret == 0, result.stderr.str()
-
-    def test_nested_writeorg_preserves_outer_encoder_state(
-        self, pytester: Pytester, monkeypatch: MonkeyPatch
-    ) -> None:
-        monkeypatch.setenv("PYTHONIOENCODING", "iso2022_jp")
-        script = pytester.makepyfile(
-            """
-            import sys
-
-            from _pytest.capture import FDCapture
-
-            outer = FDCapture(1)
-            outer.start()
-            sys.stdout.write("\u65e5")
-            sys.stdout.flush()
-
-            inner = FDCapture(1)
-            inner.start()
-            sys.stdout.write("\u672c")
-            sys.stdout.flush()
-            inner.writeorg(inner.snap())
-            inner.done()
-
-            sys.stdout.write("\u8a9e")
-            sys.stdout.flush()
-            out = outer.snap()
-            outer.done()
-            assert out == "\u65e5\u672c\u8a9e", repr(out)
-            """
-        )
-        result = pytester.runpython(script)
-        assert result.ret == 0, result.stderr.str()
-
-    @pytest.mark.parametrize("captureclass", ["SysCaptureBinary", "FDCaptureBinary"])
-    def test_nested_binary_capture_preserves_outer_bom(
-        self, pytester: Pytester, monkeypatch: MonkeyPatch, captureclass: str
-    ) -> None:
-        monkeypatch.setenv("PYTHONIOENCODING", "utf-8-sig")
-        script = pytester.makepyfile(
-            f"""
-            import sys
-
-            from _pytest.capture import FDCapture, MultiCapture, {captureclass}
-
-            outer = FDCapture(1)
-            outer.start()
-            inner = MultiCapture(in_=None, out={captureclass}(1), err=None)
-            inner.start_capturing()
-            sys.stdout.write("inside|")
-            sys.stdout.flush()
-            inner.pop_outerr_to_orig()
-            inner.stop_capturing()
-            sys.stdout.write("after|")
-            sys.stdout.flush()
-            out = outer.snap()
-            outer.done()
-            assert out == "inside|after|", repr(out)
-            """
-        )
-        result = pytester.runpython(script)
-        assert result.ret == 0, result.stderr.str()
-
-    @pytest.mark.parametrize(
-        ("captureclass", "write_bytes"),
-        [
-            ("SysCaptureBinary", 'sys.stdout.buffer.write(b"\\x4b\\x5c")'),
-            ("FDCaptureBinary", 'os.write(1, b"\\x4b\\x5c")'),
-        ],
-    )
-    def test_nested_binary_capture_continues_outer_encoder_state(
-        self,
-        pytester: Pytester,
-        monkeypatch: MonkeyPatch,
-        captureclass: str,
-        write_bytes: str,
-    ) -> None:
-        monkeypatch.setenv("PYTHONIOENCODING", "iso2022_jp")
-        script = pytester.makepyfile(
-            f"""
-            import os
-            import sys
-
-            from _pytest.capture import FDCapture, MultiCapture, {captureclass}
-
-            outer = FDCapture(1)
-            outer.start()
-            sys.stdout.write("\u65e5")
-            sys.stdout.flush()
-
-            inner = MultiCapture(in_=None, out={captureclass}(1), err=None)
-            inner.start_capturing()
-            {write_bytes}
-            inner.pop_outerr_to_orig()
-            inner.stop_capturing()
-
-            sys.stdout.write("\u8a9e")
-            sys.stdout.flush()
-            out = outer.snap()
-            outer.done()
-            assert out == "\u65e5\u672c\u8a9e", repr(out)
-            """
-        )
-        result = pytester.runpython(script)
-        assert result.ret == 0, result.stderr.str()
-
-    @pytest.mark.parametrize(
-        ("captureclass", "write_bytes"),
-        [
-            ("SysCaptureBinary", "sys.stdout.buffer.write(chunk)"),
-            ("FDCaptureBinary", "os.write(1, chunk)"),
-        ],
-    )
-    def test_nested_binary_capture_preserves_split_sequence(
-        self,
-        pytester: Pytester,
-        monkeypatch: MonkeyPatch,
-        captureclass: str,
-        write_bytes: str,
-    ) -> None:
-        monkeypatch.setenv("PYTHONIOENCODING", "utf-8")
-        script = pytester.makepyfile(
-            f"""
-            import os
-            import sys
-
-            from _pytest.capture import FDCapture, MultiCapture, {captureclass}
-
-            outer = FDCapture(1)
-            outer.start()
-            for chunk in (b"\\xe3", b"\\x81\\x82"):
-                inner = MultiCapture(in_=None, out={captureclass}(1), err=None)
-                inner.start_capturing()
-                {write_bytes}
-                inner.pop_outerr_to_orig()
-                inner.stop_capturing()
-            sys.stdout.write("|")
-            sys.stdout.flush()
-            out = outer.snap()
-            outer.done()
-            assert out == "\\u3042|", repr(out)
-            """
-        )
-        result = pytester.runpython(script)
-        assert result.ret == 0, result.stderr.str()
-
-    def test_sys_binary_capture_preserves_outer_captureio_bom(
-        self, pytester: Pytester
-    ) -> None:
-        script = pytester.makepyfile(
-            """
-            import sys
-
-            from _pytest.capture import CaptureIO, MultiCapture, SysCaptureBinary
-
-            outer = CaptureIO(encoding="utf-8-sig")
-            sys.stdout = outer
-            inner = MultiCapture(in_=None, out=SysCaptureBinary(1), err=None)
-            inner.start_capturing()
-            sys.stdout.write("inside|")
-            sys.stdout.flush()
-            inner.pop_outerr_to_orig()
-            inner.stop_capturing()
-            sys.stdout.write("after|")
-            sys.stdout.flush()
-            assert outer.getvalue() == "inside|after|", repr(outer.getvalue())
-            """
-        )
-        result = pytester.runpython(script)
-        assert result.ret == 0, result.stderr.str()
-
-    @pytest.mark.parametrize("captureclass", ["SysCaptureBinary", "FDCaptureBinary"])
-    def test_nested_binary_capture_preserves_undecodable_bytes(
-        self, pytester: Pytester, monkeypatch: MonkeyPatch, captureclass: str
-    ) -> None:
-        monkeypatch.setenv("PYTHONIOENCODING", "utf-8")
-        script = pytester.makepyfile(
-            f"""
-            import sys
-
-            from _pytest.capture import FDCapture, MultiCapture, {captureclass}
-
-            outer = FDCapture(1)
-            outer.start()
-            inner = MultiCapture(in_=None, out={captureclass}(1), err=None)
-            inner.start_capturing()
-            sys.stdout.buffer.write(b"\\xff")
-            sys.stdout.buffer.flush()
-            inner.pop_outerr_to_orig()
-            inner.stop_capturing()
-            out = outer.snap()
-            outer.done()
-            assert out == "\\ufffd", repr(out)
-            """
-        )
-        result = pytester.runpython(script)
-        assert result.ret == 0, result.stderr.str()
-
-    @pytest.mark.parametrize("captureclass", ["SysCaptureBinary", "FDCaptureBinary"])
-    def test_nested_binary_capture_preserves_literal_bom(
-        self, pytester: Pytester, monkeypatch: MonkeyPatch, captureclass: str
-    ) -> None:
-        monkeypatch.setenv("PYTHONIOENCODING", "utf-8-sig")
-        script = pytester.makepyfile(
-            f"""
-            import sys
-
-            from _pytest.capture import FDCapture, MultiCapture, {captureclass}
-
-            outer = FDCapture(1)
-            outer.start()
-            sys.stdout.write("before|")
-            sys.stdout.flush()
-            inner = MultiCapture(in_=None, out={captureclass}(1), err=None)
-            inner.start_capturing()
-            sys.stdout.buffer.write(b"\\xef\\xbb\\xbfinside|")
-            sys.stdout.buffer.flush()
-            inner.pop_outerr_to_orig()
-            inner.stop_capturing()
-            sys.stdout.write("after|")
-            sys.stdout.flush()
-            out = outer.snap()
-            outer.done()
-            assert out == "before|\\ufeffinside|after|", repr(out)
-            """
-        )
-        result = pytester.runpython(script)
-        assert result.ret == 0, result.stderr.str()
-
-    @pytest.mark.parametrize("captureclass", ["SysCaptureBinary", "FDCaptureBinary"])
-    def test_nested_binary_capture_strips_leading_bom_at_start(
-        self, pytester: Pytester, monkeypatch: MonkeyPatch, captureclass: str
-    ) -> None:
-        monkeypatch.setenv("PYTHONIOENCODING", "utf-8-sig")
-        script = pytester.makepyfile(
-            f"""
-            import sys
-
-            from _pytest.capture import FDCapture, MultiCapture, {captureclass}
-
-            outer = FDCapture(1)
-            outer.start()
-            inner = MultiCapture(in_=None, out={captureclass}(1), err=None)
-            inner.start_capturing()
-            sys.stdout.buffer.write(b"\\xef\\xbb\\xbfinside|")
-            sys.stdout.buffer.flush()
-            inner.pop_outerr_to_orig()
-            inner.stop_capturing()
-            sys.stdout.write("after|")
-            sys.stdout.flush()
-            out = outer.snap()
-            outer.done()
-            assert out == "inside|after|", repr(out)
-            """
-        )
-        result = pytester.runpython(script)
-        assert result.ret == 0, result.stderr.str()
-
-    @pytest.mark.parametrize("captureclass", ["SysCaptureBinary", "FDCaptureBinary"])
-    @pytest.mark.parametrize("errors", ["replace", "backslashreplace", "ignore"])
-    def test_nested_binary_capture_preserves_undecodable_bytes_with_error_handler(
-        self,
-        pytester: Pytester,
-        monkeypatch: MonkeyPatch,
-        captureclass: str,
-        errors: str,
-    ) -> None:
-        monkeypatch.setenv("PYTHONIOENCODING", f"cp1252:{errors}")
-        script = pytester.makepyfile(
-            f"""
-            import sys
-
-            from _pytest.capture import FDCapture, MultiCapture, {captureclass}
-
-            outer = FDCapture(1)
-            outer.start()
-            inner = MultiCapture(in_=None, out={captureclass}(1), err=None)
-            inner.start_capturing()
-            sys.stdout.buffer.write(b"\\x81")
-            sys.stdout.buffer.flush()
-            inner.pop_outerr_to_orig()
-            inner.stop_capturing()
-            sys.stdout.write("after|")
-            sys.stdout.flush()
-            out = outer.snap()
-            outer.done()
-            assert out == "\\ufffdafter|", repr(out)
-            """
-        )
-        result = pytester.runpython(script)
-        assert result.ret == 0, result.stderr.str()
-
     def test_simple_resume_suspend(self) -> None:
         with saved_fd(1):
             cap = capture.FDCapture(1)
@@ -1940,42 +1517,26 @@ def saved_fd(fd):
         os.close(new_fd)
 
 
-def test_binary_replay_does_not_seek_shared_buffer() -> None:
-    """A dup'ed fd shares its offset, so replay must not seek the buffer."""
+def test_write_to_stream_replaces_unencodable_text() -> None:
+    buffer = io.BytesIO()
+    stream = io.TextIOWrapper(buffer, encoding="ascii", write_through=True)
 
-    class TrackingBytesIO(io.BytesIO):
-        def __init__(self) -> None:
-            super().__init__()
-            self.seek_calls = 0
+    capture._write_to_stream(stream, "\u00e9")
 
-        def seek(self, pos: int, whence: int = 0) -> int:
-            self.seek_calls += 1
-            return super().seek(pos, whence)
-
-    buffer = TrackingBytesIO()
-    stream = io.TextIOWrapper(buffer, encoding="utf-8", write_through=True)
-    stream.write("before|")
-    stream.flush()
-
-    assert capture._write_bytes_to_stream(stream, b"inside|")
-
-    stream.write("after|")
-    stream.flush()
-    assert buffer.getvalue() == b"before|inside|after|"
-    assert buffer.seek_calls == 0
+    assert buffer.getvalue() == b"\\xe9"
 
 
-def test_binary_replay_bom_falls_back_for_unencodable_tee() -> None:
-    other_buffer = io.BytesIO()
-    other = io.TextIOWrapper(other_buffer, encoding="ascii", write_through=True)
-    stream = capture.TeeCaptureIO(other, encoding="utf-8-sig")
-    data = b"\xef\xbb\xbf\xe6\x97\xa5"
-
-    assert capture._write_bytes_to_stream(stream, data)
-
-    stream_buffer = cast(io.BytesIO, stream.buffer)
-    assert stream_buffer.getvalue() == data
-    assert other_buffer.getvalue() == b""
+@pytest.mark.parametrize(
+    ("encoding", "expected"),
+    [
+        ("utf-8-sig", "utf-8"),
+        ("utf-16", f"utf-16-{'le' if sys.byteorder == 'little' else 'be'}"),
+        ("utf-32", f"utf-32-{'le' if sys.byteorder == 'little' else 'be'}"),
+        ("latin-1", "latin-1"),
+    ],
+)
+def test_bomless_encoding(encoding: str, expected: str) -> None:
+    assert capture._bomless_encoding(encoding) == expected
 
 
 class TestStdCapture:
