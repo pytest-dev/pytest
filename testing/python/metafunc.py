@@ -437,6 +437,32 @@ class TestMetafunc:
                 IdMaker([], [], None, None, None, None)._idval(val, "a", 6) == expected
             )
 
+    def test_bytes_idval_with_config(self, pytester: Pytester) -> None:
+        """Bytes IDs are still escaped when test ID escaping is disabled (#15473)."""
+        option = "disable_test_id_escaping_and_forfeit_all_rights_to_community_support"
+        config = _IdMakerConfig({option: True})
+        assert (
+            IdMaker([], [], None, None, config, None)._idval(b"\xff", "v", 0)
+            == r"\xff"
+        )
+        pytester.makeini(
+            f"""
+            [pytest]
+            {option} = true
+            """
+        )
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.mark.parametrize("v", [b"\\xff", b"ascii"])
+            def test_bytes(v):
+                assert isinstance(v, bytes)
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=2)
+
     def test_class_or_function_idval(self) -> None:
         """Unit test for the expected behavior to obtain ids for parametrized
         values that are classes or functions: their __name__."""
