@@ -1147,3 +1147,220 @@ def test_serialization_xdist(pytester: pytest.Pytester) -> None:  # pragma: no c
     pytester.syspathinsert()
     result = pytester.runpytest("-n1", "-pxdist.plugin")
     result.assert_outcomes(passed=2)
+
+
+@pytest.mark.parametrize(
+    "run_failure_counts",
+    [
+        [1, 0],
+        [0, 1],
+        [2, 0, 1],
+        [0, 1, 0],
+    ],
+)
+def test_subtests_no_leak_across_runtestprotocol(
+    pytester: pytest.Pytester, run_failure_counts: list[int]
+) -> None:
+    """Failed subtest counts must not leak when the same item is re-executed (#15509)."""
+    pytester.makeconftest(
+        f"""
+        import pytest
+        from _pytest.reports import TestReport
+        from _pytest.runner import runtestprotocol
+
+        RUN_FAILURE_COUNTS = {run_failure_counts!r}
+        parent_results = []
+
+        def pytest_runtest_protocol(item, nextitem):
+            ihook = item.ihook
+            ihook.pytest_runtest_logstart(nodeid=item.nodeid, location=item.location)
+            for _ in RUN_FAILURE_COUNTS:
+                runtestprotocol(item, nextitem=nextitem)
+            ihook.pytest_runtest_logfinish(nodeid=item.nodeid, location=item.location)
+            return True
+
+        def pytest_runtest_logreport(report):
+            if report.when == "call" and type(report) is TestReport:
+                parent_results.append((report.outcome, report.longrepr))
+
+        def pytest_sessionfinish(session):
+            expected = [
+                (
+                    "failed" if n else "passed",
+                    f"contains {{n}} failed subtest{{'s' if n > 1 else ''}}" if n else None,
+                )
+                for n in RUN_FAILURE_COUNTS
+            ]
+            assert parent_results == expected, (parent_results, expected)
+        """
+    )
+    pytester.makepyfile(
+        f"""
+        RUN_FAILURE_COUNTS = {run_failure_counts!r}
+        runs = iter(RUN_FAILURE_COUNTS)
+
+        def test_repeated(subtests):
+            failures = next(runs)
+            for i in range(failures):
+                with subtests.test(i=i):
+                    assert False
+            with subtests.test("passing"):
+                pass
+        """
+    )
+    result = pytester.runpytest()
+    assert result.ret != 0 if any(run_failure_counts) else result.ret == 0
+    # pytest_sessionfinish assertion raises and sets ExitCode.INTERNAL_ERROR if mismatched.
+    assert result.ret in (pytest.ExitCode.OK, pytest.ExitCode.TESTS_FAILED)
+
+
+@pytest.mark.parametrize("first_fails", [True, False])
+def test_subtests_no_leak_keep_duplicates(
+    pytester: pytest.Pytester, first_fails: bool
+) -> None:
+    """Failed subtest counts must not leak across --keep-duplicates executions (#15509)."""
+    pytester.makepyfile(
+        test_dup=f"""
+        from pathlib import Path
+
+        COUNTER = Path(__file__).with_name("run_count.txt")
+
+        def test_item(subtests):
+            run_idx = int(COUNTER.read_text(encoding="utf-8")) if COUNTER.exists() else 0
+            COUNTER.write_text(str(run_idx + 1), encoding="utf-8")
+            should_fail = (run_idx == 0) if {first_fails!r} else (run_idx == 1)
+            with subtests.test("sub"):
+                assert not should_fail
+            with subtests.test("always_pass"):
+                pass
+        """
+    )
+    result = pytester.runpytest("--keep-duplicates", "test_dup.py", "test_dup.py")
+    # 1 failed subtest + 1 failed parent + 1 passed parent.
+    result.assert_outcomes(passed=1, failed=2)
+
+
+def test_subtests_parent_outcome_available_in_makereport_and_without_terminal(
+    pytester: pytest.Pytester,
+) -> None:
+    """Parent outcome is updated in pytest_runtest_makereport, independent of terminal/hook order (#15509)."""
+    pytester.makeconftest(
+        """
+        import pytest
+        from _pytest.reports import TestReport
+
+        seen_makereport = []
+        seen_logreport = []
+
+        @pytest.hookimpl(wrapper=True)
+        def pytest_runtest_makereport(item, call):
+            rep = yield
+            if rep.when == "call":
+                seen_makereport.append((rep.outcome, rep.longrepr))
+            return rep
+
+        @pytest.hookimpl(tryfirst=True)
+        def pytest_runtest_logreport(report):
+            if report.when == "call" and type(report) is TestReport:
+                seen_logreport.append((report.outcome, report.longrepr))
+
+        def pytest_sessionfinish(session):
+            assert seen_makereport == [
+                ("failed", seen_makereport[0][1]),
+                ("passed", None),
+                ("failed", "contains 1 failed subtest"),
+            ]
+            assert seen_logreport == [("failed", "contains 1 failed subtest")]
+        """
+    )
+    pytester.makepyfile(
+        """
+        def test_item(subtests):
+            with subtests.test("fail"):
+                assert False
+            with subtests.test("pass"):
+                pass
+        """
+    )
+    xml_path = pytester.path / "junit.xml"
+    result = pytester.runpytest("-p", "no:terminal", f"--junitxml={xml_path}")
+    assert result.ret == pytest.ExitCode.TESTS_FAILED
+    xml_content = xml_path.read_text(encoding="utf-8")
+    assert "contains 1 failed subtest" in xml_content
+
+
+def test_subtests_no_leak_after_skip_xfail_and_teardown(
+    pytester: pytest.Pytester,
+) -> None:
+    """Failed subtest counts are cleared even when parent skips/xfails or subtest fails in teardown."""
+    pytester.makeconftest(
+        """
+        from _pytest.reports import TestReport
+        from _pytest.runner import runtestprotocol
+
+        parent_outcomes = {}
+
+        def pytest_runtest_protocol(item, nextitem):
+            ihook = item.ihook
+            ihook.pytest_runtest_logstart(nodeid=item.nodeid, location=item.location)
+            runtestprotocol(item, nextitem=nextitem)
+            runtestprotocol(item, nextitem=nextitem)
+            ihook.pytest_runtest_logfinish(nodeid=item.nodeid, location=item.location)
+            return True
+
+        def pytest_runtest_logreport(report):
+            if report.when == "call" and type(report) is TestReport:
+                parent_outcomes.setdefault(report.nodeid, []).append(report.outcome)
+
+        def pytest_sessionfinish(session):
+            expected = {
+                "test_skip_after_failed_subtest": ["skipped", "passed"],
+                "test_xfail_after_failed_subtest": ["skipped", "passed"],
+                "test_teardown_failed_subtest": ["passed", "passed"],
+            }
+            actual = {
+                nodeid.split("::")[-1]: outcomes
+                for nodeid, outcomes in parent_outcomes.items()
+            }
+            assert actual == expected, (actual, expected)
+        """
+    )
+    pytester.makepyfile(
+        """
+        import pytest
+
+        skip_runs = iter([True, False])
+        xfail_runs = iter([True, False])
+        teardown_runs = iter([True, False])
+
+        def test_skip_after_failed_subtest(subtests):
+            if next(skip_runs):
+                with subtests.test("fail"):
+                    assert False
+                pytest.skip("parent skipped")
+            with subtests.test("pass"):
+                pass
+
+        def test_xfail_after_failed_subtest(subtests):
+            if next(xfail_runs):
+                with subtests.test("fail"):
+                    assert False
+                pytest.xfail("parent xfailed")
+            with subtests.test("pass"):
+                pass
+
+        @pytest.fixture
+        def teardown_subtest(subtests):
+            fail_teardown = next(teardown_runs)
+            yield
+            if fail_teardown:
+                with subtests.test("teardown fail"):
+                    assert False
+
+        def test_teardown_failed_subtest(teardown_subtest, subtests):
+            with subtests.test("pass"):
+                pass
+        """
+    )
+    result = pytester.runpytest()
+    assert result.ret == pytest.ExitCode.TESTS_FAILED

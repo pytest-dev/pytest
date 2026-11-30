@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
 from collections.abc import Callable
+from collections.abc import Generator
 from collections.abc import Iterator
 from collections.abc import Mapping
 from contextlib import AbstractContextManager
@@ -32,7 +32,7 @@ from _pytest.fixtures import SubRequest
 from _pytest.logging import catching_logs
 from _pytest.logging import LogCaptureHandler
 from _pytest.logging import LoggingPlugin
-from _pytest.nodeid import NodeId
+from _pytest.nodes import Item
 from _pytest.reports import TestReport
 from _pytest.runner import CallInfo
 from _pytest.runner import check_interactive_exception
@@ -248,9 +248,10 @@ class _SubTestContextManager:
             when="call",
             _ispytest=True,
         )
-        report = self.ihook.pytest_runtest_makereport(
-            item=self.request.node, call=call_info
-        )
+        with _making_subtest_report(self.request.node):
+            report = self.ihook.pytest_runtest_makereport(
+                item=self.request.node, call=call_info
+            )
         sub_report = SubtestReport._new(
             report,
             SubtestContext(msg=self.msg, kwargs=self.kwargs),
@@ -259,8 +260,9 @@ class _SubTestContextManager:
         )
 
         if sub_report.failed:
-            failed_subtests = self.config.stash[failed_subtests_key]
-            failed_subtests[self.request.node.id] += 1
+            self.request.node.stash[failed_subtests_key] = (
+                self.request.node.stash.get(failed_subtests_key, 0) + 1
+            )
 
         with self.suspend_capture_ctx():
             self.ihook.pytest_runtest_logreport(report=sub_report)
@@ -348,13 +350,55 @@ def pytest_report_from_serializable(data: dict[str, Any]) -> SubtestReport | Non
     return None
 
 
-# Dict of NodeId -> number of failed subtests.
+# Number of failed subtests for an item.
 # Used to fail top-level tests that passed but contain failed subtests.
-failed_subtests_key = StashKey[defaultdict[NodeId, int]]()
+failed_subtests_key = StashKey[int]()
+
+# Set while creating the base TestReport for a subtest so that
+# pytest_runtest_makereport does not treat it as the parent test report.
+_making_subtest_report_key = StashKey[bool]()
 
 
-def pytest_configure(config: Config) -> None:
-    config.stash[failed_subtests_key] = defaultdict(int)
+@contextmanager
+def _making_subtest_report(item: Item) -> Iterator[None]:
+    prev = item.stash.get(_making_subtest_report_key, False)
+    item.stash[_making_subtest_report_key] = True
+    try:
+        yield
+    finally:
+        if prev:
+            item.stash[_making_subtest_report_key] = True
+        elif _making_subtest_report_key in item.stash:
+            del item.stash[_making_subtest_report_key]
+
+
+def _pop_failed_subtests(item: Item) -> int:
+    count = item.stash.get(failed_subtests_key, 0)
+    if failed_subtests_key in item.stash:
+        del item.stash[failed_subtests_key]
+    return count
+
+
+@hookimpl(wrapper=True)
+def pytest_runtest_makereport(
+    item: Item, call: CallInfo[None]
+) -> Generator[None, TestReport, TestReport]:
+    report = yield
+    if item.stash.get(_making_subtest_report_key, False):
+        return report
+
+    if call.when == "call":
+        failed_subtests_count = _pop_failed_subtests(item)
+        # Top-level test, fail if it contains failed subtests and it has passed.
+        if report.passed and failed_subtests_count > 0:
+            report.outcome = "failed"
+            suffix = "s" if failed_subtests_count > 1 else ""
+            report.longrepr = f"contains {failed_subtests_count} failed subtest{suffix}"
+    elif call.when == "teardown":
+        # Clear any count left over if setup failed/skipped or a subtest failed during teardown.
+        _pop_failed_subtests(item)
+
+    return report
 
 
 @hookimpl(tryfirst=True)
@@ -362,44 +406,35 @@ def pytest_report_teststatus(
     report: TestReport,
     config: Config,
 ) -> tuple[str, str, str | Mapping[str, bool]] | None:
-    if report.when != "call":
+    if report.when != "call" or not isinstance(report, SubtestReport):
         return None
 
     quiet = config.get_verbosity(Config.VERBOSITY_SUBTESTS) == 0
-    if isinstance(report, SubtestReport):
-        outcome = report.outcome
-        description = report._sub_test_description()
+    outcome = report.outcome
+    description = report._sub_test_description()
 
-        if hasattr(report, "wasxfail"):
-            if quiet:
-                return "", "", ""
-            elif outcome == "skipped":
-                # x letter is used for regular xfail, y for subtest xfail
-                return "xfailed", "y", f"SUBXFAIL{description}"
-            # outcome == "passed" in an xfail is only possible via a @pytest.mark.xfail mark, which
-            # is not applicable to a subtest, which only handles pytest.xfail().
-            else:  # pragma: no cover
-                # This should not normally happen, unless some plugin is setting wasxfail without
-                # the correct outcome. Pytest expects the call outcome to be either skipped or
-                # passed in case of xfail.
-                # Let's pass this report to the next hook.
-                return None
-
-        if report.failed:
-            return outcome, "u", f"SUBFAILED{description}"
-        elif quiet:
+    if hasattr(report, "wasxfail"):
+        if quiet:
             return "", "", ""
-        elif report.passed:
-            return f"subtests {outcome}", "u", f"SUBPASSED{description}"
-        elif report.skipped:
-            return outcome, "-", f"SUBSKIPPED{description}"
+        elif outcome == "skipped":
+            # x letter is used for regular xfail, y for subtest xfail
+            return "xfailed", "y", f"SUBXFAIL{description}"
+        # outcome == "passed" in an xfail is only possible via a @pytest.mark.xfail mark, which
+        # is not applicable to a subtest, which only handles pytest.xfail().
+        else:  # pragma: no cover
+            # This should not normally happen, unless some plugin is setting wasxfail without
+            # the correct outcome. Pytest expects the call outcome to be either skipped or
+            # passed in case of xfail.
+            # Let's pass this report to the next hook.
+            return None
 
-    else:
-        failed_subtests_count = config.stash[failed_subtests_key][report.id]
-        # Top-level test, fail if it contains failed subtests and it has passed.
-        if report.passed and failed_subtests_count > 0:
-            report.outcome = "failed"
-            suffix = "s" if failed_subtests_count > 1 else ""
-            report.longrepr = f"contains {failed_subtests_count} failed subtest{suffix}"
+    if report.failed:
+        return outcome, "u", f"SUBFAILED{description}"
+    elif quiet:
+        return "", "", ""
+    elif report.passed:
+        return f"subtests {outcome}", "u", f"SUBPASSED{description}"
+    elif report.skipped:
+        return outcome, "-", f"SUBSKIPPED{description}"
 
     return None
