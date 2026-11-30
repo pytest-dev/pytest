@@ -21,7 +21,7 @@ repos:
     rev: 1.21.0
     hooks:
     -   id: blacken-docs
-        additional_dependencies: [black==25.12.0]
+        additional_dependencies: [black==26.10.1]
 -   repo: https://github.com/codespell-project/codespell
     rev: v2.4.3
     hooks:
