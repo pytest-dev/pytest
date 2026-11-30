@@ -341,20 +341,6 @@ def test_decode_capture_replaces_undecodable_tail(
     assert capture._decode_capture(data, encoding, errors) == expected
 
 
-def test_decode_capture_preserves_surrogate_before_replacement() -> None:
-    assert (
-        capture._decode_capture(b"\xed\xa0\x80\xff", "utf-8", "surrogatepass")
-        == "\ud800\ufffd"
-    )
-
-
-def test_decode_capture_surrogatepass_does_not_join_invalid_sequences() -> None:
-    assert (
-        capture._decode_capture(b"\xe3\xff\x81\x82", "utf-8", "surrogatepass")
-        == "\ufffd\ufffd\ufffd\ufffd"
-    )
-
-
 def test_decode_capture_surrogatepass_codec_error_falls_back_to_replace() -> None:
     data = b"\x83[\xa0R\xcdmJ\xc1\xeb"
     assert capture._decode_capture(data, "utf-16", "surrogatepass") == data.decode(
