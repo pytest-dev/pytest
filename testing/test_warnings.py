@@ -667,7 +667,9 @@ def test_dash_w_shows_wait_hint_on_usage_error(pytester: Pytester) -> None:
             "",
             "This error occurred:",
             "",
-            "invalid action: 'ait'*-Wait*choose from*",
+            "invalid action: 'ait'. Valid actions: default, error, ignore, always, all, module, once.",
+            "Note that '-W' takes a value, so '-Wait' is parsed as '-W ait'.",
+            "See https://docs.python.org/3/library/warnings.html#describing-warning-filters",
         ]
     )
 

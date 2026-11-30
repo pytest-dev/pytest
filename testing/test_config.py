@@ -3206,7 +3206,7 @@ def test_parse_warning_filter_invalid_action_hint(
 ) -> None:
     """Invalid -W actions show valid choices; the -Wait pitfall hint is scoped to that case."""
     with pytest.raises(
-        pytest.UsageError, match=r"invalid action.*choose from"
+        pytest.UsageError, match=r"invalid action.*Valid actions"
     ) as exc_info:
         parse_warning_filter(arg, escape=True)
     assert ("-Wait" in str(exc_info.value)) == expect_wait_hint

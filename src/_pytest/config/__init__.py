@@ -2447,11 +2447,11 @@ def parse_warning_filter(
         """
     )
 
+    doc_url = (
+        "https://docs.python.org/3/library/warnings.html#describing-warning-filters"
+    )
     parts = arg.split(":")
     if len(parts) > 5:
-        doc_url = (
-            "https://docs.python.org/3/library/warnings.html#describing-warning-filters"
-        )
         error = dedent(
             f"""\
             Too many fields ({len(parts)}), expected at most 5 separated by colons:
@@ -2469,16 +2469,16 @@ def parse_warning_filter(
     try:
         action: warnings._ActionKind = warnings._getaction(action_)  # type: ignore[attr-defined]
     except warnings._OptionError as e:
-        hint = (
-            " (choose from: default, error, ignore, always, all, module, once)."
-            " See https://docs.python.org/3/library/warnings.html#describing-warning-filters"
-        )
+        lines = [
+            f"{e}. Valid actions: default, error, ignore, always, all, module, once.",
+            f"See {doc_url}",
+        ]
         if action_.lower() == "ait":
-            hint = (
-                " Note that '-W' takes a value, so '-Wait' is parsed as '-W ait'."
-                + hint
+            lines.insert(
+                1,
+                "Note that '-W' takes a value, so '-Wait' is parsed as '-W ait'.",
             )
-        raise UsageError(error_template.format(error=f"{e}{hint}")) from None
+        raise UsageError(error_template.format(error="\n".join(lines))) from None
     try:
         category: type[Warning] = _resolve_warning_category(category_)
     except ImportError:
