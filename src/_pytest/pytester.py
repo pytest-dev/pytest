@@ -1238,9 +1238,12 @@ class Pytester:
             if str(x).startswith("--basetemp"):
                 break
         else:
-            new_args.append(
-                "--basetemp={}".format(self.path.parent.joinpath("basetemp"))
-            )
+            # Use a basetemp private to this Pytester instance. A basetemp
+            # shared by all pytester tests is wiped when each inner session
+            # starts, so inner runs of different tests would reuse the same
+            # numbered tmp_path directories and delete the ones an earlier
+            # (possibly failing) test left behind (#12731).
+            new_args.append("--basetemp={}".format(self._test_tmproot / "basetemp"))
         return new_args
 
     def parseconfig(self, *args: str | os.PathLike[str]) -> Config:
