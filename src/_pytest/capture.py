@@ -396,36 +396,9 @@ def _decode_capture(data: bytes, encoding: str, errors: str) -> str:
     if errors in ("surrogateescape", "surrogatepass"):
         try:
             return data.decode(encoding, errors)
-        except UnicodeDecodeError as exc:
-            if errors == "surrogatepass":
-                try:
-                    return _decode_surrogatepass(data, encoding, exc.start)
-                except UnicodeError:
-                    pass
+        except UnicodeError:
+            pass
     return data.decode(encoding, "replace")
-
-
-def _decode_surrogatepass(data: bytes, encoding: str, error_start: int) -> str:
-    """Decode the valid prefix, then replace only the bytes that still fail."""
-    decoder = codecs.getincrementaldecoder(encoding)("surrogatepass")
-    parts = [decoder.decode(data[:error_start], final=False)]
-    tail = data[error_start:]
-    i = 0
-    while i < len(tail):
-        pending = len(decoder.getstate()[0])
-        try:
-            parts.append(decoder.decode(tail[i : i + 1], final=False))
-            i += 1
-        except UnicodeDecodeError as exc:
-            decoder.setstate((b"", decoder.getstate()[1]))
-            parts.append("\ufffd")
-            if exc.end > pending:
-                i += 1
-    try:
-        parts.append(decoder.decode(b"", final=True))
-    except UnicodeDecodeError:
-        parts.append("\ufffd")
-    return "".join(parts)
 
 
 def _write_to_stream(stream: TextIO, data: str) -> None:
