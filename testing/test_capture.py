@@ -278,7 +278,7 @@ def test_capture_flushes_undecodable_bytes(
         ("utf-8", "surrogateescape", b"\xff", "\udcff"),
         ("utf-8", "surrogatepass", b"\xed\xa0\x80", "\ud800"),
         ("utf-8", "surrogatepass", b"\xff", "\ufffd"),
-        ("utf-8", "surrogatepass", b"\xe3\xff\x81\x82", "\ufffd\ufffd\ufffd\ufffd")
+        ("utf-8", "surrogatepass", b"\xe3\xff\x81\x82", "\ufffd\ufffd\ufffd\ufffd"),
     ],
 )
 def test_capture_decodes_surrogate_bytes(
