@@ -561,7 +561,54 @@ class TestXFail:
         result = pytester.runpytest(
             p, "--runxfail", "-o", "empty_parameter_set_mark=xfail"
         )
-        result.stdout.fnmatch_lines(["*no direct parameter (empty parameter set)*"])
+        result.stdout.fnmatch_lines(["*got empty parameter set for*nothing to run*"])
+        result.assert_outcomes(errors=1)
+
+    def test_runxfail_with_empty_indirect_parameter_set(
+        self, pytester: Pytester
+    ) -> None:
+        """An indirect empty set fails cleanly, not with AttributeError."""
+        p = pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture
+            def a(request):
+                return request.param
+
+            @pytest.mark.parametrize("a", (), indirect=True)
+            def test(a):
+                pass
+            """
+        )
+        result = pytester.runpytest(
+            p, "--runxfail", "-o", "empty_parameter_set_mark=xfail"
+        )
+        result.stdout.fnmatch_lines(
+            ["*got empty parameter set for 'a', nothing to run*"]
+        )
+        result.assert_outcomes(errors=1)
+
+    def test_runxfail_with_empty_fixture_params(self, pytester: Pytester) -> None:
+        """A fixture declared with ``params=[]`` also fails cleanly."""
+        p = pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture(params=[])
+            def f(request):
+                return request.param
+
+            def test(f):
+                pass
+            """
+        )
+        result = pytester.runpytest(
+            p, "--runxfail", "-o", "empty_parameter_set_mark=xfail"
+        )
+        result.stdout.fnmatch_lines(
+            ["*got empty parameter set for 'f', nothing to run*"]
+        )
         result.assert_outcomes(errors=1)
 
     def xtest_dynamic_xfail_set_during_setup(self, pytester: Pytester) -> None:

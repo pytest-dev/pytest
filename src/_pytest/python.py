@@ -1308,11 +1308,7 @@ if TYPE_CHECKING:
 
 
 def get_direct_param_fixture_func(request: FixtureRequest) -> Any:
-    try:
-        return request.param
-    except AttributeError:
-        # An empty parameter set has no value to run with.
-        fail("no direct parameter (empty parameter set)")
+    return request.param
 
 
 class DirectParamFixtureDef(FixtureDef[FixtureValue]):
