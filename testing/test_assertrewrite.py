@@ -2573,3 +2573,88 @@ class TestIssue9582:
         result = pytester.runpytest()
         result.assert_outcomes(passed=1, failed=1)
         result.stdout.fnmatch_lines(["*E*assert 100 == 2*"])
+
+
+@pytest.mark.parametrize("args", [(), ("-vv",)])
+def test_compare_diff_preserves_where_explanation(
+    pytester: Pytester, args: tuple[str, ...]
+) -> None:
+    pytester.makepyfile("""
+        def get_data(last):
+            return [1, 2, last]
+
+        def test_compare():
+            assert [1, 2, 3] == get_data(2)
+    """)
+    result = pytester.runpytest(*args, "--color=no")
+    result.assert_outcomes(failed=1)
+    result.stdout.re_match_lines(
+        [
+            r"E\s+assert \[1, 2, 3\] == \[1, 2, 2\]",
+            r"E\s+\+\s+where \[1, 2, 2\] = get_data\(2\)",
+            r"E\s+At index 2 diff: 3 != 2",
+        ]
+    )
+
+
+@pytest.mark.parametrize("args", [(), ("-vv",)])
+@pytest.mark.parametrize(
+    ("expression", "expected"),
+    [
+        (
+            "get_data(3) == get_data(2)",
+            [
+                "+  where [1, 2, 3] = get_data(3)",
+                "+  and   [1, 2, 2] = get_data(2)",
+                "At index 2 diff: 3 != 2",
+            ],
+        ),
+        (
+            "[1, 2, 3] == get_data(identity(2))",
+            [
+                "+  where [1, 2, 2] = get_data(2)",
+                "+    where 2 = identity(2)",
+                "At index 2 diff: 3 != 2",
+            ],
+        ),
+        (
+            "get_data(0) != get_data(3) == get_data(2)",
+            [
+                "+  where [1, 2, 3] = get_data(3)",
+                "+  and   [1, 2, 2] = get_data(2)",
+                "At index 2 diff: 3 != 2",
+            ],
+        ),
+        (
+            "[1, 2, '100%'] == get_data('50%')",
+            [
+                "+  where [1, 2, '50%'] = get_data('50%')",
+                "At index 2 diff: '100%' != '50%'",
+            ],
+        ),
+    ],
+)
+def test_compare_diff_preserves_operand_explanations(
+    pytester: Pytester,
+    args: tuple[str, ...],
+    expression: str,
+    expected: list[str],
+) -> None:
+    pytester.makepyfile(f"""
+        def get_data(last):
+            return [1, 2, last]
+
+        def identity(value):
+            return value
+
+        def test_compare():
+            assert {expression}
+    """)
+    result = pytester.runpytest(*args, "--color=no")
+    result.assert_outcomes(failed=1)
+    result.stdout.re_match_lines([r"E\s+" + re.escape(line) for line in expected])
+
+    if expression.startswith("get_data(0)"):
+        assert not any(
+            line.startswith("E") and "= get_data(0)" in line for line in result.outlines
+        )

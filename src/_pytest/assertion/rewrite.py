@@ -515,6 +515,26 @@ def _call_reprcompare(
     if util._reprcompare is not None:
         custom = util._reprcompare(ops[i], each_obj[i], each_obj[i + 1])
         if custom is not None:
+            # Preserve operand explanations, but not the original summary.
+            explanation_lines = []
+            depth = 0
+            for line in util._split_explanation(expl)[1:]:
+                if line.startswith("{"):
+                    depth += 1
+                    explanation_lines.append(line)
+                elif line.startswith("}"):
+                    depth -= 1
+                    # An outer closing line can contain comparison text
+                    # already represented by the custom summary.
+                    explanation_lines.append(line if depth else "}")
+                elif depth:
+                    explanation_lines.append(line)
+
+            if explanation_lines:
+                summary, separator, details = custom.partition("\n")
+                custom = (
+                    summary + "\n" + "\n".join(explanation_lines) + separator + details
+                )
             return custom
     return expl
 
