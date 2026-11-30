@@ -548,7 +548,7 @@ class TestXFail:
     def test_runxfail_with_empty_parameter_set_mark_xfail(
         self, pytester: Pytester
     ) -> None:
-        """--runxfail on an empty xfail set fails cleanly, not crashes (#4497)."""
+        """--runxfail on an empty xfail set fails cleanly, not crashes."""
         p = pytester.makepyfile(
             """
             import pytest
