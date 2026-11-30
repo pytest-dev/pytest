@@ -556,13 +556,13 @@ class TestExecutionNonForked(BaseFunctionalTests):
 
         result = pytester.runpytest_inprocess()
         assert result.ret == ExitCode.OK
-        reference = sys._pytest_large_object_ref
+        reference = getattr(sys, "_pytest_large_object_ref")
         del result
         gc.collect()
         try:
             assert reference() is None
         finally:
-            del sys._pytest_large_object_ref
+            delattr(sys, "_pytest_large_object_ref")
 
 
 class TestSessionReports:
