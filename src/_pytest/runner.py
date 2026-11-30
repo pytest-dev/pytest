@@ -120,9 +120,50 @@ def pytest_runtest_protocol(item: Item, nextitem: Item | None) -> bool:
     return True
 
 
+@dataclasses.dataclass
+class _ParamExceptionState:
+    exception: BaseException
+    traceback: types.TracebackType | None
+    context: BaseException | None
+    cause: BaseException | None
+    suppress_context: bool
+
+
+def _capture_param_exception_states(item: Item) -> list[_ParamExceptionState]:
+    callspec = getattr(item, "callspec", None)
+    if callspec is None:
+        return []
+
+    states = []
+    seen: set[int] = set()
+    for value in callspec.params.values():
+        if not isinstance(value, BaseException) or id(value) in seen:
+            continue
+        seen.add(id(value))
+        states.append(
+            _ParamExceptionState(
+                exception=value,
+                traceback=value.__traceback__,
+                context=value.__context__,
+                cause=value.__cause__,
+                suppress_context=value.__suppress_context__,
+            )
+        )
+    return states
+
+
+def _restore_param_exception_states(states: list[_ParamExceptionState]) -> None:
+    for state in states:
+        state.exception.__traceback__ = state.traceback
+        state.exception.__context__ = state.context
+        state.exception.__cause__ = state.cause
+        state.exception.__suppress_context__ = state.suppress_context
+
+
 def runtestprotocol(
     item: Item, log: bool = True, nextitem: Item | None = None
 ) -> list[TestReport]:
+    param_exception_states = _capture_param_exception_states(item)
     hasrequest = hasattr(item, "_request")
     if hasrequest and not item._request:  # type: ignore[attr-defined]
         # This only happens if the item is re-run, as is done by
@@ -148,6 +189,7 @@ def runtestprotocol(
         if hasrequest:
             item._request = False  # type: ignore[attr-defined]
             item.funcargs = None  # type: ignore[attr-defined]
+        _restore_param_exception_states(param_exception_states)
     return reports
 
 

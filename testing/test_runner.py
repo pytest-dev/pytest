@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from functools import partial
+import gc
 import inspect
 import os
 from pathlib import Path
@@ -526,6 +527,42 @@ class TestExecutionNonForked(BaseFunctionalTests):
 
         assert not cast(object, item._request)
         assert not item.funcargs
+
+    def test_parametrized_exception_does_not_keep_test_frame_alive(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(
+            """
+            import sys
+            import weakref
+
+            import pytest
+
+
+            class LargeObject:
+                pass
+
+
+            @pytest.mark.parametrize("error", [ValueError("Boom!")])
+            def test_it(error):
+                large = LargeObject()
+                sys._pytest_large_object_ref = weakref.ref(large)
+                try:
+                    raise error
+                except ValueError:
+                    pass
+            """
+        )
+
+        result = pytester.runpytest_inprocess()
+        assert result.ret == ExitCode.OK
+        reference = sys._pytest_large_object_ref
+        del result
+        gc.collect()
+        try:
+            assert reference() is None
+        finally:
+            del sys._pytest_large_object_ref
 
 
 class TestSessionReports:
