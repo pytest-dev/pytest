@@ -1973,6 +1973,7 @@ def test_binary_replay_bom_falls_back_for_unencodable_tee() -> None:
     assert capture._write_bytes_to_stream(stream, data)
 
     assert stream.buffer.getvalue() == data
+    other_buffer = cast(io.BytesIO, other.buffer)
     assert other.buffer.getvalue() == b""
 
 
