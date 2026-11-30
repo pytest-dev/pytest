@@ -394,8 +394,7 @@ return a result object, with which we can assert the tests' outcomes.
         """Make sure that our plugin works."""
 
         # create a temporary conftest.py file
-        pytester.makeconftest(
-            """
+        pytester.makeconftest("""
             import pytest
 
             @pytest.fixture(params=[
@@ -405,19 +404,16 @@ return a result object, with which we can assert the tests' outcomes.
             ])
             def name(request):
                 return request.param
-        """
-        )
+        """)
 
         # create a temporary pytest test file
-        pytester.makepyfile(
-            """
+        pytester.makepyfile("""
             def test_hello_default(hello):
                 assert hello() == "Hello World!"
 
             def test_hello_name(hello, name):
                 assert hello(name) == "Hello {0}!".format(name)
-        """
-        )
+        """)
 
         # run all tests with pytest
         result = pytester.runpytest()
