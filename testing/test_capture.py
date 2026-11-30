@@ -1966,14 +1966,16 @@ def test_binary_replay_does_not_seek_shared_buffer() -> None:
 
 
 def test_binary_replay_bom_falls_back_for_unencodable_tee() -> None:
-    other = io.TextIOWrapper(io.BytesIO(), encoding="ascii", write_through=True)
+    other_buffer = io.BytesIO()
+    other = io.TextIOWrapper(other_buffer, encoding="ascii", write_through=True)
     stream = capture.TeeCaptureIO(other, encoding="utf-8-sig")
     data = b"\xef\xbb\xbf\xe6\x97\xa5"
 
     assert capture._write_bytes_to_stream(stream, data)
 
-    assert stream.buffer.getvalue() == data
-    assert other.buffer.getvalue() == b""
+    stream_buffer = cast(io.BytesIO, stream.buffer)
+    assert stream_buffer.getvalue() == data
+    assert other_buffer.getvalue() == b""
 
 
 class TestStdCapture:
