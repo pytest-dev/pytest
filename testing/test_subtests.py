@@ -1147,3 +1147,74 @@ def test_serialization_xdist(pytester: pytest.Pytester) -> None:  # pragma: no c
     pytester.syspathinsert()
     result = pytester.runpytest("-n1", "-pxdist.plugin")
     result.assert_outcomes(passed=2)
+
+
+@pytest.mark.parametrize(
+    "sequence",
+    [
+        [False, True],
+        [True, False],
+        [False, True, False],
+        [True, False, True],
+    ],
+)
+def test_parent_failure_does_not_leak_across_executions(
+    pytester: pytest.Pytester, sequence: list[bool]
+) -> None:
+    """Failed subtest counts are cleared per execution (#15509)."""
+    pytester.makeconftest(
+        f"""
+        import pytest
+
+        outcomes = iter({sequence!r})
+
+        @pytest.fixture
+        def should_pass():
+            return next(outcomes)
+        """
+    )
+    pytester.makepyfile(
+        test_p="""
+        def test_item(subtests, should_pass):
+            with subtests.test():
+                assert should_pass
+        """
+    )
+    args = ["--keep-duplicates", *(["test_p.py"] * len(sequence))]
+    result = pytester.runpytest(*args)
+    expected_passed = sum(sequence)
+    expected_failed = 2 * (len(sequence) - expected_passed)
+    result.assert_outcomes(passed=expected_passed, failed=expected_failed)
+
+
+def test_parent_failure_visible_to_tryfirst_logreport_and_junitxml(
+    pytester: pytest.Pytester,
+) -> None:
+    """Parent outcome is updated in makereport before logreport/junitxml (#15509)."""
+    pytester.makeconftest(
+        """
+        import pytest
+
+        outcomes = []
+
+        @pytest.hookimpl(tryfirst=True)
+        def pytest_runtest_logreport(report):
+            if report.when == "call" and type(report).__name__ == "TestReport":
+                outcomes.append(report.outcome)
+
+        def pytest_sessionfinish(session):
+            assert outcomes == ["failed"]
+        """
+    )
+    pytester.makepyfile(
+        test_p="""
+        def test_item(subtests):
+            with subtests.test():
+                assert False
+        """
+    )
+    result = pytester.runpytest("-p", "no:terminal", "--junitxml=out.xml")
+    assert result.ret == 1
+    xml = (pytester.path / "out.xml").read_text(encoding="utf-8")
+    assert 'failures="2"' in xml
+    assert "contains 1 failed subtest" in xml

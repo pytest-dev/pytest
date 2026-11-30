@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Callable
+from collections.abc import Generator
 from collections.abc import Iterator
 from collections.abc import Mapping
 from contextlib import AbstractContextManager
@@ -33,6 +34,7 @@ from _pytest.logging import catching_logs
 from _pytest.logging import LogCaptureHandler
 from _pytest.logging import LoggingPlugin
 from _pytest.nodeid import NodeId
+from _pytest.nodes import Item
 from _pytest.reports import TestReport
 from _pytest.runner import CallInfo
 from _pytest.runner import check_interactive_exception
@@ -248,9 +250,13 @@ class _SubTestContextManager:
             when="call",
             _ispytest=True,
         )
-        report = self.ihook.pytest_runtest_makereport(
-            item=self.request.node, call=call_info
-        )
+        self.config.stash[making_subtest_report_key] = True
+        try:
+            report = self.ihook.pytest_runtest_makereport(
+                item=self.request.node, call=call_info
+            )
+        finally:
+            self.config.stash[making_subtest_report_key] = False
         sub_report = SubtestReport._new(
             report,
             SubtestContext(msg=self.msg, kwargs=self.kwargs),
@@ -351,10 +357,32 @@ def pytest_report_from_serializable(data: dict[str, Any]) -> SubtestReport | Non
 # Dict of NodeId -> number of failed subtests.
 # Used to fail top-level tests that passed but contain failed subtests.
 failed_subtests_key = StashKey[defaultdict[NodeId, int]]()
+making_subtest_report_key = StashKey[bool]()
 
 
 def pytest_configure(config: Config) -> None:
     config.stash[failed_subtests_key] = defaultdict(int)
+
+
+@hookimpl(wrapper=True, trylast=True)
+def pytest_runtest_makereport(
+    item: Item, call: CallInfo[None]
+) -> Generator[None, TestReport, TestReport]:
+    report = yield
+    if call.when == "call" and not item.config.stash.get(
+        making_subtest_report_key, False
+    ):
+        failed_subtests_count = item.config.stash[failed_subtests_key].pop(
+            report.id, 0
+        )
+        # Top-level test, fail if it contains failed subtests and it has passed.
+        if report.passed and failed_subtests_count > 0:
+            report.outcome = "failed"
+            suffix = "s" if failed_subtests_count > 1 else ""
+            report.longrepr = (
+                f"contains {failed_subtests_count} failed subtest{suffix}"
+            )
+    return report
 
 
 @hookimpl(tryfirst=True)
@@ -393,13 +421,5 @@ def pytest_report_teststatus(
             return f"subtests {outcome}", "u", f"SUBPASSED{description}"
         elif report.skipped:
             return outcome, "-", f"SUBSKIPPED{description}"
-
-    else:
-        failed_subtests_count = config.stash[failed_subtests_key][report.id]
-        # Top-level test, fail if it contains failed subtests and it has passed.
-        if report.passed and failed_subtests_count > 0:
-            report.outcome = "failed"
-            suffix = "s" if failed_subtests_count > 1 else ""
-            report.longrepr = f"contains {failed_subtests_count} failed subtest{suffix}"
 
     return None
