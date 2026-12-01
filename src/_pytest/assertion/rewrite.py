@@ -522,7 +522,8 @@ def _call_reprcompare(
                 if line.startswith("{"):
                     depth += 1
                     explanation_lines.append(line)
-                elif line.startswith("}"):
+                else:
+                    # Remaining structural lines close explanation blocks.
                     depth -= 1
                     # An outer closing line can contain comparison text
                     # already represented by the custom summary.
