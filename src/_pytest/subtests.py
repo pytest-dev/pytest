@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Callable
+from collections.abc import Generator
 from collections.abc import Iterator
 from collections.abc import Mapping
 from contextlib import AbstractContextManager
@@ -34,6 +35,7 @@ from _pytest.logging import catching_logs
 from _pytest.logging import LogCaptureHandler
 from _pytest.logging import LoggingPlugin
 from _pytest.nodeid import NodeId
+from _pytest.nodes import Item
 from _pytest.reports import TestReport
 from _pytest.runner import CallInfo
 from _pytest.runner import check_interactive_exception
@@ -45,7 +47,9 @@ if TYPE_CHECKING:
     from typing_extensions import Self
 
 
-_subtest_call = ContextVar("subtest_call", default=None)
+_subtest_call: ContextVar[CallInfo[None] | None] = ContextVar(
+    "subtest_call", default=None
+)
 
 
 def pytest_addoption(parser: Parser) -> None:
@@ -406,7 +410,9 @@ def pytest_report_teststatus(
 
 
 @hookimpl(wrapper=True)
-def pytest_runtest_makereport(item, call):
+def pytest_runtest_makereport(
+    item: Item, call: CallInfo[None]
+) -> Generator[None, TestReport, TestReport]:
     report = yield
     if call.when == "call" and call is not _subtest_call.get():
         count = item.config.stash[failed_subtests_key].pop(item.id, 0)

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from pytest import Pytester
 
-def test_subtest_parent_finalized_before_reporting(pytester):
+
+def test_subtest_parent_finalized_before_reporting(pytester: Pytester) -> None:
     pytester.makeconftest("""
         import pytest
         @pytest.hookimpl(tryfirst=True)
