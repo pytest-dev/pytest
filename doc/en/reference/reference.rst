@@ -3357,6 +3357,13 @@ Configuration
 
     See :ref:`temporary directory location and retention` for more information.
 
+.. option:: --temproot=DIR
+
+    Root directory for numbered temporary test run directories.
+    Preserves :confval:`tmp_path_retention_count` and :confval:`tmp_path_retention_policy`; ignored if :option:`--basetemp` is given.
+
+    See :ref:`temporary directory location and retention` for more information.
+
 .. option:: -o OPTION=VALUE, --override-ini=OPTION=VALUE
 
     Override configuration option with ``option=value`` style.
