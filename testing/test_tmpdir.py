@@ -1232,3 +1232,127 @@ def test_tmp_path_retention_policy_invalid(pytester: Pytester) -> None:
             "'all' | 'failed' | 'none', got 'compress'"
         ]
     )
+
+
+class TestTempRoot:
+    def test_temproot_creates_numbered_dirs_and_respects_retention_count(
+        self, pytester: Pytester, tmp_path: Path
+    ) -> None:
+        """--temproot stores numbered session dirs under the given root and
+        respects tmp_path_retention_count (#10829)."""
+        temproot = tmp_path / "nested" / "custom_temproot"
+        pytester.makepyfile(
+            """
+            def test_create(tmp_path):
+                (tmp_path / "marker.txt").write_text("ok", encoding="utf-8")
+            """
+        )
+
+        for _ in range(4):
+            result = pytester.runpytest(
+                f"--temproot={temproot}",
+                "-o",
+                "tmp_path_retention_count=2",
+            )
+            result.assert_outcomes(passed=1)
+
+        user_dirs = [p for p in temproot.iterdir() if p.name.startswith("pytest-of-")]
+        assert len(user_dirs) == 1
+        session_dirs = sorted(
+            p.name
+            for p in user_dirs[0].iterdir()
+            if p.is_dir() and not p.is_symlink() and p.name.startswith("pytest-")
+        )
+        assert session_dirs == ["pytest-2", "pytest-3"]
+
+    def test_temproot_respects_retention_policy_failed(
+        self, pytester: Pytester, tmp_path: Path
+    ) -> None:
+        """--temproot honors tmp_path_retention_policy=failed."""
+        temproot = tmp_path / "temproot_policy"
+        pytester.makepyfile(
+            """
+            def test_pass(tmp_path):
+                (tmp_path / "ok.txt").write_text("ok", encoding="utf-8")
+            """
+        )
+        result = pytester.runpytest(
+            f"--temproot={temproot}",
+            "-o",
+            "tmp_path_retention_policy=failed",
+        )
+        result.assert_outcomes(passed=1)
+
+        user_dirs = [p for p in temproot.iterdir() if p.name.startswith("pytest-of-")]
+        assert len(user_dirs) == 1
+        remaining = [
+            p
+            for p in user_dirs[0].iterdir()
+            if p.is_dir() and not p.is_symlink() and p.name.startswith("pytest-")
+        ]
+        assert remaining == []
+
+        pytester.makepyfile(
+            """
+            def test_fail(tmp_path):
+                (tmp_path / "fail.txt").write_text("fail", encoding="utf-8")
+                assert False
+            """
+        )
+        result = pytester.runpytest(
+            f"--temproot={temproot}",
+            "-o",
+            "tmp_path_retention_policy=failed",
+        )
+        result.assert_outcomes(failed=1)
+
+        remaining = [
+            p
+            for p in user_dirs[0].iterdir()
+            if p.is_dir() and not p.is_symlink() and p.name.startswith("pytest-")
+        ]
+        assert len(remaining) == 1
+
+    def test_temproot_overrides_env_var(
+        self, pytester: Pytester, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
+        """--temproot takes precedence over PYTEST_DEBUG_TEMPROOT."""
+        env_root = tmp_path / "env_root"
+        cli_root = tmp_path / "cli_root"
+        monkeypatch.setenv("PYTEST_DEBUG_TEMPROOT", str(env_root))
+        pytester.makepyfile(
+            f"""
+            from pathlib import Path
+            def test_loc(tmp_path):
+                assert Path({str(cli_root.resolve())!r}) in tmp_path.resolve().parents
+            """
+        )
+        result = pytester.runpytest(f"--temproot={cli_root}")
+        result.assert_outcomes(passed=1)
+        assert not env_root.exists()
+
+    def test_basetemp_takes_precedence_over_temproot(
+        self, pytester: Pytester, tmp_path: Path
+    ) -> None:
+        """--basetemp takes precedence when both --basetemp and --temproot are given."""
+        cli_root = tmp_path / "cli_root"
+        basetemp = tmp_path / "explicit_basetemp"
+        pytester.makepyfile(
+            f"""
+            from pathlib import Path
+            def test_loc(tmp_path):
+                assert Path({str(basetemp.resolve())!r}) in tmp_path.resolve().parents
+            """
+        )
+        result = pytester.runpytest(
+            f"--temproot={cli_root}",
+            f"--basetemp={basetemp}",
+        )
+        result.assert_outcomes(passed=1)
+        assert not cli_root.exists()
+
+    def test_temproot_empty_rejected(self, pytester: Pytester) -> None:
+        """Passing an empty --temproot raises a usage error."""
+        result = pytester.runpytest("--temproot=")
+        assert result.ret == pytest.ExitCode.USAGE_ERROR
+        result.stderr.fnmatch_lines(["*temproot must not be empty*"])

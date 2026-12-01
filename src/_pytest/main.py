@@ -290,6 +290,23 @@ def pytest_addoption(parser: Parser) -> None:
             "(Warning: this directory is removed if it exists.)"
         ),
     )
+    group.addoption(
+        "--temproot",
+        dest="temproot",
+        default=None,
+        type=validate_temproot,
+        metavar="dir",
+        help=(
+            "Root directory for numbered temporary test run directories "
+            "(preserves tmp_path retention; ignored if --basetemp is given)."
+        ),
+    )
+
+
+def validate_temproot(path: str) -> str:
+    if not path:
+        raise argparse.ArgumentTypeError("temproot must not be empty")
+    return path
 
 
 def validate_basetemp(path: str) -> str:

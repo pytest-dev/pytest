@@ -1,0 +1,1 @@
+:issue:`10829`: Added the :option:`--temproot` command-line option to configure the root directory for numbered ``tmp_path`` session directories while preserving :confval:`tmp_path_retention_count` and :confval:`tmp_path_retention_policy`.

@@ -56,6 +56,7 @@ class TempPathFactory:
     _basetemp: Path | None
     _retention_count: int
     _retention_policy: RetentionType
+    _given_temproot: Path | None = None
 
     def __init__(
         self,
@@ -65,6 +66,7 @@ class TempPathFactory:
         trace,
         basetemp: Path | None = None,
         *,
+        given_temproot: Path | None = None,
         _ispytest: bool = False,
     ) -> None:
         check_ispytest(_ispytest)
@@ -75,6 +77,10 @@ class TempPathFactory:
             # does not work the same in all platforms (see #4427).
             # Path.absolute() exists, but it is not public (see https://bugs.python.org/issue25012).
             self._given_basetemp = Path(os.path.abspath(str(given_basetemp)))
+        if given_temproot is None:
+            self._given_temproot = None
+        else:
+            self._given_temproot = Path(os.path.abspath(str(given_temproot)))
         self._trace = trace
         self._retention_count = retention_count
         self._retention_policy = retention_policy
@@ -122,6 +128,7 @@ class TempPathFactory:
             trace=config.trace.get("tmpdir"),
             retention_count=count,
             retention_policy=policy,
+            given_temproot=getattr(config.option, "temproot", None),
             _ispytest=True,
         )
 
@@ -210,8 +217,12 @@ class TempPathFactory:
             basetemp.mkdir(mode=0o700)
             basetemp = basetemp.resolve()
         else:
-            from_env = os.environ.get("PYTEST_DEBUG_TEMPROOT")
-            temproot = Path(from_env or tempfile.gettempdir()).resolve()
+            if self._given_temproot is not None:
+                self._given_temproot.mkdir(parents=True, exist_ok=True)
+                temproot = self._given_temproot.resolve()
+            else:
+                from_env = os.environ.get("PYTEST_DEBUG_TEMPROOT")
+                temproot = Path(from_env or tempfile.gettempdir()).resolve()
             user = get_user() or "unknown"
             # use a sub-directory in the temproot to speed-up
             # make_numbered_dir() call

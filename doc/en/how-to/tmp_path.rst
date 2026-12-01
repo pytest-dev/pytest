@@ -147,9 +147,11 @@ in a structure that depends on the :option:`--basetemp` option:
 
   where:
 
-  - ``{temproot}`` is the system temporary directory
+  - ``{temproot}`` is the root directory for numbered test runs.
+    It can be set with the :option:`--temproot` command-line option,
+    falling back to the :envvar:`PYTEST_DEBUG_TEMPROOT` environment variable,
+    and finally to the system temporary directory
     as determined by :py:func:`tempfile.gettempdir`.
-    It can be overridden by the :envvar:`PYTEST_DEBUG_TEMPROOT` environment variable.
   - ``{user}`` is the user name running the tests,
   - ``{num}`` is a number that is incremented with each test suite run
   - ``{testname}`` is a sanitized version of :py:attr:`the name of the current test <_pytest.nodes.Node.name>`.

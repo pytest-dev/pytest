@@ -1235,7 +1235,7 @@ class Pytester:
     ) -> list[str | os.PathLike[str]]:
         new_args = list(args)
         for x in new_args:
-            if str(x).startswith("--basetemp"):
+            if str(x).startswith(("--basetemp", "--temproot")):
                 break
         else:
             # Use a basetemp private to this Pytester instance. A basetemp
