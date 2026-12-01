@@ -10,6 +10,7 @@ from contextlib import AbstractContextManager
 from contextlib import contextmanager
 from contextlib import ExitStack
 from contextlib import nullcontext
+from contextvars import ContextVar
 import dataclasses
 from types import TracebackType
 from typing import Any
@@ -42,6 +43,9 @@ from _pytest.stash import StashKey
 
 if TYPE_CHECKING:
     from typing_extensions import Self
+
+
+_subtest_call = ContextVar("subtest_call", default=None)
 
 
 def pytest_addoption(parser: Parser) -> None:
@@ -248,9 +252,13 @@ class _SubTestContextManager:
             when="call",
             _ispytest=True,
         )
-        report = self.ihook.pytest_runtest_makereport(
-            item=self.request.node, call=call_info
-        )
+        token = _subtest_call.set(call_info)
+        try:
+            report = self.ihook.pytest_runtest_makereport(
+                item=self.request.node, call=call_info
+            )
+        finally:
+            _subtest_call.reset(token)
         sub_report = SubtestReport._new(
             report,
             SubtestContext(msg=self.msg, kwargs=self.kwargs),
@@ -394,12 +402,16 @@ def pytest_report_teststatus(
         elif report.skipped:
             return outcome, "-", f"SUBSKIPPED{description}"
 
-    else:
-        failed_subtests_count = config.stash[failed_subtests_key][report.id]
-        # Top-level test, fail if it contains failed subtests and it has passed.
-        if report.passed and failed_subtests_count > 0:
-            report.outcome = "failed"
-            suffix = "s" if failed_subtests_count > 1 else ""
-            report.longrepr = f"contains {failed_subtests_count} failed subtest{suffix}"
-
     return None
+
+
+@hookimpl(wrapper=True)
+def pytest_runtest_makereport(item, call):
+    report = yield
+    if call.when == "call" and call is not _subtest_call.get():
+        count = item.config.stash[failed_subtests_key].pop(item.id, 0)
+        if report.passed and count:
+            report.outcome = "failed"
+            suffix = "s" if count > 1 else ""
+            report.longrepr = f"contains {count} failed subtest{suffix}"
+    return report

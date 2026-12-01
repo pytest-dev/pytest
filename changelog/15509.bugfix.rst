@@ -1,0 +1,1 @@
+Failed subtests now affect the parent call report before reporters consume it, and their count is cleared after each execution.
