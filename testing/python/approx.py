@@ -265,6 +265,7 @@ class TestApprox:
 
     def test_error_messages_invalid_args(self, assert_approx_raises_regex):
         np = pytest.importorskip("numpy")
+        array_repr = re.escape(repr(np.array))
 
         def check_message(error, explanation_patterns, details):
             lines = str(error).splitlines()[1:]
@@ -284,12 +285,12 @@ class TestApprox:
         check_message(
             e.value,
             [
-                r" \+  where array\(.+\) = <built-in function array>\(.+\)",
-                r" \+    where <built-in function array> = <module 'numpy' from .+>\.array",
+                rf" \+  where array\(.+\) = {array_repr}\(.+\)",
+                rf" \+    where {array_repr} = <module 'numpy' from .+>\.array",
                 r" \+  and   approx\(.+\) = <function approx at 0x[0-9a-fA-F]+>\(.+\)",
                 r" \+    where <function approx at 0x[0-9a-fA-F]+> = pytest\.approx",
-                r" \+    and   array\(.+\) = <built-in function array>\(.+\)",
-                r" \+      where <built-in function array> = <module 'numpy' from .+>\.array",
+                rf" \+    and   array\(.+\) = {array_repr}\(.+\)",
+                rf" \+      where {array_repr} = <module 'numpy' from .+>\.array",
             ],
             [
                 "  ",

@@ -527,8 +527,6 @@ def _call_reprcompare(
                     # An outer closing line can contain comparison text
                     # already represented by the custom summary.
                     explanation_lines.append(line if depth else "}")
-                elif depth:
-                    explanation_lines.append(line)
 
             if explanation_lines:
                 summary, separator, details = custom.partition("\n")

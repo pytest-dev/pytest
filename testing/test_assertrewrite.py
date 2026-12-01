@@ -2658,3 +2658,25 @@ def test_compare_diff_preserves_operand_explanations(
         assert not any(
             line.startswith("E") and "= get_data(0)" in line for line in result.outlines
         )
+
+
+def test_compare_diff_preserves_nested_comparison_details(
+    pytester: Pytester,
+) -> None:
+    pytester.makepyfile("""
+        def wrap(value):
+            return [value]
+
+        def test_compare():
+            assert wrap([1, 2] == [1, 3]) == [True]
+    """)
+    result = pytester.runpytest("--color=no")
+    result.assert_outcomes(failed=1)
+    result.stdout.re_match_lines(
+        [
+            r"E\s+assert \[False\] == \[True\]",
+            r"E\s+\+\s+where \[False\] = wrap\(",
+            r"E\s+At index 1 diff: 2 != 3",
+            r"E\s+At index 0 diff: False != True",
+        ]
+    )
