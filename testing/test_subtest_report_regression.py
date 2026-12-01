@@ -1,3 +1,6 @@
+from __future__ import annotations
+
+
 def test_subtest_parent_finalized_before_reporting(pytester):
     pytester.makeconftest("""
         import pytest
