@@ -492,6 +492,7 @@ def test_undo_module_getattr_attribute_deleted_by_test() -> None:
 
     monkeypatch.undo()
     assert mod.foo == "real-foo"
+    assert not hasattr(mod, "bar")
 
 
 def test_issue1338_name_resolving() -> None:
