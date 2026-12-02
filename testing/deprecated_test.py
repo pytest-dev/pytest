@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from abc import ABCMeta
 from abc import abstractmethod
+import inspect
 import io
 import sys
 from types import TracebackType
@@ -482,14 +483,13 @@ def test_subclassing_abc_class_warns_at_user_code() -> None:
         def method(self) -> None: ...
 
     with pytest.warns(PytestRemovedIn10Warning) as recorder:
-        expected_lineno = sys._getframe().f_lineno + 1
 
         class Sub(Base):
             pass
 
     (record,) = recorder
     assert record.filename == __file__
-    assert record.lineno == expected_lineno
+    assert record.lineno == inspect.getsourcelines(Sub)[1]
 
 
 def test_subclassing_non_final_class_is_not_deprecated() -> None:
