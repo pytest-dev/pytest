@@ -8,6 +8,7 @@ import re
 import sys
 import textwrap
 from types import MappingProxyType
+from types import ModuleType
 import warnings
 
 from _pytest.monkeypatch import MonkeyPatch
@@ -468,6 +469,29 @@ def test_undo_class_descriptors_delattr() -> None:
     monkeypatch.undo()
     assert original_hello == SampleChild.hello
     assert original_world == SampleChild.world
+
+
+def test_undo_module_getattr_attribute_deleted_by_test() -> None:
+    """Undo must not fail when the test deleted a patched PEP 562 attribute.
+
+    See #15402.
+    """
+    mod = ModuleType("mod")
+
+    def __getattr__(name: str) -> str:
+        if name == "foo":
+            return "real-foo"
+        raise AttributeError(name)
+
+    mod.__getattr__ = __getattr__  # type: ignore[method-assign]
+
+    monkeypatch = MonkeyPatch()
+    monkeypatch.setattr(mod, "foo", "patched-foo")
+    assert mod.foo == "patched-foo"
+    del mod.foo
+
+    monkeypatch.undo()
+    assert mod.foo == "real-foo"
 
 
 def test_issue1338_name_resolving() -> None:
