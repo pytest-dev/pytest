@@ -226,12 +226,10 @@ the command line arguments before they get processed, from an installable plugin
             num = max(multiprocessing.cpu_count() / 2, 1)
             args[:] = ["-n", str(num)] + args
 
-
 .. note::
     :hook:`pytest_load_initial_conftests` is a bootstrapping hook: it is only
     called for plugins that are registered early enough, not for
-
-    ``conftest.py`` files. The example above must therefore live in an
+``conftest.py`` files. The example above must therefore live in an
     installable plugin, not in a ``conftest.py``.
 
 If you have the :pypi:`xdist plugin <pytest-xdist>` installed
