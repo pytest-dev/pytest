@@ -58,11 +58,22 @@ class TestEvaluation:
         assert skipped
         assert skipped.reason == "condition: hasattr(os, 'sep')"
 
-    def test_marked_one_arg_with_reason(self, pytester: Pytester) -> None:
+    @pytest.mark.parametrize(
+        "condition",
+        [
+            "\"hasattr(os, 'sep')\"",
+            "condition=True",
+            "False, True",
+        ],
+        ids=["positional", "keyword", "multiple-positional"],
+    )
+    def test_marked_condition_with_reason(
+        self, pytester: Pytester, condition: str
+    ) -> None:
         item = pytester.getitem(
-            """
+            f"""
             import pytest
-            @pytest.mark.skipif("hasattr(os, 'sep')", attr=2, reason="hello world")
+            @pytest.mark.skipif({condition}, reason="hello world")
             def test_func():
                 pass
         """
@@ -959,6 +970,52 @@ class TestSkip:
 
 
 class TestSkipif:
+    @pytest.mark.parametrize(
+        ("args", "unexpected"),
+        [
+            ('True, strict=True, reason="demo"', ("strict",)),
+            ('False, strict=True, reason="demo"', ("strict",)),
+            ("strict=True", ("strict",)),
+            ('True, strict=True, attr=2, reason="demo"', ("attr", "strict")),
+        ],
+        ids=["true", "false", "no-condition", "multiple-keywords"],
+    )
+    def test_unexpected_keyword_arguments(
+        self, pytester: Pytester, args: str, unexpected: tuple[str, ...]
+    ) -> None:
+        pytester.makepyfile(
+            f"""
+            import pytest
+            @pytest.mark.skipif({args})
+            def test_func():
+                pass
+            """
+        )
+        result = pytester.runpytest("--tb=short")
+        result.assert_outcomes(errors=1)
+        names = ", ".join(repr(name) for name in unexpected)
+        result.stdout.fnmatch_lines(
+            [
+                "*ERROR at setup of test_func*",
+                f"*TypeError:*unexpected keyword argument*{names}*",
+            ]
+        )
+
+    def test_unexpected_keyword_argument_after_matching_mark(
+        self, pytester: Pytester
+    ) -> None:
+        item = pytester.getitem(
+            """
+            import pytest
+            @pytest.mark.skipif(False, strict=True, reason="malformed")
+            @pytest.mark.skipif(True, reason="would skip first")
+            def test_func():
+                pass
+            """
+        )
+        with pytest.raises(TypeError, match=r"unexpected keyword argument.*'strict'"):
+            evaluate_skip_marks(item)
+
     def test_skipif_conditional(self, pytester: Pytester) -> None:
         item = pytester.getitem(
             """
