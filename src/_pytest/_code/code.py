@@ -40,6 +40,7 @@ from _pytest._code.source import findsource
 from _pytest._code.source import getrawcode
 from _pytest._code.source import getstatementrange_ast
 from _pytest._code.source import Source
+from _pytest._final import runtime_final
 from _pytest._io import TerminalWriter
 from _pytest._io.saferepr import safeformat
 from _pytest._io.saferepr import saferepr
@@ -497,6 +498,7 @@ E = TypeVar("E", bound=BaseException, covariant=True)
 
 
 @final
+@runtime_final
 @dataclasses.dataclass
 class ExceptionInfo(Generic[E]):
     """Wraps sys.exc_info() objects and offers help for navigating the traceback."""
