@@ -1,0 +1,4 @@
+With ``--pdb``, start the default post-mortem debugger at the first exception-group member
+with a traceback, including in nested groups. This makes the failing frame and
+its local variables accessible instead of stopping only where the group was raised.
+Custom debuggers selected with ``--pdbcls`` retain the original input.
