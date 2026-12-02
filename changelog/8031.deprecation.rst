@@ -1,0 +1,1 @@
+Subclassing the public classes marked as ``@final`` is deprecated and will raise a ``TypeError`` in pytest 10, as these classes are not designed to be subclassed; see :ref:`subclassing-final-classes`.

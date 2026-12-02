@@ -20,6 +20,7 @@ from .pathlib import resolve_from_str
 from .pathlib import rm_rf
 from .reports import CollectReport
 from _pytest import nodes
+from _pytest._final import runtime_final
 from _pytest._io import TerminalWriter
 from _pytest.config import Config
 from _pytest.config import ExitCode
@@ -88,6 +89,7 @@ def _make_cachedir(target: Path) -> None:
 
 
 @final
+@runtime_final
 @dataclasses.dataclass
 class Cache:
     """Instance of the `cache` fixture."""

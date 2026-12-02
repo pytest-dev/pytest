@@ -24,6 +24,7 @@ import warnings
 from .._code import getfslineno
 from ..compat import NOTSET
 from ..compat import NotSetType
+from _pytest._final import runtime_final
 from _pytest.compat import assert_never
 from _pytest.config import Config
 from _pytest.deprecated import check_ispytest
@@ -271,6 +272,7 @@ ParameterSet.__module__ = "pytest"
 
 
 @final
+@runtime_final
 @dataclasses.dataclass(frozen=True)
 class Mark:
     """A pytest mark."""
@@ -608,6 +610,7 @@ if TYPE_CHECKING:
 
 
 @final
+@runtime_final
 class MarkGenerator:
     """Factory for :class:`MarkDecorator` objects - exposed as
     a ``pytest.mark`` singleton instance.

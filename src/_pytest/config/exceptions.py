@@ -2,8 +2,11 @@ from __future__ import annotations
 
 from typing import final
 
+from _pytest._final import runtime_final
+
 
 @final
+@runtime_final
 class UsageError(Exception):
     """Error in pytest usage or invocation."""
 

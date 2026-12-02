@@ -9,6 +9,8 @@ from typing import Generic
 from typing import TypeVar
 import warnings
 
+from _pytest._final import runtime_final
+
 
 class PytestWarning(UserWarning):
     """Base class for all warnings emitted by pytest."""
@@ -17,6 +19,7 @@ class PytestWarning(UserWarning):
 
 
 @final
+@runtime_final
 class PytestAssertRewriteWarning(PytestWarning):
     """Warning emitted by the pytest assert rewrite module."""
 
@@ -24,6 +27,7 @@ class PytestAssertRewriteWarning(PytestWarning):
 
 
 @final
+@runtime_final
 class PytestCacheWarning(PytestWarning):
     """Warning emitted by the cache plugin in various situations."""
 
@@ -31,6 +35,7 @@ class PytestCacheWarning(PytestWarning):
 
 
 @final
+@runtime_final
 class PytestConfigWarning(PytestWarning):
     """Warning emitted for configuration issues."""
 
@@ -38,6 +43,7 @@ class PytestConfigWarning(PytestWarning):
 
 
 @final
+@runtime_final
 class PytestCollectionWarning(PytestWarning):
     """Warning emitted when pytest is not able to collect a file or symbol in a module."""
 
@@ -63,6 +69,7 @@ class PytestRemovedIn11Warning(PytestDeprecationWarning):
 
 
 @final
+@runtime_final
 class PytestExperimentalApiWarning(PytestWarning, FutureWarning):
     """Warning category used to denote experiments in pytest.
 
@@ -85,6 +92,7 @@ class PytestParametrizationWarning(PytestWarning):
 
 
 @final
+@runtime_final
 class PytestReturnNotNoneWarning(PytestWarning):
     """
     Warning emitted when a test function returns a value other than ``None``.
@@ -96,6 +104,7 @@ class PytestReturnNotNoneWarning(PytestWarning):
 
 
 @final
+@runtime_final
 class PytestUnknownMarkWarning(PytestWarning):
     """Warning emitted on use of unknown markers.
 
@@ -106,6 +115,7 @@ class PytestUnknownMarkWarning(PytestWarning):
 
 
 @final
+@runtime_final
 class PytestUnraisableExceptionWarning(PytestWarning):
     """An unraisable exception was reported.
 
@@ -118,6 +128,7 @@ class PytestUnraisableExceptionWarning(PytestWarning):
 
 
 @final
+@runtime_final
 class PytestUnhandledThreadExceptionWarning(PytestWarning):
     """An unhandled exception occurred in a :class:`~threading.Thread`.
 
@@ -148,6 +159,7 @@ class UnformattedWarning(Generic[_W]):
 
 
 @final
+@runtime_final
 class PytestApproxDecimalToleranceWarning(PytestWarning):
     """Warning emitted when :func:`pytest.approx` is given a float tolerance
     for a :class:`~decimal.Decimal` comparison."""
@@ -156,6 +168,7 @@ class PytestApproxDecimalToleranceWarning(PytestWarning):
 
 
 @final
+@runtime_final
 class PytestFDWarning(PytestWarning):
     """When the lsof plugin finds leaked fds."""
 
