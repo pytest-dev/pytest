@@ -223,7 +223,7 @@ the command line arguments before they get processed:
         if "xdist" in sys.modules:  # pytest-xdist plugin
             import multiprocessing
 
-            num = max(multiprocessing.cpu_count() / 2, 1)
+            num = max(multiprocessing.cpu_count() // 2, 1)
             args[:] = ["-n", str(num)] + args
 
 If you have the :pypi:`xdist plugin <pytest-xdist>` installed
