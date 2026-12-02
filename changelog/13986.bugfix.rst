@@ -1,0 +1,3 @@
+Failed subtests are now counted as ``subtests failed`` in the terminal summary line, instead of being added to the ``failed`` count.
+
+Previously each failed subtest was counted as a failed test on top of its parent test, which is also reported as failed, so a single test with one failing subtest was summarized as ``2 failed``. It is now summarized as ``1 failed, 1 subtests failed``.

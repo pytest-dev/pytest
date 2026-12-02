@@ -1490,11 +1490,26 @@ class TerminalReporter:
     def _build_normal_summary_stats_line(
         self,
     ) -> tuple[list[tuple[str, dict[str, bool]]], str]:
+        from _pytest.subtests import SubtestReport
+
         main_color, known_types = self._get_main_color()
         parts = []
 
+        reports_by_key = {key: self._get_reports_to_display(key) for key in known_types}
+        # Failed subtests are stored under "failed" so they are shown in the FAILURES
+        # section and short test summary, but their parent test is also counted as
+        # failed, so count them separately here to avoid counting the failure twice (#13986).
+        failed_subtests = [
+            r for r in reports_by_key["failed"] if isinstance(r, SubtestReport)
+        ]
+        if failed_subtests:
+            reports_by_key["failed"] = [
+                r for r in reports_by_key["failed"] if not isinstance(r, SubtestReport)
+            ]
+            reports_by_key["subtests failed"] += failed_subtests
+
         for key in known_types:
-            reports = self._get_reports_to_display(key)
+            reports = reports_by_key[key]
             if reports:
                 count = len(reports)
                 color = _color_for_type.get(key, _color_for_type_default)
