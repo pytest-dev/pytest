@@ -485,7 +485,7 @@ class TestUnittestSubTest:
         result = pytester.runpytest()
         result.stdout.fnmatch_lines(
             [
-                "* 1 failed, 2 passed, 2 subtests failed in *",
+                "* 2 failed, 1 passed, 2 subtests failed in *",
             ]
         )
 
@@ -658,10 +658,11 @@ class TestUnittestSubTest:
         result = pytester.runpytest("-ra")
         result.stdout.fnmatch_lines(
             [
-                "*.py u.                                                           *            [[]100%[]]",
+                "*.py uF                                                           *            [[]100%[]]",
                 "*=== short test summary info ===*",
                 "SUBFAILED[[]subtest 2[]] *.py::T::test_foo - AssertionError: fail subtest 2",
-                "* 1 passed, 1 subtests failed in *",
+                "FAILED *.py::T::test_foo - contains 1 failed subtest",
+                "* 1 failed, 1 subtests failed in *",
             ]
         )
 
@@ -670,10 +671,10 @@ class TestUnittestSubTest:
             [
                 "*.py::T::test_foo SUBSKIPPED[[]subtest 1[]] (skip subtest 1)      *            [[]100%[]]",
                 "*.py::T::test_foo SUBFAILED[[]subtest 2[]]                        *            [[]100%[]]",
-                "*.py::T::test_foo PASSED                                          *            [[]100%[]]",
+                "*.py::T::test_foo FAILED                                          *            [[]100%[]]",
                 "SUBSKIPPED[[]subtest 1[]] [[]1[]] *.py:*: skip subtest 1",
                 "SUBFAILED[[]subtest 2[]] *.py::T::test_foo - AssertionError: fail subtest 2",
-                "* 1 passed, 1 skipped, 1 subtests failed in *",
+                "* 1 failed, 1 skipped, 1 subtests failed in *",
             ]
         )
 
@@ -687,10 +688,10 @@ class TestUnittestSubTest:
         result.stdout.fnmatch_lines(
             [
                 "*.py::T::test_foo SUBFAILED[[]subtest 2[]]                        *            [[]100%[]]",
-                "*.py::T::test_foo PASSED                                          *            [[]100%[]]",
+                "*.py::T::test_foo FAILED                                          *            [[]100%[]]",
                 "*=== short test summary info ===*",
                 r"SUBFAILED[[]subtest 2[]] *.py::T::test_foo - AssertionError: fail subtest 2",
-                r"* 1 passed, 1 subtests failed in *",
+                r"* 1 failed, 1 subtests failed in *",
             ]
         )
         result.stdout.no_fnmatch_line(
@@ -699,6 +700,36 @@ class TestUnittestSubTest:
         result.stdout.no_fnmatch_line(
             "SUBSKIPPED[[]subtest 1[]] [[]1[]] *.py:*: skip subtest 1"
         )
+
+    def test_failed_subtest_fails_test(self, pytester: pytest.Pytester) -> None:
+        """A failed subTest fails its test, like in unittest itself, unless the
+        test is an expected failure (#13986)."""
+        pytester.makepyfile(
+            """
+            from unittest import TestCase, expectedFailure
+
+            class T(TestCase):
+                def test_foo(self):
+                    with self.subTest("ok"):
+                        pass
+                    with self.subTest("bad"):
+                        assert False
+
+                @expectedFailure
+                def test_xfail(self):
+                    with self.subTest("bad"):
+                        assert False
+            """
+        )
+        result = pytester.runpytest("-rfx")
+        result.stdout.fnmatch_lines(
+            [
+                "FAILED *.py::T::test_foo - contains*",
+                "XFAIL *.py::T::test_xfail",
+                "* 1 failed, 1 xfailed, 1 subtests failed in *",
+            ]
+        )
+        assert result.ret == pytest.ExitCode.TESTS_FAILED
 
     def test_msg_not_a_string(
         self, pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
@@ -1007,7 +1038,9 @@ def test_exitfirst(pytester: pytest.Pytester) -> None:
         """
     )
     result = pytester.runpytest("--exitfirst")
-    assert result.parseoutcomes()["failed"] == 1
+    outcomes = result.parseoutcomes()
+    assert outcomes["failed"] == 1
+    assert outcomes["subtests failed"] == 1
     result.stdout.fnmatch_lines(
         [
             "SUBFAILED*[[]sub1[]] *.py::test_foo - assert False*",
