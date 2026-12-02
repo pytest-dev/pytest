@@ -592,6 +592,15 @@ Resource Warnings
 Additional information of the source of a :class:`ResourceWarning` can be obtained when captured by pytest if
 :mod:`tracemalloc` module is enabled.
 
+Note that a :class:`ResourceWarning` is often delayed: it is raised when the
+unclosed resource is garbage-collected, which can happen after the test that
+created it has already finished -- for example during the collection or
+teardown of a later test, or at interpreter shutdown. Pytest then reports it
+as a ``PytestUnraisableExceptionWarning`` attached to that later point in the
+run, while the test that leaked the resource still passes. A warning that
+shows up far from the test that caused it therefore usually means the
+resource was not closed promptly, not that the reported test is at fault.
+
 One convenient way to enable :mod:`tracemalloc` when running tests is to set the :envvar:`PYTHONTRACEMALLOC` to a large
 enough number of frames (say ``20``, but that number is application dependent).
 
