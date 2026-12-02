@@ -14,6 +14,38 @@ Deprecated Features
 Below is a complete list of all pytest features which are considered deprecated. Using those features will issue
 :class:`~pytest.PytestWarning` or subclasses, which can be filtered using :ref:`standard warning filters <warnings>`.
 
+.. _subclassing-final-classes:
+
+Subclassing final classes
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. deprecated:: 9.2.1
+
+pytest marks several public classes as :func:`typing.final` because they
+are not intended for subclassing. Subclassing one of these classes emits
+a :class:`~pytest.PytestRemovedIn10Warning`, and pytest 10 will raise a
+``TypeError``.
+
+The affected classes are:
+
+* Configuration and collection: ``Config``, ``PytestPluginManager``,
+  ``Parser``, ``UsageError``, ``Session``, ``Dir``, ``Metafunc``,
+  ``CollectReport``, ``CallInfo``, ``Mark``, ``MarkGenerator``.
+* Fixtures and utilities: ``Cache``, ``FixtureLookupError``, ``MonkeyPatch``,
+  ``LogCaptureFixture``, ``TempPathFactory``, ``Testdir``, ``TempdirFactory``,
+  ``ExceptionInfo``, ``TerminalReporter``.
+* The ``pytester`` plugin: ``Pytester``, ``RunResult``, ``HookRecorder``,
+  ``RecordedHookCall``.
+* ``pytest.raises``: ``RaisesExc``, ``RaisesGroup``.
+* Warning categories: ``PytestApproxDecimalToleranceWarning``,
+  ``PytestAssertRewriteWarning``, ``PytestCacheWarning``,
+  ``PytestCollectionWarning``, ``PytestConfigWarning``,
+  ``PytestExperimentalApiWarning``, ``PytestFDWarning``,
+  ``PytestReturnNotNoneWarning``, ``PytestUnhandledThreadExceptionWarning``,
+  ``PytestUnknownMarkWarning``, ``PytestUnraisableExceptionWarning``.
+
+Use composition or a documented :ref:`extension point <hook-reference>` instead.
+
 .. _toml-numeric-strings:
 
 Numeric strings for integer options in TOML

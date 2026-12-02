@@ -21,6 +21,7 @@ from typing import TypeAlias
 from typing import Union
 
 from .exceptions import UsageError
+from _pytest._final import runtime_final
 import _pytest._io
 from _pytest.compat import NOTSET
 from _pytest.deprecated import check_ispytest
@@ -109,6 +110,7 @@ def _get_argparse_dest(opts: Sequence[str]) -> str:
 
 
 @final
+@runtime_final
 class Parser:
     """Parser for command line arguments and config-file values.
 

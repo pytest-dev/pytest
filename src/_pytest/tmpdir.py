@@ -24,6 +24,7 @@ from .pathlib import LOCK_TIMEOUT
 from .pathlib import make_numbered_dir_with_cleanup
 from .pathlib import parse_num
 from .pathlib import rm_rf
+from _pytest._final import runtime_final
 from _pytest.compat import get_user_id
 from _pytest.config import Config
 from _pytest.config import ExitCode
@@ -44,6 +45,7 @@ RetentionType = Literal["all", "failed", "none"]
 
 
 @final
+@runtime_final
 @dataclasses.dataclass
 class TempPathFactory:
     """Factory for temporary directories under the common base temp directory,
