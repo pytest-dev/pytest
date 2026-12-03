@@ -172,6 +172,16 @@ def pytest_addoption(parser: Parser) -> None:
         help="Do not fold skipped tests in short summary.",
     )
     group.addoption(
+        "--no-truncate-summary",
+        action="store_true",
+        dest="no_truncate_summary",
+        default=False,
+        help=(
+            "Do not truncate messages in short test summary "
+            "(unless --force-short-summary is given)."
+        ),
+    )
+    group.addoption(
         "--force-short-summary",
         action="store_true",
         dest="force_short_summary",
@@ -1596,9 +1606,13 @@ def _get_line_with_reprcrash_message(
     except AttributeError:
         pass
     else:
-        if (
-            running_on_ci() or config.get_verbosity(Config.VERBOSITY_ASSERTIONS) >= 2
-        ) and not config.option.force_short_summary:
+        if not config.option.force_short_summary and (
+            running_on_ci()
+            or config.option.verbose >= 2
+            or config.option.no_truncate_summary
+        ):
+            if config.option.no_truncate_summary:
+                msg = msg.partition("\n")[0]
             msg = f" - {msg}"
         else:
             available_width = tw.fullwidth - line_width

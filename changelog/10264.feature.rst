@@ -1,1 +1,3 @@
-Messages in the short test summary are no longer truncated on CI or when assertion verbosity is 2 or higher. The ``--force-short-summary`` option continues to force truncated output.
+Added the ``--no-truncate-summary`` option to display complete messages in the
+short test summary regardless of terminal width. ``--force-short-summary`` takes
+precedence when both options are given.

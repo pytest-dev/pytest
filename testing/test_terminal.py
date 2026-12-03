@@ -2773,11 +2773,11 @@ def test_line_with_reprcrash(monkeypatch: MonkeyPatch) -> None:
 
     class config:
         def __init__(self):
-            self.option = Namespace(verbose=0, force_short_summary=False)
-
-        def get_verbosity(self, verbosity_type=None):
-            assert verbosity_type == Config.VERBOSITY_ASSERTIONS
-            return self.option.verbose
+            self.option = Namespace(
+                verbose=0,
+                force_short_summary=False,
+                no_truncate_summary=False,
+            )
 
     class rep:
         def _get_verbose_word_with_markup(self, *args):
@@ -2937,34 +2937,30 @@ def test_short_summary_on_ci(
     )
 
 
-def test_short_summary_assertion_verbosity(
+def test_short_summary_no_truncate(
     monkeypatch: MonkeyPatch, pytester: Pytester
 ) -> None:
     monkeypatch.setattr(_pytest.terminal, "running_on_ci", lambda: False)
-    config_file = pytester.makeini("[pytest]\nverbosity_assertions = 2")
-    pytester.makepyfile("def test(): assert 'A' * 200 == 'B' * 200")
+    first_line = "exception-details-" * 20
+    second_line = "additional-exception-details"
+    message = f"{first_line}\n{second_line}"
+    pytester.makepyfile(f"def test(): raise RuntimeError({message!r})")
 
-    result = pytester.runpytest("-c", str(config_file))
+    result = pytester.runpytest("--no-truncate-summary")
     assert result.ret == 1
-    result.stdout.fnmatch_lines(
-        [
-            "*short test summary info*",
-            "*assert 'AAAAA* == 'BBBBB*",
-        ]
+    summary_line = next(
+        line for line in result.stdout.lines if line.startswith("FAILED ")
     )
+    assert f"RuntimeError: {first_line}" in summary_line
+    assert second_line not in summary_line
 
 
 @pytest.mark.parametrize(
-    ("use_ci", "pytest_args", "ini_options"),
+    ("use_ci", "pytest_args"),
     [
-        pytest.param(True, (), None, id="ci"),
-        pytest.param(False, ("-vv",), None, id="vv"),
-        pytest.param(
-            False,
-            (),
-            "[pytest]\nverbosity_assertions = 2",
-            id="verbosity_assertions",
-        ),
+        pytest.param(True, (), id="ci"),
+        pytest.param(False, ("-vv",), id="vv"),
+        pytest.param(False, ("--no-truncate-summary",), id="no_truncate_summary"),
     ],
 )
 def test_force_short_summary(
@@ -2972,7 +2968,6 @@ def test_force_short_summary(
     pytester: Pytester,
     use_ci: bool,
     pytest_args: tuple[str, ...],
-    ini_options: str | None,
 ) -> None:
     monkeypatch.setattr(_pytest.terminal, "running_on_ci", lambda: use_ci)
 
@@ -2984,10 +2979,6 @@ def test_force_short_summary(
     )
 
     args = (*pytest_args, "--force-short-summary")
-    if ini_options is not None:
-        config_file = pytester.makeini(ini_options)
-        args = ("-c", str(config_file), *args)
-
     result = pytester.runpytest(*args)
     assert result.ret == 1
     result.stdout.fnmatch_lines(
