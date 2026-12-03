@@ -74,6 +74,14 @@ class TestTmpPathHandler:
         assert str(tmp2.relative_to(t.getbasetemp())).startswith("this")
         assert tmp2 != tmp
 
+    @pytest.mark.parametrize("numbered", [False, True])
+    def test_mktemp_rejects_absolute_child(
+        self, tmp_path_factory: TempPathFactory, numbered: bool
+    ) -> None:
+        child = tmp_path_factory.getbasetemp() / "absolute-child"
+        with pytest.raises(ValueError, match="not a normalized and relative path"):
+            tmp_path_factory.mktemp(str(child), numbered=numbered)
+
     def test_mktemp_does_not_list_basetemp(
         self, tmp_path: Path, monkeypatch: MonkeyPatch
     ) -> None:

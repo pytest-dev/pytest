@@ -127,7 +127,10 @@ class TempPathFactory:
 
     def _ensure_relative_to_basetemp(self, basename: str) -> str:
         basename = os.path.normpath(basename)
-        if (self.getbasetemp() / basename).resolve().parent != self.getbasetemp():
+        if (
+            os.path.isabs(basename)
+            or (self.getbasetemp() / basename).resolve().parent != self.getbasetemp()
+        ):
             raise ValueError(f"{basename} is not a normalized and relative path")
         return basename
 
