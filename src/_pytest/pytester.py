@@ -25,6 +25,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import traceback
 from typing import Any
 from typing import Final
@@ -1382,20 +1383,22 @@ class Pytester:
         )
         kw["env"] = env
 
-        if stdin is self.CLOSE_STDIN:
-            kw["stdin"] = subprocess.PIPE
-        elif isinstance(stdin, bytes):
-            kw["stdin"] = subprocess.PIPE
-        else:
-            kw["stdin"] = stdin
+        with contextlib.ExitStack() as stack:
+            if stdin is self.CLOSE_STDIN:
+                kw["stdin"] = subprocess.PIPE
+            elif isinstance(stdin, bytes):
+                stdin_file = stack.enter_context(tempfile.TemporaryFile())
+                stdin_file.write(stdin)
+                stdin_file.seek(0)
+                kw["stdin"] = stdin_file
+            else:
+                kw["stdin"] = stdin
 
-        popen = subprocess.Popen(cmdargs, stdout=stdout, stderr=stderr, **kw)
+            popen = subprocess.Popen(cmdargs, stdout=stdout, stderr=stderr, **kw)
+
         if stdin is self.CLOSE_STDIN:
             assert popen.stdin is not None
             popen.stdin.close()
-        elif isinstance(stdin, bytes):
-            assert popen.stdin is not None
-            popen.stdin.write(stdin)
 
         return popen
 

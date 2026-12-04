@@ -674,6 +674,48 @@ def test_popen_stdin_bytes(pytester: Pytester) -> None:
     assert proc.returncode == 0
 
 
+def test_run_and_popen_large_stdin_unread(pytester: Pytester) -> None:
+    """Large or unread ``stdin=<bytes>`` must neither raise BrokenPipeError nor block."""
+    payload = b"x" * 2**20
+
+    result = pytester.run(
+        sys.executable,
+        "-c",
+        "raise SystemExit(7)",
+        stdin=payload,
+    )
+    assert result.ret == 7
+
+    with pytest.raises(pytester.TimeoutExpired):
+        pytester.run(
+            sys.executable,
+            "-c",
+            "import time; time.sleep(1)",
+            stdin=payload,
+            timeout=0.1,
+        )
+
+    proc = pytester.popen(
+        [sys.executable, "-c", "raise SystemExit(7)"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        stdin=payload,
+    )
+    proc.communicate()
+    assert proc.returncode == 7
+
+    proc_read = pytester.popen(
+        [sys.executable, "-c", "import sys; print(len(sys.stdin.read()))"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        stdin=payload,
+    )
+    stdout, stderr = proc_read.communicate()
+    assert stdout.decode("utf8").strip() == str(len(payload))
+    assert stderr == b""
+    assert proc_read.returncode == 0
+
+
 def test_popen_default_stdin_stderr_and_stdin_None(pytester: Pytester) -> None:
     # stdout, stderr default to pipes,
     # stdin can be None to not close the pipe, avoiding

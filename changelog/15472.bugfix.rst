@@ -1,0 +1,1 @@
+:meth:`pytest.Pytester.popen` and :meth:`pytest.Pytester.run` now pass ``stdin=<bytes>`` via an anonymous temporary file instead of writing synchronously to a pipe, preventing ``BrokenPipeError`` and pipe-buffer deadlocks when the child exits early or does not read ``stdin``.
