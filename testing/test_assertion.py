@@ -40,8 +40,11 @@ def mock_config(
     truncation_limit_lines: str = "0",
     truncation_limit_chars: str = "0",
     has_terminalreporter: bool = True,
+    terminal_width: int = 80,
 ):
     class TerminalWriter:
+        fullwidth = terminal_width
+
         def _highlight(self, source, lexer="python"):
             return source
 
@@ -180,7 +183,7 @@ class TestImportHookInstallation:
             [
                 ">       r.assertoutcome(passed=1)",
                 "E       AssertionError: ([[][]], [[][]], [[]<TestReport *>[]])*",
-                "E       assert {'failed': 1,... 'skipped': 0} == {'failed': 0,... 'skipped': 0}",
+                "E       assert {'failed'* == {'failed'*",
                 "E         Omitting 1 identical items, use -vv to show",
                 "E         Differing items:",
                 "E         Use -v to get more diff",
@@ -802,7 +805,7 @@ class TestAssert_reprcompare:
         l2 = ["a", "b", "c", long_d]
         diff = callequal(l1, l2, verbose=True)
         assert diff == [
-            "['a', 'b', 'c'] == ['a', 'b', 'c...dddddddddddd']",
+            "['a', 'b', 'c'] == ['a', 'b'...dddddddd']",
             "",
             "Right contains one more item: '" + long_d + "'",
             "",
@@ -817,7 +820,7 @@ class TestAssert_reprcompare:
 
         diff = callequal(l2, l1, verbose=True)
         assert diff == [
-            "['a', 'b', 'c...dddddddddddd'] == ['a', 'b', 'c']",
+            "['a', 'b'...dddddddd'] == ['a', 'b', 'c']",
             "",
             "Left contains one more item: '" + long_d + "'",
             "",
@@ -838,7 +841,7 @@ class TestAssert_reprcompare:
         l2 = [long_b, long_c, long_a]
         diff = callequal(l1, l2, verbose=True)
         assert diff == [
-            "['aaaaaaaaaaa...cccccccccccc'] == ['bbbbbbbbbbb...aaaaaaaaaaaa']",
+            "['aaaaaaa...cccccccc'] == ['bbbbbbb...aaaaaaaa']",
             "",
             "At index 0 diff: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' != 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'",
             "",
@@ -857,7 +860,7 @@ class TestAssert_reprcompare:
         l2 = ["should not get wrapped"]
         diff = callequal(l1, l2, verbose=True)
         assert diff == [
-            "['a', 'aaaaaa...aaaaaaa', ...] == ['should not get wrapped']",
+            "['a', 'aa...aaa', ...] == ['should ... wrapped']",
             "",
             "At index 0 diff: 'a' != 'should not get wrapped'",
             "Left contains 7 more items, first extra item: 'aaaaaaaaaa'",
@@ -882,7 +885,7 @@ class TestAssert_reprcompare:
 
         diff = callequal(d1, d2, verbose=True)
         assert diff == [
-            "{'common': 1,...1, 'env2': 2}} == {'common': 1,...: {'env1': 1}}",
+            "{'common'...env2': 2}} == {'common'...env1': 1}}",
             "",
             "Omitting 1 identical items, use -vv to show",
             "Differing items:",
@@ -904,7 +907,7 @@ class TestAssert_reprcompare:
         d2 = {"env": {"sub": sub}, "new": 1}
         diff = callequal(d1, d2, verbose=True)
         assert diff == [
-            "{'env': {'sub... wrapped '}}}} == {'env': {'sub...}}}, 'new': 1}",
+            "{'env': {...pped '}}}} == {'env': {... 'new': 1}",
             "",
             "Omitting 1 identical items, use -vv to show",
             "Right contains 1 more item:",
@@ -2219,6 +2222,15 @@ class TestAssertReprCompareDispatcher:
         assert result is not None
         assert any("Extra items" in line for line in result)
         assert not any("\x1b[" in line for line in result)
+
+    @pytest.mark.parametrize("terminal_width", [80, 200])
+    def test_summary_uses_terminal_width(self, terminal_width: int) -> None:
+        config = mock_config(terminal_width=terminal_width)
+        result = plugin.pytest_assertrepr_compare(config, "==", "a" * 100, "b" * 100)
+        assert result is not None
+
+        summary_line = f"E       AssertionError: assert {result[0]}"
+        assert len(summary_line) <= terminal_width
 
 
 def test_python25_compile_issue257(pytester: Pytester) -> None:
