@@ -195,12 +195,33 @@ def pytest_cmdline_main(config: Config) -> int | ExitCode | None:
     return None
 
 
+def _format_group_help(config: Config, name: str) -> str:
+    """Format the --help section for the option group called ``name``.
+
+    The name has already been validated in ``Config._preparse``.
+    """
+    group = next(g for g in config._parser._groups if g.name == name)
+    arggroup = group._arggroup
+    formatter = config._parser.optparser._get_formatter()
+    formatter.start_section(arggroup.title)
+    formatter.add_text(arggroup.description)
+    formatter.add_arguments(arggroup._group_actions)
+    formatter.end_section()
+    return formatter.format_help()
+
+
 def showhelp(config: Config) -> None:
     reporter: TerminalReporter | None = config.pluginmanager.get_plugin(
         "terminalreporter"
     )
     assert reporter is not None
     tw = reporter._tw
+
+    help_group = getattr(config.option, "help_group", False)
+    if help_group is not False:
+        tw.write(_format_group_help(config, help_group))
+        return
+
     tw.write(config._parser.optparser.format_help())
     tw.line()
     tw.line(

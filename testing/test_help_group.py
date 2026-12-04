@@ -23,11 +23,6 @@ def pytest_addoption(parser):
     group.addoption("--bar-thing", action="store_true", help="bar option help")
 """
 
-FILTERING_PENDING = pytest.mark.xfail(
-    reason="--help-group output filtering is not implemented yet (#9452)",
-    strict=True,
-)
-
 
 @pytest.fixture
 def custom_group(pytester: Pytester) -> None:
@@ -67,7 +62,6 @@ def test_help_action_defaults_to_false() -> None:
 # --- Normal filtering ---------------------------------------------------------
 
 
-@FILTERING_PENDING
 @pytest.mark.parametrize(
     "args", [["--help-group=custom"], ["--help", "--help-group=custom"]]
 )
@@ -89,7 +83,6 @@ def test_help_group_shows_only_that_group(
     result.stdout.no_fnmatch_line("*--version*")
 
 
-@FILTERING_PENDING
 def test_help_group_works_for_builtin_group(pytester: Pytester) -> None:
     result = pytester.runpytest("--help-group=debugconfig")
     assert result.ret == ExitCode.OK
