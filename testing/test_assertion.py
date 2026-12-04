@@ -2935,6 +2935,35 @@ def test_comparisons_handle_colors(
     result.stdout.fnmatch_lines(formatter(expected_lines), consecutive=False)
 
 
+@pytest.mark.parametrize(("width", "max_line_length"), [(40, 80), (200, 200)])
+def test_assertion_summary_uses_terminal_width(
+    pytester: Pytester, width: int, max_line_length: int
+) -> None:
+    pytester.makeconftest(
+        f"""
+        def pytest_sessionstart(session):
+            session.config.get_terminal_writer().fullwidth = {width}
+        """
+    )
+    pytester.makepyfile(
+        """
+        def test_compare():
+            left = {f"key_{i}": i for i in range(30)}
+            right = dict(left)
+            right["key_29"] = -1
+            assert left == right
+        """
+    )
+
+    result = pytester.runpytest("--color=no")
+    summary = next(
+        line for line in result.stdout.lines if "AssertionError: assert " in line
+    )
+    assert len(summary) <= max_line_length
+    if width > 80:
+        assert "'key_3': 3" in summary
+
+
 def test_fine_grained_assertion_verbosity(pytester: Pytester):
     long_text = "Lorem ipsum dolor sit amet " * 10
     p = pytester.makepyfile(

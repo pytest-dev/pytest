@@ -1,0 +1,1 @@
+Use the configured terminal width when formatting the first line of assertion comparison explanations, while retaining the 80-column minimum for narrow terminals.
