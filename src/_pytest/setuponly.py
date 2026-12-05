@@ -85,6 +85,9 @@ def _show_fixture_action(
     if hasattr(fixturedef, "cached_param"):
         tw.write(f"[{saferepr(fixturedef.cached_param, maxsize=42)}]")
 
+    if fixturedef._autouse:
+        tw.write(" [autouse]")
+
     tw.flush()
 
     if capman:
