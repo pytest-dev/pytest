@@ -1,0 +1,1 @@
+﻿Live logging from background threads no longer suspends output capture globally, preventing concurrent writes to standard output and error from being lost.
