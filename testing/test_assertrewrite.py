@@ -2573,3 +2573,67 @@ class TestIssue9582:
         result = pytester.runpytest()
         result.assert_outcomes(passed=1, failed=1)
         result.stdout.fnmatch_lines(["*E*assert 100 == 2*"])
+
+
+def test_runpy_run_module_on_rewritten_module(pytester: Pytester) -> None:
+    """runpy.run_module() must not crash on a module the assertion hook loaded (#9007)."""
+    pytester.makepyfile(
+        """
+        import runpy
+
+        def fail():
+            assert 1 == 2
+
+        def test_rerun_self():
+            namespace = runpy.run_module(__name__)
+            try:
+                namespace["fail"]()
+            except AssertionError as exc:
+                assert "assert 1 == 2" in str(exc)
+            else:
+                raise AssertionError("expected AssertionError")
+        """
+    )
+    result = pytester.runpytest("-q")
+    result.assert_outcomes(passed=1)
+
+
+def test_runpy_after_nested_pytest_session(pytester: Pytester) -> None:
+    """A nested session's rewrite hook and the outer one must both serve get_code."""
+    pytester.makepyfile(
+        inner="""
+        import runpy
+
+        def fail():
+            assert 5 == 6
+
+        def test_inner_runpy():
+            namespace = runpy.run_module(__name__)
+            try:
+                namespace["fail"]()
+            except AssertionError as exc:
+                assert "assert 5 == 6" in str(exc)
+            else:
+                raise AssertionError("expected AssertionError")
+        """,
+        test_outer="""
+        import runpy
+
+        import pytest
+
+        def fail():
+            assert 3 == 4
+
+        def test_nested_then_runpy():
+            assert pytest.main(["-q", "inner.py"]) == 0
+            namespace = runpy.run_module(__name__)
+            try:
+                namespace["fail"]()
+            except AssertionError as exc:
+                assert "assert 3 == 4" in str(exc)
+            else:
+                raise AssertionError("expected AssertionError")
+        """,
+    )
+    result = pytester.runpytest("-q", "test_outer.py")
+    result.assert_outcomes(passed=1)

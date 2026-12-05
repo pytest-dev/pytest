@@ -1,0 +1,1 @@
+Fixed ``runpy.run_module()`` crashing with ``AttributeError: 'AssertionRewritingHook' object has no attribute 'get_code'`` on a module pytest had rewritten.

@@ -146,18 +146,39 @@ class AssertionRewritingHook(importlib.abc.MetaPathFinder, importlib.abc.Loader)
         assert module.__spec__ is not None
         assert module.__spec__.origin is not None
         fn = Path(module.__spec__.origin)
-        state = self.config.stash[assertstate_key]
-
         self._rewritten_names[module.__name__] = fn
+        exec(self._rewritten_code(fn), module.__dict__)
 
-        # The requested module looks like a test file, so rewrite it. This is
-        # the most magical part of the process: load the source, rewrite the
-        # asserts, and load the rewritten source. We also cache the rewritten
-        # module code in a special pyc. We must be aware of the possibility of
-        # concurrent pytest processes rewriting and loading pycs. To avoid
-        # tricky race conditions, we maintain the following invariant: The
-        # cached pyc is always a complete, valid pyc. Operations on it must be
-        # atomic. POSIX's atomic rename comes in handy.
+    def get_code(self, fullname: str) -> types.CodeType:
+        """Return rewritten code for ``runpy`` without executing the module.
+
+        ``runpy`` loads through ``loader.get_code()``, not ``exec_module()``.
+        Executing here would start a nested pytest session when the module
+        calls ``pytest.main()`` at import time. ``find_spec`` selects the
+        hook, so a nested session rewrites with its own hook and config.
+        """
+        fn = self._rewritten_names.get(fullname)
+        if fn is None:
+            module = sys.modules.get(fullname)
+            origin = getattr(getattr(module, "__spec__", None), "origin", None)
+            if isinstance(origin, str):
+                fn = Path(origin)
+            else:
+                spec = self.find_spec(fullname)
+                if spec is None or not spec.origin:
+                    raise ImportError(f"cannot find source for {fullname!r}")
+                fn = Path(spec.origin)
+            self._rewritten_names[fullname] = fn
+        return self._rewritten_code(fn)
+
+    def _rewritten_code(self, fn: Path) -> types.CodeType:
+        """Load or rewrite the code object for a source file.
+
+        The cached pyc is always a complete, valid pyc. Operations on it must
+        be atomic. POSIX's atomic rename comes in handy. Concurrent pytest
+        processes can rewrite and load the same pyc.
+        """
+        state = self.config.stash[assertstate_key]
         write = not sys.dont_write_bytecode
         cache_dir = get_cache_dir(fn)
         if write:
@@ -182,7 +203,7 @@ class AssertionRewritingHook(importlib.abc.MetaPathFinder, importlib.abc.Loader)
                     self._writing_pyc = False
         else:
             state.trace(f"found cached rewritten pyc for {fn}")
-        exec(co, module.__dict__)
+        return co
 
     def _early_rewrite_bailout(self, name: str, state: AssertionState) -> bool:
         """A fast way to get out of rewriting modules.
