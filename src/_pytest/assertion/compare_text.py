@@ -11,6 +11,20 @@ from _pytest.assertion.highlight import dummy_highlighter
 from _pytest.compat import assert_never
 
 
+_WHITESPACE_MAP = {
+    "\t": r"\t",
+    "\r": r"\r",
+    "\v": r"\v",
+    "\f": r"\f",
+    "\u00a0": r"\u00a0",
+}
+
+
+def _escape_whitespace(text: str) -> str:
+    """Replace hidden whitespace characters with their literal escape representations."""
+    return "".join(_WHITESPACE_MAP.get(ch, ch) for ch in text)
+
+
 def _compare_eq_text(
     left: str,
     right: str,
@@ -86,12 +100,19 @@ def _diff_text(
         left = repr(str(left))
         right = repr(str(right))
         yield "Strings contain only whitespace, escaping them using repr()"
+
     left_lines = _cap_ndiff_input(left, keepends, truncation_budget)
     right_lines = _cap_ndiff_input(right, keepends, truncation_budget)
+
+    # Escape invisible whitespace characters (\t, \r, \v, \f, \u00a0) while
+    # preserving the original line-break structure for diff display.
     # "right" is the expected base against which we compare "left",
     # see https://github.com/pytest-dev/pytest/issues/3333
     yield from highlighter(
-        "\n".join(line.strip("\n") for line in ndiff(right_lines, left_lines)),
+        "\n".join(
+            _escape_whitespace(line.strip("\n"))
+            for line in ndiff(right_lines, left_lines)
+        ),
         lexer="diff",
     ).splitlines()
 
