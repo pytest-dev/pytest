@@ -1,0 +1,1 @@
+﻿Fixed an issue where output written to standard output or error could be lost when live logging emitted messages from background threads while using :fixture:`capfd` or :fixture:`capsys`.
