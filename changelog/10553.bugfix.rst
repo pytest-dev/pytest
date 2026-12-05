@@ -1,0 +1,1 @@
+Fixed ``sys.stdout`` and ``sys.stderr`` replaced by a test being reset to the capture stream whenever capture was suspended and resumed, for example by live logging with :option:`--log-cli-level`.

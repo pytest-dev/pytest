@@ -123,6 +123,32 @@ def test_log_cli_level_log_level_interaction(pytester: Pytester) -> None:
     result.stdout.no_re_match_line("DEBUG")
 
 
+def test_log_cli_keeps_stdout_replaced_by_test(pytester: Pytester) -> None:
+    """Live logging suspends and resumes capture; it must not undo a test's own
+    replacement of sys.stdout (#10553)."""
+    pytester.makepyfile(
+        """
+        import io
+        import logging
+        import sys
+
+        def test_foo():
+            saved = sys.stdout
+            out = io.StringIO()
+            sys.stdout = out
+            try:
+                logging.warning("some log")
+                print("A")
+                assert sys.stdout is out
+                assert out.getvalue() == "A\\n"
+            finally:
+                sys.stdout = saved
+    """
+    )
+    result = pytester.runpytest("--log-cli-level=INFO")
+    result.assert_outcomes(passed=1)
+
+
 @pytest.mark.parametrize("level", ["20", '"20"', '"INFO"'])
 def test_log_cli_level_toml(pytester: Pytester, level: str) -> None:
     """log_cli_level accepts a native TOML int as well as strings."""
