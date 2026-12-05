@@ -988,12 +988,33 @@ class PytestPluginManager(PluginManager):
         """:meta private:"""
         try:
             return super().load_setuptools_entrypoints(group, name=name)
-        except UsageError:
+        except (UsageError, PluginImportFailure):
+            # Already classified, e.g. a failing ``pytest_plugins`` import of
+            # the entry-point plugin: keep the original cause visible.
             raise
         except Exception as e:
             # An installed plugin which cannot be loaded is a defect in that
             # plugin - the user did nothing wrong by having it installed.
-            raise PluginImportFailure(name or group) from e
+            raise PluginImportFailure(
+                name or self._failed_entrypoint_name(group) or group
+            ) from e
+
+    def _failed_entrypoint_name(self, group: str) -> str | None:
+        """Name of the entry point that just failed to load from ``group``.
+
+        Pluggy stops at the first failure, and every entry point before it was
+        registered, so the failed one is the first that is neither registered
+        nor blocked.
+        """
+        for dist in list(importlib.metadata.distributions()):
+            for ep in dist.entry_points:
+                if (
+                    ep.group == group
+                    and not self.has_plugin(ep.name)
+                    and not self.is_blocked(ep.name)
+                ):
+                    return ep.name
+        return None
 
 
 def _is_missing_module(e: ModuleNotFoundError, importspec: str) -> bool:
@@ -1002,7 +1023,9 @@ def _is_missing_module(e: ModuleNotFoundError, importspec: str) -> bool:
     A ``ModuleNotFoundError`` naming some other module means the plugin was
     located but one of its own imports is unsatisfied.
     """
-    if e.name is None:
+    if e.name is None or isinstance(e, importlib.metadata.PackageNotFoundError):
+        # PackageNotFoundError is a ModuleNotFoundError whose name is a
+        # distribution, raised by the plugin's own metadata lookup.
         return False
     # A missing parent package also means importspec cannot be found.
     return e.name == importspec or importspec.startswith(f"{e.name}.")
