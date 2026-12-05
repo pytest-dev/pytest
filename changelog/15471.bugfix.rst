@@ -1,0 +1,3 @@
+:meth:`pytest.Pytester.popen` no longer discards an explicitly passed ``env``: the default
+environment, which adds the current working directory to ``PYTHONPATH``, is now only built when
+no ``env`` is given.
