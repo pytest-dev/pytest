@@ -372,6 +372,7 @@ class SysCaptureBase(CaptureBase[AnyStr]):
             else:
                 tmpfile = CaptureIO() if not tee else TeeCaptureIO(self._old)
         self.tmpfile = tmpfile
+        self._replaced: TextIO | None = None
         self._state = "initialized"
 
     def repr(self, class_name: str) -> str:
@@ -415,6 +416,11 @@ class SysCaptureBase(CaptureBase[AnyStr]):
 
     def suspend(self) -> None:
         self._assert_state("suspend", ("started", "suspended"))
+        if self._state == "started":
+            # Remember a stream that the code under test installed in place of
+            # ours, so that resume() does not discard it.
+            current = getattr(sys, self.name)
+            self._replaced = None if current is self.tmpfile else current
         setattr(sys, self.name, self._old)
         self._state = "suspended"
 
@@ -422,7 +428,8 @@ class SysCaptureBase(CaptureBase[AnyStr]):
         self._assert_state("resume", ("started", "suspended"))
         if self._state == "started":
             return
-        setattr(sys, self.name, self.tmpfile)
+        replaced, self._replaced = self._replaced, None
+        setattr(sys, self.name, self.tmpfile if replaced is None else replaced)
         self._state = "started"
 
 
