@@ -1134,7 +1134,6 @@ class FixtureDef(Generic[FixtureValue]):
         ids: tuple[object | None, ...] | Callable[[Any], object | None] | None = None,
         *,
         node: nodes.Node | NotSetType = NOTSET,
-        # only used in a deprecationwarning msg, can be removed in pytest9
         _autouse: bool = False,
         _ispytest: bool = False,
     ) -> None:
@@ -1196,8 +1195,8 @@ class FixtureDef(Generic[FixtureValue]):
         self.cached_result: _FixtureCachedResult[FixtureValue] | None = None
         self._finalizers: Final[list[Callable[[], object]]] = []
 
-        # only used to emit a deprecationwarning, can be removed in pytest9
-        self._autouse = _autouse
+        # Whether this fixture was defined with autouse=True.
+        self._autouse: Final = _autouse
 
     @property
     def scope(self) -> ScopeName:
@@ -2485,6 +2484,8 @@ def _show_fixtures_per_test(config: Config, session: Session) -> None:
             return
         prettypath = _pretty_fixture_path(invocation_dir, fixture_def.func)
         tw.write(f"{argname}", green=True)
+        if fixture_def._autouse:
+            tw.write(" [autouse]", cyan=True)
         tw.write(f" -- {prettypath}", yellow=True)
         tw.write("\n")
         fixture_doc = inspect.getdoc(fixture_def.func)
