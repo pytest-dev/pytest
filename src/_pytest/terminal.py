@@ -666,7 +666,11 @@ class TerminalReporter:
             else:
                 markup = {}
         self._progress_nodeids_reported.add(rep.id)
-        if self.config.get_verbosity(Config.VERBOSITY_TEST_CASES) <= 0:
+        test_cases_verbosity = self.config.get_verbosity(Config.VERBOSITY_TEST_CASES)
+        if test_cases_verbosity <= -2:
+            # Very quiet mode (-qq): no per-test progress output at all.
+            pass
+        elif test_cases_verbosity <= 0:
             self._tw.write(letter, **markup)
             # When running in xdist, the logreport and logfinish of multiple
             # items are interspersed, e.g. `logreport`, `logreport`,
@@ -724,7 +728,7 @@ class TerminalReporter:
 
         # Write the final/100% progress -- deferred until the loop is complete.
         if (
-            self.config.get_verbosity(Config.VERBOSITY_TEST_CASES) <= 0
+            -2 < self.config.get_verbosity(Config.VERBOSITY_TEST_CASES) <= 0
             and self._show_progress_info
             and self.reported_progress
         ):
@@ -990,7 +994,13 @@ class TerminalReporter:
         self, session: Session, exitstatus: int | ExitCode
     ) -> Generator[None]:
         result = yield
-        self._tw.line("")
+        # Terminate the line of progress characters. In very quiet mode (-qq)
+        # no progress is written, so avoid emitting a stray blank line.
+        if (
+            self.config.get_verbosity(Config.VERBOSITY_TEST_CASES) > -2
+            or self._tw.width_of_current_line
+        ):
+            self._tw.line("")
         summary_exit_codes = (
             ExitCode.OK,
             ExitCode.TESTS_FAILED,
