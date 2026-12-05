@@ -1279,7 +1279,9 @@ class LocalPath:
         maximum one.  The number is assumed to start directly after prefix.
         if keep is true directories with a number less than (maxnum-keep)
         will be removed. If .lock files are used (lock_timeout non-zero),
-        algorithm is multi-process safe.
+        they prevent cleanup of directories currently in use. However, the
+        allocation and cleanup operations are not safe when called concurrently
+        from multiple processes; see pytest-dev/pytest#11603.
         """
         if rootdir is None:
             rootdir = cls.get_temproot()
