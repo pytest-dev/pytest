@@ -27,6 +27,10 @@ from _pytest.reports import BaseReport
 from _pytest.runner import CallInfo
 
 
+if sys.version_info < (3, 11):
+    from exceptiongroup import BaseExceptionGroup
+
+
 def _validate_usepdb_cls(value: str) -> tuple[str, str]:
     """Validate syntax of --pdbcls option."""
     try:
@@ -371,29 +375,41 @@ def _postmortem_exc_or_tb(
     from doctest import UnexpectedException
 
     get_exc = sys.version_info >= (3, 13)
-    if isinstance(excinfo.value, UnexpectedException):
+    exc = excinfo.value
+    tb: types.TracebackType | None
+    if isinstance(exc, UnexpectedException):
         # A doctest.UnexpectedException is not useful for post_mortem.
         # Use the underlying exception instead:
-        underlying_exc = excinfo.value
-        if get_exc:
-            return underlying_exc.exc_info[1]
-
-        return underlying_exc.exc_info[2]
-    elif isinstance(excinfo.value, ConftestImportFailure):
+        exc, tb = exc.exc_info[1:]
+    elif isinstance(exc, ConftestImportFailure):
         # A config.ConftestImportFailure is not useful for post_mortem.
         # Use the underlying exception instead:
-        cause = excinfo.value.cause
-        if get_exc:
-            return cause
-
-        assert cause.__traceback__ is not None
-        return cause.__traceback__
+        exc = exc.cause
+        tb = exc.__traceback__
     else:
         assert excinfo._excinfo is not None
-        if get_exc:
-            return excinfo._excinfo[1]
+        tb = excinfo._excinfo[2]
 
-        return excinfo._excinfo[2]
+    config = pytestPDB._config
+    if isinstance(exc, BaseExceptionGroup) and (
+        config is None or config.getoption("usepdb_cls") is None
+    ):
+        # The group's traceback does not lead to the frames of its members.
+        # Custom debuggers may support navigating the complete group themselves.
+        pending = list(reversed(exc.exceptions))
+        while pending:
+            member = pending.pop()
+            if isinstance(member, BaseExceptionGroup):
+                pending.extend(reversed(member.exceptions))
+            elif member.__traceback__ is not None:
+                exc, tb = member, member.__traceback__
+                break
+
+    if get_exc:
+        return exc
+
+    assert tb is not None
+    return tb
 
 
 def post_mortem(tb_or_exc: types.TracebackType | BaseException) -> None:
