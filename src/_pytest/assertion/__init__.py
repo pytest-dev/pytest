@@ -226,10 +226,13 @@ def pytest_assertrepr_compare(
     config: Config, op: str, left: Any, right: Any
 ) -> list[str] | None:
     if config.pluginmanager.has_plugin("terminalreporter"):
-        highlighter = config.get_terminal_writer()._highlight
+        terminal_writer = config.get_terminal_writer()
+        highlighter = terminal_writer._highlight
+        width = terminal_writer.fullwidth
     else:
         # Keep it plaintext when not using terminalrepoterer (#14377).
         highlighter = util.dummy_highlighter
+        width = 80
     # When truncation is going to clip the explanation downstream, cap the
     # comparison helpers' formatting at what the truncator will actually pull
     # (the raw limits plus the footer slack) so no effort is spent formatting
@@ -254,5 +257,6 @@ def pytest_assertrepr_compare(
         highlighter=highlighter,
         assertion_text_diff_style=config.getini("assertion_text_diff_style"),
         truncation_budget=truncation_budget,
+        width=width,
     )
     return truncate.materialize_with_truncation(lines, config) or None
