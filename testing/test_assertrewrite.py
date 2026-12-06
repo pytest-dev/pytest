@@ -2637,3 +2637,39 @@ def test_runpy_after_nested_pytest_session(pytester: Pytester) -> None:
     )
     result = pytester.runpytest("-q", "test_outer.py")
     result.assert_outcomes(passed=1)
+
+
+def test_get_code_uses_loaded_module_then_cached_name(pytester: Pytester) -> None:
+    """get_code must resolve an already imported module and a second call."""
+    pytester.makepyfile(
+        helper="""
+        def value():
+            assert 1 == 1
+            return "ok"
+        """,
+        test_lookup="""
+        import sys
+
+        import helper
+
+        def test_loaded_then_cached_then_missing():
+            hook = next(
+                item
+                for item in sys.meta_path
+                if type(item).__name__ == "AssertionRewritingHook"
+            )
+            hook._rewritten_names.pop(helper.__name__, None)
+            first = hook.get_code(helper.__name__)
+            assert first.co_filename.endswith("helper.py")
+            second = hook.get_code(helper.__name__)
+            assert second is first or second.co_filename == first.co_filename
+            try:
+                hook.get_code("this.module.does.not.exist")
+            except ImportError as exc:
+                assert "cannot find source" in str(exc)
+            else:
+                raise AssertionError("expected ImportError")
+        """,
+    )
+    result = pytester.runpytest("-q", "test_lookup.py")
+    result.assert_outcomes(passed=1)
