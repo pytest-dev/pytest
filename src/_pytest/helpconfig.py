@@ -10,6 +10,7 @@ import os
 import sys
 from typing import Any
 
+from _pytest._io import TerminalWriter
 from _pytest.config import Config
 from _pytest.config import ExitCode
 from _pytest.config import PrintHelp
@@ -40,6 +41,7 @@ class HelpAction(argparse.Action):
         *,
         help: str | None = None,
         nargs: int | str | None = 0,
+        metavar: str | None = None,
     ) -> None:
         super().__init__(
             option_strings=option_strings,
@@ -48,6 +50,7 @@ class HelpAction(argparse.Action):
             const=True,
             default=False,
             help=help,
+            metavar=metavar,
         )
 
     def __call__(
@@ -90,6 +93,7 @@ def pytest_addoption(parser: Parser) -> None:
         action=HelpAction,
         nargs=None,
         dest="help_group",
+        metavar="name",
         help="Show help for a specific option group.",
     )
     group._addoption(  # private to use reserved lower-case short option
@@ -203,6 +207,9 @@ def _format_group_help(config: Config, name: str) -> str:
     group = next(g for g in config._parser._groups if g.name == name)
     arggroup = group._arggroup
     formatter = config._parser.optparser._get_formatter()
+    if not arggroup._group_actions:
+        # argparse drops sections that have no actions, which would print nothing.
+        return f"{arggroup.title}:\n  (no options in this group)\n"
     formatter.start_section(arggroup.title)
     formatter.add_text(arggroup.description)
     formatter.add_arguments(arggroup._group_actions)
@@ -218,10 +225,16 @@ def showhelp(config: Config) -> None:
     tw = reporter._tw
 
     help_group = getattr(config.option, "help_group", False)
-    if help_group is not False:
+    if isinstance(help_group, str):
         tw.write(_format_group_help(config, help_group))
-        return
+    else:
+        _write_full_help(config, tw)
 
+    for warningreport in reporter.stats.get("warnings", []):
+        tw.line("warning : " + warningreport.message, red=True)
+
+
+def _write_full_help(config: Config, tw: TerminalWriter) -> None:
     tw.write(config._parser.optparser.format_help())
     tw.line()
     tw.line(
@@ -283,9 +296,6 @@ def showhelp(config: Config) -> None:
         "if not specified; fixtures with leading '_' are only shown "
         "with the '-v' option"
     )
-
-    for warningreport in reporter.stats.get("warnings", []):
-        tw.line("warning : " + warningreport.message, red=True)
 
 
 def getpluginversioninfo(config: Config) -> list[str]:

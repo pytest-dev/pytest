@@ -1829,18 +1829,27 @@ class Config:
             else:
                 raise
 
-        if self.known_args_namespace.help_group is not False:
-            available_groups = [group.name for group in self._parser._groups]
-            if self.known_args_namespace.help_group not in available_groups:
-                raise UsageError(
-                    f"unknown help group {self.known_args_namespace.help_group!r}; "
-                    f"available groups: {', '.join(available_groups)}"
-                )
-            self.option.help_group = self.known_args_namespace.help_group
-
         try:
             self._parser.parse(args, namespace=self.option)
         except PrintHelp:
+            printing_help = True
+        else:
+            printing_help = False
+
+        if printing_help:
+            # The full parse above stops at the first help flag, so it may have
+            # recorded an earlier --help-group value (or none at all, as in
+            # `--help --help-group=x`). Use the value from the known-args parse,
+            # which saw every argument, so the last --help-group wins as usual.
+            help_group = self.known_args_namespace.help_group
+            if isinstance(help_group, str):
+                available_groups = [group.name for group in self._parser._groups]
+                if help_group not in available_groups:
+                    raise UsageError(
+                        f"unknown help group {help_group!r}; "
+                        f"available groups: {', '.join(available_groups)}"
+                    )
+            self.option.help_group = help_group
             return
 
         self.args, self.args_source = self._decide_args(

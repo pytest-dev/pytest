@@ -112,6 +112,29 @@ def test_help_group_ignores_missing_required_options(pytester: Pytester) -> None
     result.stdout.fnmatch_lines(["*--needed*needed option help*"])
 
 
+def test_help_group_empty_group(pytester: Pytester) -> None:
+    """A group with no options says so instead of printing nothing."""
+    pytester.makeconftest(
+        """
+        def pytest_addoption(parser):
+            parser.getgroup("empty", "an empty group")
+        """
+    )
+    result = pytester.runpytest("--help-group=empty")
+    assert result.ret == ExitCode.OK
+    result.stdout.fnmatch_lines(["an empty group:", "  (no options in this group)"])
+
+
+def test_help_group_shows_config_warnings(pytester: Pytester) -> None:
+    """Like ``--help``, warnings such as a broken conftest are still shown."""
+    pytester.makeconftest("raise ImportError('broken')")
+    result = pytester.runpytest("--help-group=general")
+    assert result.ret == ExitCode.OK
+    result.stdout.fnmatch_lines(
+        ["*-k EXPRESSION*", "*warning :*could not load initial conftests*"]
+    )
+
+
 # --- Invalid commands ---------------------------------------------------------
 
 
@@ -135,6 +158,33 @@ def test_help_group_missing_value(pytester: Pytester) -> None:
     result.stderr.fnmatch_lines(["*--help-group: expected one argument*"])
 
 
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--help-group=bogus", "--help-group=custom"],
+        ["--help-group=general", "--help-group=custom"],
+        ["--help", "--help-group=bogus", "--help-group=custom"],
+    ],
+)
+def test_help_group_repeated_last_one_wins(
+    pytester: Pytester, custom_group: None, args: list[str]
+) -> None:
+    """Regression: an earlier invalid value used to crash with StopIteration."""
+    result = pytester.runpytest(*args)
+    assert result.ret == ExitCode.OK
+    result.stdout.fnmatch_lines(["*custom options*", "*--foo=FOO*"])
+    result.stdout.no_fnmatch_line("*-k EXPRESSION*")
+    assert "StopIteration" not in result.stderr.str()
+
+
+def test_help_group_repeated_last_one_invalid(
+    pytester: Pytester, custom_group: None
+) -> None:
+    result = pytester.runpytest("--help-group=custom", "--help-group=bogus")
+    assert result.ret == ExitCode.USAGE_ERROR
+    result.stderr.fnmatch_lines(["*unknown help group 'bogus'*"])
+
+
 def test_help_group_unknown_name_does_not_run_tests(pytester: Pytester) -> None:
     pytester.makepyfile("def test_fails(): assert False")
     result = pytester.runpytest("--help-group=nope")
@@ -154,7 +204,7 @@ def test_full_help_still_shows_every_section(pytester: Pytester, flag: str) -> N
             "*-k EXPRESSION*",
             "*--durations=N*",
             "*-V, --version*",
-            "*--help-group=HELP_GROUP*",
+            "*--help-group=name*",
             "*configuration options*",
             "Environment variables:",
             "*to see*markers*pytest --markers*",
