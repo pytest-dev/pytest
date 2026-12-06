@@ -2828,8 +2828,9 @@ def test_multiple_file_args_reuse_parent_dir_collection(pytester: Pytester) -> N
         def pytest_collect_file(file_path, parent):
             calls.append(file_path.name)
         def pytest_sessionfinish(session):
-            with open(session.config.rootpath / "collect_calls.txt", "w") as fh:
-                fh.write("\\n".join(calls))
+            (session.config.rootpath / "collect_calls.txt").write_text(
+                "\\n".join(calls), encoding="utf-8"
+            )
         """
     )
 
