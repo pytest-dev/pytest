@@ -704,6 +704,38 @@ def test_popen_default_stdin_stderr_and_stdin_None(pytester: Pytester) -> None:
     assert result.ret == 0
 
 
+def test_run_utf8_output(pytester: Pytester) -> None:
+    """UTF-8 output from a command is decoded as UTF-8"""
+    p1 = pytester.makepyfile(
+        r"""
+        import sys
+
+        sys.stdout.buffer.write(b"h\xc3\xb6llo\n")
+        sys.stderr.buffer.write(b"w\xc3\xb6rld\n")
+        """
+    )
+    result = pytester.runpython(p1)
+    assert result.ret == 0
+    assert result.stdout.lines == ["höllo"]
+    assert result.stderr.lines == ["wörld"]
+
+
+def test_run_undecodable_output(pytester: Pytester) -> None:
+    """Output which is not valid UTF-8 is escaped instead of raising (#7623)"""
+    p1 = pytester.makepyfile(
+        r"""
+        import sys
+
+        sys.stdout.buffer.write(b"before \xf6 after\n")
+        sys.stderr.buffer.write(b"\xf6\n")
+        """
+    )
+    result = pytester.runpython(p1)
+    assert result.ret == 0
+    assert result.stdout.lines == [r"before \xf6 after"]
+    assert result.stderr.lines == [r"\xf6"]
+
+
 def test_spawn_uses_tmphome(pytester: Pytester) -> None:
     tmphome = str(pytester.path)
     assert os.environ.get("HOME") == tmphome
@@ -862,6 +894,51 @@ def test_pytester_subprocess_with_non_string_plugins(pytester: Pytester) -> None
 
     with pytest.raises(ValueError, match="plugins as objects is not supported"):
         pytester.runpytest_subprocess()
+
+
+@pytest.mark.parametrize("method", ["inprocess", "subprocess"])
+def test_runpytest_keeps_inner_tmp_path_of_earlier_tests(
+    pytester: Pytester, method: str
+) -> None:
+    """A later pytester test must not delete an earlier one's inner tmp_path (#12731).
+
+    With a --basetemp shared by all pytester tests, each inner session wiped it
+    at startup, so files a failing inner test left in tmp_path were lost as soon
+    as the next pytester test called runpytest().
+    """
+    pytester.makepyfile(
+        """
+        import pathlib
+
+        FAILING = '''
+        import pathlib
+
+        def test_inner(tmp_path):
+            artifact = tmp_path / "artifact.txt"
+            artifact.write_text("keep me", encoding="utf-8")
+            pathlib.Path("artifact_path.txt").write_text(
+                str(artifact), encoding="utf-8"
+            )
+            assert False
+        '''
+
+        ARTIFACTS = []
+
+        def test_1_failing_inner_test_leaves_artifact(pytester):
+            pytester.makepyfile(test_inner=FAILING)
+            pytester.runpytest().assert_outcomes(failed=1)
+            ARTIFACTS.append((pytester.path / "artifact_path.txt").read_text(encoding="utf-8"))
+
+        def test_2_another_pytester_test_runs(pytester):
+            pytester.makepyfile(test_inner="def test_inner(tmp_path): pass")
+            pytester.runpytest().assert_outcomes(passed=1)
+
+        def test_3_artifact_still_exists():
+            assert pathlib.Path(ARTIFACTS[0]).read_text(encoding="utf-8") == "keep me"
+        """
+    )
+    result = pytester.runpytest("-p", "pytester", f"--runpytest={method}")
+    result.assert_outcomes(passed=3)
 
 
 def test_syspathinsert_runpytest_subprocess(pytester: Pytester) -> None:

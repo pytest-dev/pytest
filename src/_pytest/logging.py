@@ -38,6 +38,7 @@ from _pytest.deprecated import check_ispytest
 from _pytest.fixtures import fixture
 from _pytest.fixtures import FixtureRequest
 from _pytest.main import Session
+from _pytest.monkeypatch import MonkeyPatch
 from _pytest.stash import StashKey
 from _pytest.terminal import TerminalReporter
 
@@ -363,7 +364,8 @@ class catching_logs(Generic[_HandlerType]):
         # Attach to all non-propagating loggers (won't reach root).
         # Note that will miss loggers that *become* non-propagating
         # after the `__enter__`. Not worth the trouble for now.
-        for logger in root_logger.manager.loggerDict.values():
+        # Snapshot the registry because other threads can create loggers.
+        for logger in list(root_logger.manager.loggerDict.values()):
             if (
                 isinstance(logger, logging.Logger)
                 and not logger.propagate
@@ -740,9 +742,10 @@ class LoggingPlugin:
         if not loggers_to_disable:
             return
 
+        monkeypatch = MonkeyPatch()
+        self._config.add_cleanup(monkeypatch.undo)
         for name in loggers_to_disable:
-            logger = logging.getLogger(name)
-            logger.disabled = True
+            monkeypatch.setattr(logging.getLogger(name), "disabled", True)
 
     def _create_formatter(self, log_format, log_date_format, auto_indent):
         # Color option doesn't exist if terminal plugin is disabled.
