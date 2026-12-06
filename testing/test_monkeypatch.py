@@ -95,8 +95,8 @@ class TestSetattrWithImportPath:
 
         with monkeypatch.context() as mp:
             mp.setattr("fake_pkg.submod.attr", "patched")
-            assert submod.attr == "patched"  # type: ignore[attr-defined]
-        assert submod.attr == "original"  # type: ignore[attr-defined]
+            assert submod.attr == "patched"
+        assert submod.attr == "original"
 
     def test_resolve_missing_submod_raises_module_not_found(
         self, monkeypatch: MonkeyPatch
