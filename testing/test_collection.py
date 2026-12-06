@@ -2809,3 +2809,42 @@ def test_strict_parametrization_ids_with_hidden_param(pytester: Pytester) -> Non
             "Duplicates:     a",
         ]
     )
+
+
+def test_multiple_file_args_reuse_parent_dir_collection(pytester: Pytester) -> None:
+    """Passing many file arguments in one directory should only collect the
+    parent directory once (#15221), while --keep-duplicates on the same file
+    still collects each occurrence."""
+    sub = pytester.mkdir("sub")
+    files = []
+    for i in range(5):
+        f = sub / f"test_{i}.py"
+        f.write_text(f"def test_ok_{i}(): pass\n", encoding="utf-8")
+        files.append(f)
+
+    pytester.makeconftest(
+        """
+        calls = []
+        def pytest_collect_file(file_path, parent):
+            calls.append(file_path.name)
+        def pytest_sessionfinish(session):
+            with open(session.config.rootpath / "collect_calls.txt", "w") as fh:
+                fh.write("\\n".join(calls))
+        """
+    )
+
+    result = pytester.runpytest("--collect-only", *(str(f) for f in files))
+    assert result.ret == ExitCode.OK
+    result.stdout.fnmatch_lines(["*5 tests collected*"])
+    calls = (
+        (pytester.path / "collect_calls.txt").read_text(encoding="utf-8").splitlines()
+    )
+    # Parent Dir (and root conftest) collected once for all 5 files, not 5x.
+    assert sorted(calls) == sorted(["conftest.py", *(f.name for f in files)])
+
+    # Duplicate explicit file arguments with --keep-duplicates still collect both.
+    dup_res = pytester.runpytest(
+        "--collect-only", "--keep-duplicates", str(files[0]), str(files[0])
+    )
+    assert dup_res.ret == ExitCode.OK
+    dup_res.stdout.fnmatch_lines(["*2 tests collected*"])
