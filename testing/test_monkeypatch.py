@@ -7,11 +7,13 @@ from pathlib import Path
 import re
 import sys
 import textwrap
-from types import MappingProxyType, ModuleType
+from types import MappingProxyType
+from types import ModuleType
 from typing import Literal
 import warnings
 
-from _pytest.monkeypatch import MonkeyPatch, resolve
+from _pytest.monkeypatch import MonkeyPatch
+from _pytest.monkeypatch import resolve
 from _pytest.pytester import Pytester
 import pytest
 
