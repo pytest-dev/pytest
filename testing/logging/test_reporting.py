@@ -546,6 +546,41 @@ def test_sections_single_new_line_after_test_outcome(
     )
 
 
+def test_live_logging_with_subtests(pytester: Pytester) -> None:
+    """Records logged after a subtest stay in the section of the test phase,
+    each on its own line (#15553)."""
+    pytester.makepyfile(
+        """
+        import logging
+
+        def test_log(subtests):
+            logging.warning("before subtest")
+            with subtests.test("one"):
+                pass
+            logging.warning("after subtest")
+    """
+    )
+    pytester.makeini(
+        """
+        [pytest]
+        log_cli=true
+    """
+    )
+
+    result = pytester.runpytest("-v")
+
+    result.stdout.fnmatch_lines(
+        [
+            "*-- live log call --*",
+            "*WARNING*before subtest*",
+            "SUBPASSED[[]one[]] *",
+            "*WARNING*after subtest*",
+            "*PASSED *100%*",
+        ]
+    )
+    result.stdout.no_fnmatch_line("*live log logreport*")
+
+
 def test_log_cli_level(pytester: Pytester) -> None:
     # Default log file level
     pytester.makepyfile(
@@ -999,6 +1034,8 @@ def test_live_logging_suspends_capture(
             self.calls.append("exit disabled")
 
     class DummyTerminal(io.StringIO):
+        _width_of_current_line = 0
+
         def section(self, *args, **kwargs):
             pass
 
