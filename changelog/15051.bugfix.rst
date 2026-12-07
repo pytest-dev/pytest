@@ -1,0 +1,1 @@
+Fixed ``--fixtures-per-test`` crashing with ``AttributeError`` on items without a ``.function`` attribute (such as ``DoctestItem``).
