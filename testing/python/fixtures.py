@@ -6421,3 +6421,115 @@ def test_classmethod_above_fixture_warning_inherited(pytester: Pytester) -> None
     )
     result.stdout.fnmatch_lines(["*fixture 'fixt' not found*"])
     result.assert_outcomes(errors=1)
+
+
+def test_session_fixture_recomputes_when_dependency_overridden(
+    pytester: Pytester,
+) -> None:
+    """A cached session fixture must invalidate when a dependency resolves to a
+    different overriding FixtureDef (#6416)."""
+    pytester.makeconftest(
+        """
+        import pytest
+
+        @pytest.fixture(scope="session")
+        def recursive_fixture(parameterized_fixture):
+            return parameterized_fixture
+        """
+    )
+    pytester.makepyfile(
+        test_bar="""
+        import pytest
+
+        @pytest.fixture(scope="session", params=["bar1"])
+        def parameterized_fixture(request):
+            return request.param
+
+        def test_bar(recursive_fixture):
+            assert recursive_fixture == "bar1"
+        """,
+        test_foo="""
+        import pytest
+
+        seen = []
+
+        @pytest.fixture(scope="session", params=["foo1", "foo2"])
+        def parameterized_fixture(request):
+            return request.param
+
+        def test_foo(recursive_fixture):
+            seen.append(recursive_fixture)
+            assert recursive_fixture.startswith("foo")
+
+        def test_seen():
+            assert seen == ["foo1", "foo2"]
+        """,
+    )
+    result = pytester.runpytest()
+    result.assert_outcomes(passed=4)
+
+
+def test_transitive_override_teardown_and_restore(pytester: Pytester) -> None:
+    """Transitive dependencies invalidate cleanly and preserve setup/teardown order
+    across unparametrized overrides and back (#6416)."""
+    pytester.makeconftest(
+        """
+        import pytest
+
+        events = []
+
+        @pytest.fixture(scope="session")
+        def events_log():
+            return events
+
+        @pytest.fixture(scope="session")
+        def leaf_dep():
+            return "default"
+
+        @pytest.fixture(scope="session")
+        def mid_dep(leaf_dep, events_log):
+            events_log.append(f"setup:mid:{leaf_dep}")
+            yield f"mid({leaf_dep})"
+            events_log.append(f"teardown:mid:{leaf_dep}")
+
+        @pytest.fixture(scope="session")
+        def top_dep(mid_dep, events_log):
+            events_log.append(f"setup:top:{mid_dep}")
+            yield f"top({mid_dep})"
+            events_log.append(f"teardown:top:{mid_dep}")
+        """
+    )
+    pytester.makepyfile(
+        test_a="""
+        def test_default_first(top_dep):
+            assert top_dep == "top(mid(default))"
+        """,
+        test_b="""
+        import pytest
+
+        @pytest.fixture(scope="session")
+        def leaf_dep():
+            return "overridden"
+
+        def test_overridden(top_dep):
+            assert top_dep == "top(mid(overridden))"
+        """,
+        test_c="""
+        def test_default_again(top_dep, events_log):
+            assert top_dep == "top(mid(default))"
+            assert events_log == [
+                "setup:mid:default",
+                "setup:top:mid(default)",
+                "teardown:top:mid(default)",
+                "teardown:mid:default",
+                "setup:mid:overridden",
+                "setup:top:mid(overridden)",
+                "teardown:top:mid(overridden)",
+                "teardown:mid:overridden",
+                "setup:mid:default",
+                "setup:top:mid(default)",
+            ]
+        """,
+    )
+    result = pytester.runpytest()
+    result.assert_outcomes(passed=3)
