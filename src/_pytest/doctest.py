@@ -39,7 +39,11 @@ from _pytest.nodes import Item
 from _pytest.outcomes import OutcomeException
 from _pytest.outcomes import skip
 from _pytest.pathlib import fnmatch_ex
+from _pytest.pathlib import ImportMode
+from _pytest.pathlib import resolve_package_path
+from _pytest.python import importtestmodule
 from _pytest.python import Module
+from _pytest.python import path_matches_patterns
 from _pytest.warning_types import PytestWarning
 
 
@@ -504,6 +508,25 @@ def _patch_unwrap_mock_aware() -> Generator[None]:
 
 
 class DoctestModule(Module):
+    def _getobj(self):
+        if (
+            self.path.name == "conftest.py"
+            or self.session.isinitpath(self.path)
+            or path_matches_patterns(self.path, self.config.getini("python_files"))
+            or self.path.parent == self.config.rootpath
+            or resolve_package_path(self.path) is not None
+        ):
+            return super()._getobj()
+        # Non-test modules in subdirectories without __init__.py (such as
+        # PEP 420 namespace packages) must not add their own directory to
+        # sys.path or register as top-level modules (#9586).
+        return importtestmodule(
+            self.path,
+            self.config,
+            importmode=ImportMode.importlib,
+            consider_namespace_packages=True,
+        )
+
     def collect(self) -> Iterable[DoctestItem]:
         import doctest
 

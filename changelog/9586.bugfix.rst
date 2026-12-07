@@ -1,0 +1,1 @@
+Fixed :option:`--doctest-modules` adding non-package subdirectories (such as accidental or PEP 420 namespace directories lacking ``__init__.py``) to :py:data:`sys.path` and exposing their modules as top-level imports during collection.

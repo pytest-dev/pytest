@@ -141,6 +141,43 @@ class TestDoctests:
         reprec = pytester.inline_run("--doctest-modules", "--import-mode=importlib")
         reprec.assertoutcome(passed=1)
 
+    @pytest.mark.parametrize("import_mode", ["prepend", "append", "importlib"])
+    def test_doctest_modules_does_not_add_namespace_dir_to_sys_path(
+        self, pytester: Pytester, import_mode: str
+    ) -> None:
+        """Collecting doctests in a subdirectory without ``__init__.py`` must
+        not add that subdirectory to ``sys.path`` or expose its modules as
+        top-level imports (#9586).
+        """
+        inflect_dir = str(pytester.path / "inflect")
+        pytester.makepyfile(
+            **{
+                "inflect/inflect.py": """
+                    '''
+                    >>> value
+                    'exists'
+                    '''
+                    value = 'exists'
+                """,
+                "tests/test_something.py": f"""
+                    import sys
+                    import inflect
+
+                    def test_something():
+                        assert inflect.value == 'exists'
+
+                    def test_sys_path():
+                        assert {inflect_dir!r} not in sys.path
+                """,
+            }
+        )
+        pytester.syspathinsert()
+        result = pytester.runpytest("--doctest-modules", f"--import-mode={import_mode}")
+        result.assert_outcomes(passed=2, failed=1)
+        result.stdout.fnmatch_lines(
+            ["*AttributeError: module 'inflect' has no attribute 'value'*"]
+        )
+
     def test_new_pattern(self, pytester: Pytester):
         p = pytester.maketxtfile(
             xdoc="""
