@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import suppress
 import dataclasses
 import itertools
 import os
@@ -1100,10 +1101,10 @@ class TestRmRf:
 
         try:
             rm_rf(root)
-            assert not root.exists()
         finally:
-            if parent.exists():
+            with suppress(FileNotFoundError):
                 parent.chmod(0o700)
+        assert not root.exists()
 
     def test_on_rm_rf_error_chmods_empty_dir_parents(
         self, tmp_path: Path, monkeypatch: MonkeyPatch
