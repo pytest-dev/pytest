@@ -652,9 +652,14 @@ def test_popen_explicit_env(pytester: Pytester, monkeypatch: MonkeyPatch) -> Non
     env = {**os.environ, "PYTESTER_TEST_ENV": "child"}
     proc = pytester.popen(
         [sys.executable, "-c", "import os; print(os.environ['PYTESTER_TEST_ENV'])"],
+        stdin=subprocess.DEVNULL,
         env=env,
     )
-    stdout, stderr = proc.communicate(timeout=10)
+    try:
+        stdout, stderr = proc.communicate(timeout=10)
+    finally:
+        proc.stdout and proc.stdout.close()
+        proc.stderr and proc.stderr.close()
 
     assert stderr == b""
     assert proc.returncode == 0
