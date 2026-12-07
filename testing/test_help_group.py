@@ -144,6 +144,7 @@ def test_help_group_unknown_name(pytester: Pytester, custom_group: None) -> None
     result.stderr.fnmatch_lines(
         ["*unknown help group 'nope'; available groups:*general*custom*"]
     )
+    result.stdout.no_fnmatch_line("*-k EXPRESSION*")
 
 
 def test_help_group_empty_name(pytester: Pytester) -> None:
