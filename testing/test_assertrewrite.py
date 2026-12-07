@@ -2590,7 +2590,7 @@ def test_compare_diff_preserves_where_explanation(
     result.assert_outcomes(failed=1)
     result.stdout.re_match_lines(
         [
-            r"E\s+assert \[1, 2, 3\] == \[1, 2, 2\]",
+            r"E\s+assert \[1, 2, 3\] == \[1, 2, 2\]$",
             r"E\s+\+\s+where \[1, 2, 2\] = get_data\(2\)",
             r"E\s+At index 2 diff: 3 != 2",
         ]
@@ -2674,7 +2674,7 @@ def test_compare_diff_preserves_nested_comparison_details(
     result.assert_outcomes(failed=1)
     result.stdout.re_match_lines(
         [
-            r"E\s+assert \[False\] == \[True\]",
+            r"E\s+assert \[False\] == \[True\]$",
             r"E\s+\+\s+where \[False\] = wrap\(",
             r"E\s+At index 1 diff: 2 != 3",
             r"E\s+At index 0 diff: False != True",
