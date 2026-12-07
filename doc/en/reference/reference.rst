@@ -3649,7 +3649,7 @@ All the command-line flags can also be obtained by running ``pytest --help``::
                             about plugins.
       -h, --help            Show help message and configuration info
       --help-group=name     Show help for a specific option group.
-      -p name              Early-load given plugin module name or entry point
+      -p name               Early-load given plugin module name or entry point
                             (multi-allowed). To avoid loading of plugins, use
                             the `no:` prefix, e.g. `no:doctest`. See also
                             --disable-plugin-autoload.
