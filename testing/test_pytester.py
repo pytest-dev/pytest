@@ -650,11 +650,11 @@ def test_run_stdin(pytester: Pytester) -> None:
 def test_popen_explicit_env(pytester: Pytester, monkeypatch: MonkeyPatch) -> None:
     monkeypatch.setenv("PYTESTER_TEST_ENV", "parent")
     env = {**os.environ, "PYTESTER_TEST_ENV": "child"}
-    with pytester.popen(
+    proc = pytester.popen(
         [sys.executable, "-c", "import os; print(os.environ['PYTESTER_TEST_ENV'])"],
         env=env,
-    ) as proc:
-        stdout, stderr = proc.communicate(timeout=10)
+    )
+    stdout, stderr = proc.communicate(timeout=10)
 
     assert stderr == b""
     assert proc.returncode == 0
