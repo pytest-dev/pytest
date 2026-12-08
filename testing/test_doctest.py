@@ -629,6 +629,34 @@ class TestDoctests:
         reprec = pytester.inline_run(p, "--doctest-modules")
         reprec.assertoutcome(passed=1)
 
+    def test_doctestmodule_with_usefixtures_added_in_collection_modifyitems(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.fixture
+            def add_answer(doctest_namespace):
+                doctest_namespace["answer"] = 42
+
+            def pytest_collection_modifyitems(items):
+                for item in items:
+                    item.add_marker(pytest.mark.usefixtures("add_answer"))
+            """
+        )
+        p = pytester.makepyfile(
+            """
+            def foo():
+                '''
+                >>> answer
+                42
+                '''
+            """
+        )
+        reprec = pytester.inline_run(p, "--doctest-modules")
+        reprec.assertoutcome(passed=1)
+
     def test_module_fixture_available_to_normal_test_with_doctestmodules(
         self, pytester: Pytester
     ) -> None:

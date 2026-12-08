@@ -1,0 +1,1 @@
+Fixed ``pytest.mark.usefixtures`` markers added to doctest items during collection modification not being respected when doctest fixtures are set up.

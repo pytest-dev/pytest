@@ -263,11 +263,7 @@ class DoctestItem(Item):
 
         # Stuff needed for fixture support.
         self.obj = None
-        fm = self.session._fixturemanager
-        fixtureinfo = fm.getfixtureinfo(node=self, func=None, cls=None)
-        self._fixtureinfo = fixtureinfo
-        self.fixturenames = fixtureinfo.names_closure
-        self._initrequest()
+        self._initfixtureinfo()
 
     @classmethod
     def from_parent(  # type: ignore[override]
@@ -282,11 +278,19 @@ class DoctestItem(Item):
         """The public named constructor."""
         return super().from_parent(name=name, parent=parent, runner=runner, dtest=dtest)
 
+    def _initfixtureinfo(self) -> None:
+        fm = self.session._fixturemanager
+        fixtureinfo = fm.getfixtureinfo(node=self, func=None, cls=None)
+        self._fixtureinfo = fixtureinfo
+        self.fixturenames = fixtureinfo.names_closure
+        self._initrequest()
+
     def _initrequest(self) -> None:
         self.funcargs: dict[str, object] = {}
         self._request = TopRequest(self, _ispytest=True)  # type: ignore[arg-type]
 
     def setup(self) -> None:
+        self._initfixtureinfo()
         self._request._fillfixtures()
         globs = dict(getfixture=self._request.getfixturevalue)
         for name, value in self._request.getfixturevalue("doctest_namespace").items():
