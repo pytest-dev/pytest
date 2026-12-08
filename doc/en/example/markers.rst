@@ -225,6 +225,9 @@ Or to select "http" and "quick" tests:
 
 You can use ``and``, ``or``, ``not`` and parentheses.
 
+Terms containing a forward slash also match the file path in each test's node
+ID. For example, ``pytest -k 'common/'`` selects tests in a ``common`` directory.
+
 A test's own name is only one of its keywords.  The others are:
 
 * the names of the test's parents, usually the file and class it is in
