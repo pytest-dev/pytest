@@ -1439,6 +1439,16 @@ class TestAssert_reprcompare_dataclass:
         assert callequal(B, int) is None
         assert callequal(D, A) is None
 
+        @dataclasses.dataclass
+        class Holder:
+            kind: type
+
+        # A class stored in a field of an instance.
+        lines = callequal(Holder(A), Holder(B))
+        assert lines is not None
+        assert "Differing attributes:" in lines
+        assert not any("AttributeError" in line for line in lines)
+
 
 class TestAssert_reprcompare_attrsclass:
     def test_attrs(self) -> None:
