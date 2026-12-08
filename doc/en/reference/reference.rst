@@ -810,11 +810,10 @@ into interactive debugging when a test failure occurs.
 Reporting hooks
 ~~~~~~~~~~~~~~~
 
-Reporting hooks let plugins observe events and reports from pytest, including
-events during collection and test execution. A plugin can use these notifications
-to produce output, but implementing a reporting hook does not require displaying
-anything to the user. Hooks that perform or modify collection are listed under
-:ref:`collection-hooks`.
+These hooks let plugins handle collection events, generate or transform reports,
+and customize reporting output; most hooks that drive collection are listed under
+:ref:`collection-hooks`, but :hook:`pytest_make_collect_report` runs a collector
+and creates its report.
 
 Session related reporting hooks:
 
