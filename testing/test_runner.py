@@ -943,6 +943,78 @@ def test_importorskip_custom_reason(pytester: Pytester) -> None:
     result.stdout.fnmatch_lines(["*collected 0 items / 1 skipped*"])
 
 
+def test_importorskip_distribution_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
+    """https://github.com/pytest-dev/pytest/issues/15561"""
+    import importlib.metadata
+
+    mod = types.ModuleType("no_dunder_version")
+    submod = types.ModuleType("no_dunder_version.sub")
+    monkeypatch.setitem(sys.modules, "no_dunder_version", mod)
+    monkeypatch.setitem(sys.modules, "no_dunder_version.sub", submod)
+
+    monkeypatch.setattr(
+        importlib.metadata,
+        "packages_distributions",
+        lambda: {"no_dunder_version": ["NoDunderVersion"]},
+    )
+    monkeypatch.setattr(
+        importlib.metadata,
+        "version",
+        lambda dist: "2.1.0" if dist == "NoDunderVersion" else "0.0.0",
+    )
+
+    assert pytest.importorskip("no_dunder_version", minversion="2.0.0") is mod
+    assert pytest.importorskip("no_dunder_version.sub", minversion="2.1.0") is submod
+    with pytest.raises(
+        pytest.skip.Exception,
+        match=r"distribution 'NoDunderVersion' version '2\.1\.0', required is: '2\.2\.0'",
+    ):
+        pytest.importorskip("no_dunder_version", minversion="2.2.0")
+
+
+def test_importorskip_distribution_metadata_precedence_and_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Distribution metadata takes precedence when unique; falls back to __version__ otherwise."""
+    import importlib.metadata
+
+    mod = types.ModuleType("pkg_with_attr")
+    mod.__version__ = "1.0.0"  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "pkg_with_attr", mod)
+
+    # Unique distribution takes precedence over __version__.
+    monkeypatch.setattr(
+        importlib.metadata,
+        "packages_distributions",
+        lambda: {"pkg_with_attr": ["PkgDist"]},
+    )
+    monkeypatch.setattr(importlib.metadata, "version", lambda _dist: "3.0.0")
+    assert pytest.importorskip("pkg_with_attr", minversion="2.5.0") is mod
+
+    # Multiple distributions (e.g. namespace package) fall back to __version__.
+    monkeypatch.setattr(
+        importlib.metadata,
+        "packages_distributions",
+        lambda: {"pkg_with_attr": ["PkgDistA", "PkgDistB"]},
+    )
+    assert pytest.importorskip("pkg_with_attr", minversion="1.0.0") is mod
+    with pytest.raises(pytest.skip.Exception, match="__version__ '1.0.0'"):
+        pytest.importorskip("pkg_with_attr", minversion="2.0.0")
+
+    # PackageNotFoundError also falls back to __version__.
+    monkeypatch.setattr(
+        importlib.metadata,
+        "packages_distributions",
+        lambda: {"pkg_with_attr": ["MissingDist"]},
+    )
+
+    def raise_not_found(_dist: str) -> str:
+        raise importlib.metadata.PackageNotFoundError(_dist)
+
+    monkeypatch.setattr(importlib.metadata, "version", raise_not_found)
+    assert pytest.importorskip("pkg_with_attr", minversion="1.0.0") is mod
+
+
 def test_pytest_cmdline_main(pytester: Pytester) -> None:
     p = pytester.makepyfile(
         """

@@ -1,0 +1,1 @@
+:func:`pytest.importorskip` now resolves the package version from distribution metadata via :func:`importlib.metadata.packages_distributions` before falling back to ``__version__`` when ``minversion`` is specified.

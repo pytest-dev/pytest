@@ -211,8 +211,11 @@ def importorskip(
     :param modname:
         The name of the module to import.
     :param minversion:
-        If given, the imported module's ``__version__`` attribute must be at
-        least this minimal version, otherwise the test is still skipped.
+        If given, the imported module's version must be at least this minimal
+        version, otherwise the test is still skipped. The version is looked up
+        via distribution metadata (``importlib.metadata.packages_distributions()``)
+        when uniquely mapped, falling back to the module's ``__version__``
+        attribute.
     :param reason:
         If given, this reason is shown as the message when the module cannot
         be imported.
@@ -276,14 +279,28 @@ def importorskip(
     mod = sys.modules[modname]
     if minversion is None:
         return mod
-    verattr = getattr(mod, "__version__", None)
-    if minversion is not None:
-        # Imported lazily to improve start-up time.
-        from packaging.version import Version
 
-        if verattr is None or Version(verattr) < Version(minversion):
-            raise Skipped(
-                f"module {modname!r} has __version__ {verattr!r}, required is: {minversion!r}",
-                allow_module_level=True,
-            )
+    # Imported lazily to improve start-up time.
+    from importlib import metadata as importlib_metadata
+    from packaging.version import Version
+
+    verstr: str | None = None
+    ver_source = "__version__"
+    top_level = modname.partition(".")[0]
+    dists = importlib_metadata.packages_distributions().get(top_level, ())
+    if len(dists) == 1:
+        try:
+            verstr = importlib_metadata.version(dists[0])
+            ver_source = f"distribution {dists[0]!r} version"
+        except importlib_metadata.PackageNotFoundError:
+            verstr = None
+
+    if verstr is None:
+        verstr = getattr(mod, "__version__", None)
+
+    if verstr is None or Version(verstr) < Version(minversion):
+        raise Skipped(
+            f"module {modname!r} has {ver_source} {verstr!r}, required is: {minversion!r}",
+            allow_module_level=True,
+        )
     return mod
