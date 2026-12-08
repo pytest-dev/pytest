@@ -998,7 +998,7 @@ def test_importorskip_distribution_metadata_precedence_and_fallback(
         lambda: {"pkg_with_attr": ["PkgDistA", "PkgDistB"]},
     )
     assert pytest.importorskip("pkg_with_attr", minversion="1.0.0") is mod
-    with pytest.raises(pytest.skip.Exception, match="__version__ '1.0.0'"):
+    with pytest.raises(pytest.skip.Exception, match=r"__version__ '1\.0\.0'"):
         pytest.importorskip("pkg_with_attr", minversion="2.0.0")
 
     # PackageNotFoundError also falls back to __version__.
