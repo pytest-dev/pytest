@@ -282,6 +282,7 @@ def importorskip(
 
     # Imported lazily to improve start-up time.
     from importlib import metadata as importlib_metadata
+
     from packaging.version import Version
 
     verstr: str | None = None
