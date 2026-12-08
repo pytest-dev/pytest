@@ -1595,6 +1595,29 @@ class TestFixtureUsages:
         result = pytester.runpytest()
         result.stdout.fnmatch_lines(["*4 passed*"])
 
+    @pytest.mark.parametrize("value", ["float('nan')", "Decimal('sNaN')"])
+    def test_parameterized_fixture_reuses_identical_parameter(
+        self, pytester: Pytester, value: str
+    ) -> None:
+        pytester.makepyfile(
+            f"""
+            from decimal import Decimal
+            import pytest
+
+            @pytest.fixture(scope="module", params=[{value}])
+            def data(request):
+                return [request.param]
+
+            def test_first(data):
+                data.append("cached")
+
+            def test_second(data):
+                assert len(data) == 2
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=2)
+
     def test_funcarg_parametrized_and_used_twice(self, pytester: Pytester) -> None:
         pytester.makepyfile(
             """

@@ -118,9 +118,9 @@ _FixtureCachedResult = (
 
 def _cache_key_equal(left: object, right: object) -> bool:
     try:
-        return bool(left == right)
+        return left is right or bool(left == right)
     except (ValueError, RuntimeError):
-        return left is right
+        return False
 
 
 def _used_fixturedefs(
