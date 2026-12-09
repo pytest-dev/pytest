@@ -278,12 +278,12 @@ class LFPluginCollWrapper:
                 reverse=True,
             )
 
-        elif isinstance(collector, File | Class):
+        elif isinstance(collector, File):
             if collector.path in self.lfplugin._last_failed_paths:
                 result = res.result
                 lastfailed = self.lfplugin.lastfailed
 
-                # Only skip files after collecting a known failure.
+                # Only filter with known failures.
                 if not self._collected_at_least_one_failure:
                     if not any(x.id in lastfailed for x in result):
                         return res
@@ -302,6 +302,17 @@ class LFPluginCollWrapper:
                     # Keep all sub-collectors.
                     or isinstance(x, nodes.Collector)
                 ]
+
+        elif isinstance(collector, Class):
+            # Keep class results intact so pytest_collectreport can recover
+            # tests from a previously failed class collection.
+            if not self._collected_at_least_one_failure and any(
+                x.id in self.lfplugin.lastfailed for x in res.result
+            ):
+                self.lfplugin.config.pluginmanager.register(
+                    LFPluginCollSkipfiles(self.lfplugin), "lfplugin-collskip"
+                )
+                self._collected_at_least_one_failure = True
 
         return res
 

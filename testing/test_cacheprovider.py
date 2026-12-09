@@ -1232,7 +1232,7 @@ class TestLastFailed:
         assert result.ret == 0
         result.stdout.fnmatch_lines(
             [
-                "collected 2 items",
+                "collected 3 items / 1 deselected / 2 selected",
                 "run-last-failure: rerun previous 2 failures",
                 "",
                 "<Dir *>",
@@ -1242,10 +1242,33 @@ class TestLastFailed:
                 "        <Function test_fail>",
                 "      <Function test_other>",
                 "",
-                "*= 2 tests collected in *",
+                "*= 2/3 tests collected (1 deselected) in *",
             ],
             consecutive=True,
         )
+
+    def test_lastfailed_recovers_class_collection_failure(
+        self, pytester: Pytester, monkeypatch: MonkeyPatch
+    ) -> None:
+        pytester.makepyfile(
+            test_example="""
+                import os
+                import pytest
+
+                parameter = "missing" if os.environ["FAILCOLLECT"] == "1" else "value"
+
+                class TestExample:
+                    @pytest.mark.parametrize(parameter, [1, 2])
+                    def test_method(self, value):
+                        assert value > 0
+            """
+        )
+        monkeypatch.setenv("FAILCOLLECT", "1")
+        pytester.runpytest().assert_outcomes(errors=1)
+        assert self.get_cached_last_failed(pytester) == ["test_example.py::TestExample"]
+
+        monkeypatch.setenv("FAILCOLLECT", "0")
+        pytester.runpytest("--lf").assert_outcomes(passed=2)
 
     def test_lastfailed_with_all_filtered(self, pytester: Pytester) -> None:
         pytester.makepyfile(
