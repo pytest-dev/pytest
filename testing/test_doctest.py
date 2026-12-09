@@ -225,6 +225,49 @@ class TestDoctests:
         )
         importlib_res.assert_outcomes(passed=1)
 
+    @pytest.mark.filterwarnings("default")
+    def test_doctest_module_sibling_namespace_dir_and_non_python_dirs(
+        self, pytester: Pytester, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Warn when shadowing a sibling nested namespace directory, while
+        ignoring non-Python directories and file entries on ``sys.path`` (#9586).
+        """
+        (pytester.path / "data" / "sub" / "deep" / "leaf").mkdir(parents=True)
+        (pytester.path / "data" / "sub" / "deep" / "leaf" / "notes.txt").write_text(
+            "text", encoding="utf-8"
+        )
+        fake_zip = pytester.path / "dummy.zip"
+        fake_zip.write_bytes(b"")
+        pytester.makepyfile(
+            **{
+                "nspkg/subpkg/helper.py": "X = 1\n",
+                "scripts/nspkg.py": """
+                    '''
+                    >>> 1 + 1
+                    2
+                    '''
+                """,
+                "scripts/data.py": """
+                    '''
+                    >>> 2 + 2
+                    4
+                    '''
+                """,
+            }
+        )
+        monkeypatch.syspath_prepend(str(fake_zip))
+        monkeypatch.syspath_prepend(str(pytester.path))
+        result = pytester.runpytest("scripts", "--doctest-modules", "-v")
+        result.assert_outcomes(passed=2, warnings=1)
+        result.stdout.fnmatch_lines(
+            [
+                (
+                    "*PytestWarning: Doctest module *nspkg.py was imported as "
+                    "top-level module 'nspkg', shadowing namespace directory *nspkg.*"
+                ),
+            ]
+        )
+
     def test_new_pattern(self, pytester: Pytester):
         p = pytester.maketxtfile(
             xdoc="""

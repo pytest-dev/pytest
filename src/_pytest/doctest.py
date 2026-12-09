@@ -504,44 +504,29 @@ def _patch_unwrap_mock_aware() -> Generator[None]:
 
 
 def _has_exact_dir_entry(parent: Path, name: str) -> bool:
-    try:
-        with os.scandir(parent) as it:
-            return any(entry.name == name and entry.is_dir() for entry in it)
-    except OSError:
+    if not parent.is_dir():
         return False
+    with os.scandir(parent) as it:
+        return any(entry.name == name and entry.is_dir() for entry in it)
 
 
 def _dir_has_python_files(directory: Path, *, max_depth: int = 3) -> bool:
-    try:
-        entries = list(os.scandir(directory))
-    except OSError:
-        return False
-    for entry in entries:
-        try:
-            if entry.name.endswith(".py") and entry.is_file():
-                return True
-        except OSError:
-            continue
+    with os.scandir(directory) as it:
+        entries = list(it)
+    if any(entry.name.endswith(".py") and entry.is_file() for entry in entries):
+        return True
     if max_depth <= 1:
         return False
-    for entry in entries:
-        try:
-            is_subdir = entry.is_dir()
-        except OSError:
-            continue
-        if (
-            is_subdir
-            and entry.name.isidentifier()
-            and _dir_has_python_files(Path(entry.path), max_depth=max_depth - 1)
-        ):
-            return True
-    return False
+    return any(
+        entry.is_dir()
+        and entry.name.isidentifier()
+        and _dir_has_python_files(Path(entry.path), max_depth=max_depth - 1)
+        for entry in entries
+    )
 
 
 class DoctestModule(Module):
     def _find_shadowed_namespace_dir(self, mod_name: str) -> Path | None:
-        if not mod_name.isidentifier():
-            return None
         rootpath = self.config.rootpath
         parent = self.path.parent
         if (
@@ -552,16 +537,14 @@ class DoctestModule(Module):
             return parent
 
         seen_bases: set[Path] = set()
-        search_bases = [rootpath, *(Path(p) if p else Path.cwd() for p in sys.path)]
-        for base in search_bases:
+        for base in (rootpath, *(Path(p) if p else Path.cwd() for p in sys.path)):
             if base in seen_bases:
                 continue
             seen_bases.add(base)
             candidate = base / mod_name
-            if candidate == rootpath:
-                continue
             if (
-                _has_exact_dir_entry(base, mod_name)
+                candidate != rootpath
+                and _has_exact_dir_entry(base, mod_name)
                 and not (candidate / "__init__.py").is_file()
                 and _dir_has_python_files(candidate)
             ):
