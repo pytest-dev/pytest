@@ -1449,6 +1449,39 @@ class TestAssert_reprcompare_dataclass:
         result.assert_outcomes(failed=1, passed=0)
         result.stdout.no_re_match_line(".*AttributeError.*")
 
+    def test_comparing_dataclass_types(self) -> None:
+        @dataclasses.dataclass
+        class A:
+            x: int
+
+        @dataclasses.dataclass
+        class B:
+            x: int = 1
+
+        @dataclasses.dataclass
+        class C:
+            x: int = 1
+
+        @attr.s
+        class D:
+            x = attr.ib()
+
+        # Classes (not instances) have no field values to compare.
+        assert callequal(A, B) is None
+        assert callequal(B, C) is None
+        assert callequal(B, int) is None
+        assert callequal(D, A) is None
+
+        @dataclasses.dataclass
+        class Holder:
+            kind: type
+
+        # A class stored in a field of an instance.
+        lines = callequal(Holder(A), Holder(B))
+        assert lines is not None
+        assert "Differing attributes:" in lines
+        assert not any("AttributeError" in line for line in lines)
+
 
 class TestAssert_reprcompare_attrsclass:
     def test_attrs(self) -> None:
