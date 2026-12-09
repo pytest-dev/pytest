@@ -77,7 +77,6 @@ from _pytest.outcomes import fail
 from _pytest.outcomes import skip
 from _pytest.pathlib import fnmatch_ex
 from _pytest.pathlib import import_path
-from _pytest.pathlib import ImportMode
 from _pytest.pathlib import ImportPathMismatchError
 from _pytest.pathlib import scandir
 from _pytest.scope import Scope
@@ -528,21 +527,15 @@ class PyCollector(PyobjMixin, nodes.Collector, abc.ABC):
 def importtestmodule(
     path: Path,
     config: Config,
-    *,
-    importmode: str | ImportMode | None = None,
-    consider_namespace_packages: bool | None = None,
 ):
     # We assume we are only called once per module.
-    if importmode is None:
-        importmode = config.getoption("--import-mode")
-    if consider_namespace_packages is None:
-        consider_namespace_packages = config.getini("consider_namespace_packages")
+    importmode = config.getoption("--import-mode")
     try:
         mod = import_path(
             path,
             mode=importmode,
             root=config.rootpath,
-            consider_namespace_packages=consider_namespace_packages,
+            consider_namespace_packages=config.getini("consider_namespace_packages"),
         )
     except SyntaxError as e:
         raise nodes.Collector.CollectError(

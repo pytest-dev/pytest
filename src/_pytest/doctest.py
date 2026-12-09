@@ -39,11 +39,7 @@ from _pytest.nodes import Item
 from _pytest.outcomes import OutcomeException
 from _pytest.outcomes import skip
 from _pytest.pathlib import fnmatch_ex
-from _pytest.pathlib import ImportMode
-from _pytest.pathlib import resolve_package_path
-from _pytest.python import importtestmodule
 from _pytest.python import Module
-from _pytest.python import path_matches_patterns
 from _pytest.warning_types import PytestWarning
 
 
@@ -507,25 +503,87 @@ def _patch_unwrap_mock_aware() -> Generator[None]:
         inspect.unwrap = real_unwrap
 
 
-class DoctestModule(Module):
-    def _getobj(self):
+def _has_exact_dir_entry(parent: Path, name: str) -> bool:
+    try:
+        with os.scandir(parent) as it:
+            return any(entry.name == name and entry.is_dir() for entry in it)
+    except OSError:
+        return False
+
+
+def _dir_has_python_files(directory: Path, *, max_depth: int = 3) -> bool:
+    try:
+        entries = list(os.scandir(directory))
+    except OSError:
+        return False
+    for entry in entries:
+        try:
+            if entry.name.endswith(".py") and entry.is_file():
+                return True
+        except OSError:
+            continue
+    if max_depth <= 1:
+        return False
+    for entry in entries:
+        try:
+            is_subdir = entry.is_dir()
+        except OSError:
+            continue
         if (
-            self.path.name == "conftest.py"
-            or self.session.isinitpath(self.path)
-            or path_matches_patterns(self.path, self.config.getini("python_files"))
-            or self.path.parent == self.config.rootpath
-            or resolve_package_path(self.path) is not None
+            is_subdir
+            and entry.name.isidentifier()
+            and _dir_has_python_files(Path(entry.path), max_depth=max_depth - 1)
         ):
-            return super()._getobj()
-        # Non-test modules in subdirectories without __init__.py (such as
-        # PEP 420 namespace packages) must not add their own directory to
-        # sys.path or register as top-level modules (#9586).
-        return importtestmodule(
-            self.path,
-            self.config,
-            importmode=ImportMode.importlib,
-            consider_namespace_packages=True,
-        )
+            return True
+    return False
+
+
+class DoctestModule(Module):
+    def _find_shadowed_namespace_dir(self, mod_name: str) -> Path | None:
+        if not mod_name.isidentifier():
+            return None
+        rootpath = self.config.rootpath
+        parent = self.path.parent
+        if (
+            parent != rootpath
+            and parent.name == mod_name
+            and not (parent / "__init__.py").is_file()
+        ):
+            return parent
+
+        seen_bases: set[Path] = set()
+        search_bases = [rootpath, *(Path(p) if p else Path.cwd() for p in sys.path)]
+        for base in search_bases:
+            if base in seen_bases:
+                continue
+            seen_bases.add(base)
+            candidate = base / mod_name
+            if candidate == rootpath:
+                continue
+            if (
+                _has_exact_dir_entry(base, mod_name)
+                and not (candidate / "__init__.py").is_file()
+                and _dir_has_python_files(candidate)
+            ):
+                return candidate
+        return None
+
+    def _warn_if_shadowing_namespace_dir(self, mod: types.ModuleType) -> None:
+        mod_name = getattr(mod, "__name__", None)
+        if (
+            isinstance(mod_name, str)
+            and self.path.name != "__init__.py"
+            and "." not in mod_name
+            and mod_name == self.path.stem
+        ):
+            shadowed_dir = self._find_shadowed_namespace_dir(mod_name)
+            if shadowed_dir is not None:
+                self.warn(
+                    PytestWarning(
+                        f"Doctest module {self.path} was imported as top-level module "
+                        f"{mod_name!r}, shadowing namespace directory {shadowed_dir}."
+                    )
+                )
 
     def collect(self) -> Iterable[DoctestItem]:
         import doctest
@@ -591,6 +649,8 @@ class DoctestModule(Module):
                 skip(f"unable to import module {self.path!r}")
             else:
                 raise
+
+        self._warn_if_shadowing_namespace_dir(module)
 
         # doctests supports fixtures via `getfixture` and autouse.
         self.session._fixturemanager.parsefactories(self)

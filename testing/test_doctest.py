@@ -141,15 +141,16 @@ class TestDoctests:
         reprec = pytester.inline_run("--doctest-modules", "--import-mode=importlib")
         reprec.assertoutcome(passed=1)
 
-    @pytest.mark.parametrize("import_mode", ["prepend", "append", "importlib"])
-    def test_doctest_modules_does_not_add_namespace_dir_to_sys_path(
+    @pytest.mark.filterwarnings("default")
+    @pytest.mark.parametrize("import_mode", ["prepend", "append"])
+    def test_doctest_module_warns_when_shadowing_namespace_dir(
         self, pytester: Pytester, import_mode: str
     ) -> None:
-        """Collecting doctests in a subdirectory without ``__init__.py`` must
-        not add that subdirectory to ``sys.path`` or expose its modules as
-        top-level imports (#9586).
+        """Warn when a doctested module in a directory without ``__init__.py``
+        is imported as a top-level module that shadows a namespace directory
+        (#9586), without implicitly switching ``--import-mode`` or altering
+        doctest node IDs.
         """
-        inflect_dir = str(pytester.path / "inflect")
         pytester.makepyfile(
             **{
                 "inflect/inflect.py": """
@@ -159,24 +160,70 @@ class TestDoctests:
                     '''
                     value = 'exists'
                 """,
-                "tests/test_something.py": f"""
-                    import sys
-                    import inflect
+            }
+        )
+        result = pytester.runpytest(
+            "--doctest-modules", f"--import-mode={import_mode}", "-v"
+        )
+        result.assert_outcomes(passed=1, warnings=1)
+        result.stdout.fnmatch_lines(
+            [
+                "*inflect/inflect.py::inflect PASSED*",
+                (
+                    "*PytestWarning: Doctest module *inflect.py was imported as "
+                    "top-level module 'inflect', shadowing namespace directory *inflect.*"
+                ),
+            ]
+        )
 
-                    def test_something():
-                        assert inflect.value == 'exists'
+    def test_doctest_module_no_shadow_warning_with_importlib_or_sibling_imports(
+        self, pytester: Pytester
+    ) -> None:
+        """Preserve sibling imports in non-package subdirectories under prepend
+        mode without warning, and emit no warning under ``--import-mode=importlib``
+        where the namespace directory is not shadowed (#9586).
+        """
+        pytester.makepyfile(
+            **{
+                "a/helper.py": """
+                    ANSWER = 42
+                """,
+                "a/mod.py": """
+                    '''
+                    >>> get_answer()
+                    42
+                    '''
+                    import helper
 
-                    def test_sys_path():
-                        assert {inflect_dir!r} not in sys.path
+                    def get_answer():
+                        return helper.ANSWER
                 """,
             }
         )
-        pytester.syspathinsert()
-        result = pytester.runpytest("--doctest-modules", f"--import-mode={import_mode}")
-        result.assert_outcomes(passed=2, failed=1)
-        result.stdout.fnmatch_lines(
-            ["*AttributeError: module 'inflect' has no attribute 'value'*"]
+        sibling_res = pytester.runpytest(
+            "--doctest-modules", "-W", "error::pytest.PytestWarning"
         )
+        sibling_res.assert_outcomes(passed=1)
+
+        pytester.makepyfile(
+            **{
+                "inflect/inflect.py": """
+                    '''
+                    >>> value
+                    'exists'
+                    '''
+                    value = 'exists'
+                """,
+            }
+        )
+        importlib_res = pytester.runpytest(
+            "inflect",
+            "--doctest-modules",
+            "--import-mode=importlib",
+            "-W",
+            "error::pytest.PytestWarning",
+        )
+        importlib_res.assert_outcomes(passed=1)
 
     def test_new_pattern(self, pytester: Pytester):
         p = pytester.maketxtfile(
