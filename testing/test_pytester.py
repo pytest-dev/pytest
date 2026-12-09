@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import site
 import subprocess
 import sys
 from types import ModuleType
@@ -754,6 +755,13 @@ def test_spawn_uses_tmphome(pytester: Pytester) -> None:
     child = pytester.spawn_pytest(str(p1))
     out = child.read()
     assert child.wait() == 0, out.decode("utf8")
+
+
+def test_tmphome_does_not_hide_user_site(pytester: Pytester) -> None:
+    """The temporary HOME must not change where Python looks for user packages."""
+    result = pytester.runpython_c("import site; print(site.getusersitepackages())")
+    assert result.ret == 0
+    assert result.stdout.lines == [site.getusersitepackages()]
 
 
 def test_run_result_repr() -> None:
