@@ -1,0 +1,1 @@
+Avoid an internal error when assertion explanations compare two dataclass classes.

@@ -1449,6 +1449,13 @@ class TestAssert_reprcompare_dataclass:
         result.assert_outcomes(failed=1, passed=0)
         result.stdout.no_re_match_line(".*AttributeError.*")
 
+    def test_comparing_dataclass_classes(self, pytester: Pytester) -> None:
+        p = pytester.copy_example("dataclasses/test_compare_dataclass_classes.py")
+        result = pytester.runpytest(p)
+        result.assert_outcomes(failed=2, passed=0)
+        result.stdout.no_fnmatch_line("*AttributeError*")
+        result.stdout.no_fnmatch_line("*Omitting * identical items*")
+
 
 class TestAssert_reprcompare_attrsclass:
     def test_attrs(self) -> None:
@@ -1554,6 +1561,18 @@ class TestAssert_reprcompare_attrsclass:
         right = SimpleDataObjectTwo(1, "c")
 
         lines = callequal(left, right)
+        assert lines is None
+
+    def test_comparing_attrs_classes(self) -> None:
+        @attr.s
+        class SimpleDataObjectOne:
+            field_a = attr.ib(default=1)
+
+        @attr.s
+        class SimpleDataObjectTwo:
+            field_a = attr.ib(default=1)
+
+        lines = callequal(SimpleDataObjectOne, SimpleDataObjectTwo)
         assert lines is None
 
     def test_attrs_with_auto_detect_and_custom_eq(self) -> None:
