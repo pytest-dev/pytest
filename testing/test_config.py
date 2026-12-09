@@ -2256,6 +2256,18 @@ def test_no_terminal_discovery_error(pytester: Pytester) -> None:
     assert result.ret == ExitCode.INTERRUPTED
 
 
+def test_no_terminal_verbosity_options(pytester: Pytester) -> None:
+    # The verbosity options are registered by the main plugin, so disabling
+    # the terminal plugin must not make them unrecognized (#6963).
+    pytester.makepyfile("def test_ok(): pass")
+    result = pytester.runpytest("-p", "no:terminal", "--verbose", "-q")
+    assert result.ret == ExitCode.OK
+
+    config = pytester.parseconfig("-p", "no:terminal", "-vv", "-q")
+    assert config.option.verbose == 1
+    assert config.option.quiet == 1
+
+
 def test_load_initial_conftest_last_ordering(_config_for_test):
     pm = _config_for_test.pluginmanager
 

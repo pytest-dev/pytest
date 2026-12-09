@@ -6,7 +6,6 @@ This is a good source for looking at the various reporting hooks.
 
 from __future__ import annotations
 
-import argparse
 from collections import Counter
 from collections.abc import Callable
 from collections.abc import Generator
@@ -83,43 +82,6 @@ _ConsoleOutputStyle = Literal[
 ]
 
 
-class MoreQuietAction(argparse.Action):
-    """A modified copy of the argparse count action which counts down and updates
-    the legacy quiet attribute at the same time.
-
-    Used to unify verbosity handling.
-    """
-
-    def __init__(
-        self,
-        option_strings: Sequence[str],
-        dest: str,
-        default: object = None,
-        required: bool = False,
-        help: str | None = None,
-    ) -> None:
-        super().__init__(
-            option_strings=option_strings,
-            dest=dest,
-            nargs=0,
-            default=default,
-            required=required,
-            help=help,
-        )
-
-    def __call__(
-        self,
-        parser: argparse.ArgumentParser,
-        namespace: argparse.Namespace,
-        values: str | Sequence[object] | None,
-        option_string: str | None = None,
-    ) -> None:
-        new_count = getattr(namespace, self.dest, 0) - 1
-        setattr(namespace, self.dest, new_count)
-        # todo Deprecate config.quiet
-        namespace.quiet = getattr(namespace, "quiet", 0) + 1
-
-
 class TestShortLogReport(NamedTuple):
     """Used to store the test status result category, shortletter and verbose word.
     For example ``"rerun", "R", ("RERUN", {"yellow": True})``.
@@ -142,14 +104,9 @@ class TestShortLogReport(NamedTuple):
 
 def pytest_addoption(parser: Parser) -> None:
     group = parser.getgroup("terminal reporting", "Reporting", after="general")
-    group._addoption(  # private to use reserved lower-case short option
-        "-v",
-        "--verbose",
-        action="count",
-        default=0,
-        dest="verbose",
-        help="Increase verbosity",
-    )
+    # The verbosity options (-v/--verbose, -q/--quiet, --verbosity) are
+    # registered by the main plugin instead, so they survive
+    # "-p no:terminal" (#6963).
     group.addoption(
         "--no-header",
         action="store_true",
@@ -177,21 +134,6 @@ def pytest_addoption(parser: Parser) -> None:
         dest="force_short_summary",
         default=False,
         help="Force condensed summary output regardless of verbosity level.",
-    )
-    group._addoption(  # private to use reserved lower-case short option
-        "-q",
-        "--quiet",
-        action=MoreQuietAction,
-        default=0,
-        dest="verbose",
-        help="Decrease verbosity",
-    )
-    group.addoption(
-        "--verbosity",
-        dest="verbose",
-        type=int,
-        default=0,
-        help="Set verbosity. Default: 0.",
     )
     group._addoption(  # private to use reserved lower-case short option
         "-r",

@@ -1,0 +1,1 @@
+Fixed ``--verbose`` and ``--quiet`` becoming unrecognized arguments when the terminal plugin is disabled with ``-p no:terminal``. The verbosity options are now registered by the main plugin, which cannot be disabled.
