@@ -1770,3 +1770,10 @@ def test_libedit_workaround(pytester: Pytester) -> None:
     match = re.search(r"^value: '(.*)'\r?$", rest, re.MULTILINE)
     assert match is not None
     assert match.group(1) == "hi"
+
+
+def test_end_of_phase_suspend_without_global_capturing() -> None:
+    """Global capturing is None before it is started or after it is stopped."""
+    capman = CaptureManager("fd")
+    assert capman._global_capturing is None
+    capman._end_of_phase_suspend()
