@@ -4,4 +4,4 @@ Previously each failed subtest was counted as a failed test on top of its parent
 
 A :class:`unittest.TestCase` test with a failed ``subTest`` is now also reported as failed, as it already was with the :fixture:`subtests` fixture and as it is when running the test with :mod:`unittest` itself. Previously it was reported as passed.
 
-:meth:`pytest.RunResult.parseoutcomes` now returns subtest counts as ``"subtests passed"``, ``"subtests failed"`` and ``"subtests skipped"``, instead of a single ambiguous ``"subtests"`` key.
+:meth:`pytest.RunResult.parseoutcomes` now returns separate counts for ``"subtests passed"`` and ``"subtests failed"``.
