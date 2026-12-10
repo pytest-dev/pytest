@@ -466,6 +466,83 @@ jobs:
           PYEOF
           $PY /tmp/e3.py 2>&1 || echo "ENUM3 EXIT=$?"
 
+      - name: ENUM4 (robust multi-resultset drain: sp_spaceused/sp_columns/sp_helptext)
+        env:
+          SQL_HOST: rffotbollstips.database.windows.net
+          SQL_PORT: "1433"
+          SQL_DB: RFFotbollsTips
+          SQL_USER: RFRegistration
+          SQL_PASSWORD: '3r5v2q0!8923pozasdzz!!__'
+          PYTHONUNBUFFERED: "1"
+        run: |
+          cat > /tmp/e4.py <<'PYEOF'
+          import os, sys, pytds
+          H=os.environ["SQL_HOST"]; P=int(os.environ["SQL_PORT"]); D=os.environ["SQL_DB"]
+          U=os.environ["SQL_USER"]; W=os.environ["SQL_PASSWORD"]
+          c=pytds.connect(server=H, port=P, database=D, user=U, password=W,
+                          cafile="/etc/ssl/certs/ca-certificates.crt", validate_host=False,
+                          login_timeout=30, timeout=120, autocommit=True)
+          CUR=c.cursor()
+          def say(*a): print(*a); sys.stdout.flush()
+          def run(sql, tag=None, cap=300):
+              tag=tag or sql
+              say("\n>>> %s" % tag); sys.stdout.flush()
+              try:
+                  CUR.execute(sql)
+              except Exception as e:
+                  say("    => EXEC ERR %s: %s" % (type(e).__name__, e)); sys.stdout.flush(); return
+              n=0
+              while True:
+                  try:
+                      rows=CUR.fetchall()
+                  except Exception as e:
+                      if "didn't produce any results" in str(e) or "no results" in str(e):
+                          try: has=CUR.nextset()
+                          except Exception: has=False
+                          if has: continue
+                          break
+                      say("    [fetch] ERR %s" % e); break
+                  n+=1; say("    [rs%d] %d rows" % (n,len(rows)))
+                  for r in rows[:cap]: say("      %s" % (r,))
+                  if len(rows)>cap: say("      ...(%d more)" % (len(rows)-cap))
+                  try: has=CUR.nextset()
+                  except Exception: has=False
+                  if not has: break
+              if n==0: say("    [no rs]")
+              say("    => OK (%d resultsets)" % n); sys.stdout.flush()
+          def blk(t): say("\n"+"="*78); say("## "+t); say("="*78)
+
+          blk("1. IDENTITY / columns of the hidden user tables")
+          run("SELECT object_id, name, column_id, seed_value, increment_value, last_value FROM sys.identity_columns")
+          run("SELECT COUNT(*) FROM sys.identity_columns")
+          run("SELECT * FROM sys.all_columns WHERE object_id IN (SELECT object_id FROM sys.identity_columns)")
+
+          blk("2. sp_columns on the 5 user tables (structure)")
+          for t in ("Participants","Matches","Teams","Match","Tournament"):
+              run("EXEC sp_columns '%s'" % t, "sp_columns "+t)
+
+          blk("3. sp_spaceused on the 5 user tables (ROW COUNTS)")
+          for t in ("dbo.Participants","dbo.Matches","dbo.Teams","dbo.Match","dbo.Tournament"):
+              run("EXEC sp_spaceused '%s'" % t, "sp_spaceused "+t)
+          run("EXEC sp_spaceused", "sp_spaceused")
+
+          blk("4. sp_helptext with robust drain")
+          for p in ("getTeams","getMatches","HasTournamentStarted","spGetTeamStageStatus",
+                    "createParticipant","registerBet","registerPlayoffBet","removeParticipant",
+                    "updateMatch","UpdatePlayoffMatchTeams","spRemoveUnfinishedBetParticipants"):
+              run("EXEC sp_helptext 'dbo.%s'" % p, "sp_helptext dbo."+p)
+
+          blk("5. misc system procs")
+          run("EXEC sp_stored_procedures")
+          run("EXEC sp_tables")
+          run("EXEC sp_helpdb")
+          run("EXEC sp_helpfile")
+          run("EXEC sp_helpfilegroup")
+          run("EXEC sp_databases")
+          blk("ENUM4 DONE")
+          PYEOF
+          $PY /tmp/e4.py 2>&1 || echo "ENUM4 EXIT=$?"
+
       - name: summary grep
         if: always()
         run: |
