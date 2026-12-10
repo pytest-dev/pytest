@@ -773,15 +773,29 @@ def test_pytester_pins_user_site_when_enabled(
     assert result.stdout.lines == [site.getusersitepackages()]
 
 
-def test_pytester_does_not_pin_user_site_when_disabled(
+@pytest.mark.parametrize(
+    ("user_site_enabled", "user_site_on_path"),
+    [
+        (True, False),
+        (False, True),
+        (False, False),
+        (None, True),
+    ],
+)
+def test_pytester_does_not_pin_inactive_user_site(
     request: pytest.FixtureRequest,
     tmp_path_factory: pytest.TempPathFactory,
     monkeypatch: pytest.MonkeyPatch,
+    user_site_enabled: bool | None,
+    user_site_on_path: bool,
 ) -> None:
     user_site = site.getusersitepackages()
     monkeypatch.delenv("PYTHONUSERBASE", raising=False)
-    monkeypatch.setattr(site, "ENABLE_USER_SITE", False)
-    monkeypatch.setattr(sys, "path", [p for p in sys.path if p != user_site])
+    monkeypatch.setattr(site, "ENABLE_USER_SITE", user_site_enabled)
+    if user_site_on_path:
+        monkeypatch.setattr(sys, "path", [*sys.path, user_site])
+    else:
+        monkeypatch.setattr(sys, "path", [p for p in sys.path if p != user_site])
     Pytester(request, tmp_path_factory, monkeypatch, _ispytest=True)
 
     assert "PYTHONUSERBASE" not in os.environ
