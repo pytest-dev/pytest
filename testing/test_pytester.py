@@ -764,6 +764,16 @@ def test_tmphome_does_not_hide_user_site(pytester: Pytester) -> None:
     assert result.stdout.lines == [site.getusersitepackages()]
 
 
+def test_pytester_keeps_explicit_pythonuserbase(
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PYTHONUSERBASE", "/explicit/userbase")
+    Pytester(request, tmp_path_factory, monkeypatch, _ispytest=True)
+    assert os.environ["PYTHONUSERBASE"] == "/explicit/userbase"
+
+
 def test_run_result_repr() -> None:
     outlines = ["some", "normal", "output"]
     errlines = ["some", "nasty", "errors", "happened"]

@@ -720,7 +720,8 @@ class Pytester:
         mp.delenv("PYTEST_ADDOPTS", raising=False)
         # Ensure no user config is used.
         tmphome = str(self.path)
-        mp.setenv("PYTHONUSERBASE", site.getuserbase())
+        if not os.environ.get("PYTHONUSERBASE"):
+            mp.setenv("PYTHONUSERBASE", site.getuserbase())
         mp.setenv("HOME", tmphome)
         mp.setenv("USERPROFILE", tmphome)
         # Do not use colors for inner runs by default.
