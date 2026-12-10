@@ -1,0 +1,1 @@
+Fixed the ``ERRORS`` summary not showing the captured output and logs from the teardown phase of tests that errored during setup, hiding messages logged by fixture finalizers.

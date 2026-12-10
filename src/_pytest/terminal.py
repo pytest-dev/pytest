@@ -1259,6 +1259,7 @@ class TerminalReporter:
             if not reports:
                 return
             self.write_sep("=", "ERRORS")
+            teardown_reports = self._get_teardown_reports()
             for rep in self.stats["error"]:
                 msg = self._getfailureheadline(rep)
                 if rep.when == "collect":
@@ -1267,6 +1268,8 @@ class TerminalReporter:
                     msg = f"ERROR at {rep.when} of {msg}"
                 self.write_sep("_", msg, red=True, bold=True)
                 self._outrep_summary(rep)
+                for report in teardown_reports.get(rep.id, ()):
+                    self.print_teardown_sections(report)
 
     def _outrep_summary(self, rep: BaseReport) -> None:
         rep.toterminal(self._tw)
