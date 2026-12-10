@@ -674,6 +674,33 @@ def test_popen_stdin_bytes(pytester: Pytester) -> None:
     assert proc.returncode == 0
 
 
+@pytest.mark.skipif(sys.version_info >= (3, 15), reason="UTF-8 mode is the default")
+def test_popen_uses_utf8_mode_by_default(
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("PYTHONUTF8", raising=False)
+    monkeypatch.delenv("PYTHONIOENCODING", raising=False)
+    pytester = Pytester(request, tmp_path_factory, monkeypatch, _ispytest=True)
+
+    result = pytester.runpython_c("import sys; print(sys.flags.utf8_mode)")
+    assert result.stdout.lines == ["1"]
+
+
+@pytest.mark.skipif(sys.version_info >= (3, 15), reason="UTF-8 mode is the default")
+def test_popen_respects_pythonutf8_env(
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PYTHONUTF8", "0")
+    pytester = Pytester(request, tmp_path_factory, monkeypatch, _ispytest=True)
+
+    result = pytester.runpython_c("import sys; print(sys.flags.utf8_mode)")
+    assert result.stdout.lines == ["0"]
+
+
 def test_popen_default_stdin_stderr_and_stdin_None(pytester: Pytester) -> None:
     # stdout, stderr default to pipes,
     # stdin can be None to not close the pipe, avoiding
