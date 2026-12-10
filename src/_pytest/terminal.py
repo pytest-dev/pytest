@@ -1499,10 +1499,12 @@ class TerminalReporter:
         # Failed subtests are stored under "failed" so they are shown in the FAILURES
         # section and short test summary, but their parent test is also counted as
         # failed, so count them separately here to avoid counting the failure twice (#13986).
+        # Without the subtests plugin nothing fails the parent test, so keep counting them
+        # as failed then.
         failed_subtests = [
             r for r in reports_by_key["failed"] if isinstance(r, SubtestReport)
         ]
-        if failed_subtests:
+        if failed_subtests and self.config.pluginmanager.has_plugin("subtests"):
             reports_by_key["failed"] = [
                 r for r in reports_by_key["failed"] if not isinstance(r, SubtestReport)
             ]

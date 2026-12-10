@@ -731,6 +731,25 @@ class TestUnittestSubTest:
         )
         assert result.ret == pytest.ExitCode.TESTS_FAILED
 
+    def test_failed_subtest_without_subtests_plugin(
+        self, pytester: pytest.Pytester
+    ) -> None:
+        """Without the subtests plugin nothing fails the test, so the failed
+        subTest is still counted as failed in the summary (#13986)."""
+        pytester.makepyfile(
+            """
+            from unittest import TestCase
+
+            class T(TestCase):
+                def test_foo(self):
+                    with self.subTest("bad"):
+                        assert False
+            """
+        )
+        result = pytester.runpytest("-p", "no:subtests")
+        result.stdout.fnmatch_lines(["* 1 failed, 1 passed in *"])
+        assert result.ret == pytest.ExitCode.TESTS_FAILED
+
     def test_msg_not_a_string(
         self, pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
     ) -> None:
