@@ -5,6 +5,7 @@ import ast
 from bisect import bisect_right
 from collections.abc import Iterable
 from collections.abc import Iterator
+import functools
 import inspect
 import linecache
 import textwrap
@@ -212,6 +213,15 @@ def get_statement_startend2(lineno: int, node: ast.AST) -> tuple[int, int | None
     return start, end
 
 
+@functools.lru_cache(maxsize=16)
+def _parse_ast(content: str) -> ast.AST:
+    # See #4260:
+    # Don't produce duplicate warnings when compiling source to find AST.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return ast.parse(content, "source", "exec")
+
+
 def getstatementrange_ast(
     lineno: int,
     source: Source,
@@ -219,12 +229,12 @@ def getstatementrange_ast(
     astnode: ast.AST | None = None,
 ) -> tuple[ast.AST, int, int]:
     if astnode is None:
-        content = str(source)
-        # See #4260:
-        # Don't produce duplicate warnings when compiling source to find AST.
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            astnode = ast.parse(content, "source", "exec")
+        # Parsing is by far the most expensive part of finding the statement
+        # range, and the same source file is queried once per traceback entry
+        # (and once per failing test item, since the ast cache of
+        # TracebackEntry.getsource does not outlive a single item).  Share the
+        # parse between all queries of the same source text (#13360).
+        astnode = _parse_ast(str(source))
 
     start, end = get_statement_startend2(lineno, astnode)
     # We need to correct the end:

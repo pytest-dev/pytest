@@ -724,3 +724,19 @@ def test_statement_linenos_are_memoized_per_node() -> None:
     other = ast.parse("z = 3\n")
     assert _statement_linenos(other) == [0]
     assert _statement_linenos(node) is values
+
+
+def test_ast_parse_is_shared_between_statement_range_lookups() -> None:
+    """The parsed AST is reused across statement range lookups (#13360)."""
+    from _pytest._code.source import _parse_ast
+
+    _parse_ast.cache_clear()
+    try:
+        source = Source("x = 1\nif x:\n    y = 2\n")
+        assert source.getstatementrange(0) == (0, 1)
+        assert source.getstatementrange(1) == (1, 2)
+        info = _parse_ast.cache_info()
+        assert info.misses == 1
+        assert info.hits == 1
+    finally:
+        _parse_ast.cache_clear()
