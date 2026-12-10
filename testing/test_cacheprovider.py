@@ -1131,6 +1131,43 @@ class TestLastFailed:
             consecutive=True,
         )
 
+    @pytest.mark.parametrize("selection", ["-m", "-k"])
+    def test_lastfailed_selection_excludes_previous_failure(
+        self, pytester: Pytester, selection: str
+    ) -> None:
+        pytester.makeini("[pytest]\nmarkers = old")
+        pytester.makepyfile(
+            test_a="""
+                import pytest
+
+                @pytest.mark.old
+                def test_old(): assert False
+
+                def test_peer(): pass
+            """,
+            test_b="""
+                from pathlib import Path
+
+                def test_new_failure(): assert not Path("break_test").exists()
+            """,
+        )
+        pytester.runpytest().assert_outcomes(failed=1, passed=2)
+        (pytester.path / "break_test").touch()
+
+        # The only cached failure is excluded. Run both remaining tests,
+        # including the one in a file with no previous failures.
+        result = pytester.runpytest("--lf", selection, "not old")
+        result.assert_outcomes(failed=1, passed=1, deselected=1)
+        assert result.ret == ExitCode.TESTS_FAILED
+        assert self.get_cached_last_failed(pytester) == [
+            "test_a.py::test_old",
+            "test_b.py::test_new_failure",
+        ]
+
+        # The same selection now contains a cached failure: only rerun it.
+        result = pytester.runpytest("--lf", "--lfnf=all", selection, "not old")
+        result.assert_outcomes(failed=1, deselected=2)
+
     def test_lastfailed_with_all_filtered(self, pytester: Pytester) -> None:
         pytester.makepyfile(
             **{
