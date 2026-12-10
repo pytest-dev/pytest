@@ -757,11 +757,34 @@ def test_spawn_uses_tmphome(pytester: Pytester) -> None:
     assert child.wait() == 0, out.decode("utf8")
 
 
-def test_tmphome_does_not_hide_user_site(pytester: Pytester) -> None:
-    """The temporary HOME must not change where Python looks for user packages."""
+def test_pytester_pins_user_site_when_enabled(
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("PYTHONUSERBASE", raising=False)
+    monkeypatch.setattr(site, "ENABLE_USER_SITE", True)
+    monkeypatch.setattr(sys, "path", [*sys.path, site.getusersitepackages()])
+    pytester = Pytester(request, tmp_path_factory, monkeypatch, _ispytest=True)
+
+    assert os.environ["PYTHONUSERBASE"] == site.getuserbase()
     result = pytester.runpython_c("import site; print(site.getusersitepackages())")
     assert result.ret == 0
     assert result.stdout.lines == [site.getusersitepackages()]
+
+
+def test_pytester_does_not_pin_user_site_when_disabled(
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user_site = site.getusersitepackages()
+    monkeypatch.delenv("PYTHONUSERBASE", raising=False)
+    monkeypatch.setattr(site, "ENABLE_USER_SITE", False)
+    monkeypatch.setattr(sys, "path", [p for p in sys.path if p != user_site])
+    Pytester(request, tmp_path_factory, monkeypatch, _ispytest=True)
+
+    assert "PYTHONUSERBASE" not in os.environ
 
 
 def test_pytester_keeps_explicit_pythonuserbase(
@@ -769,6 +792,8 @@ def test_pytester_keeps_explicit_pythonuserbase(
     tmp_path_factory: pytest.TempPathFactory,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(site, "ENABLE_USER_SITE", True)
+    monkeypatch.setattr(sys, "path", [*sys.path, site.getusersitepackages()])
     monkeypatch.setenv("PYTHONUSERBASE", "/explicit/userbase")
     Pytester(request, tmp_path_factory, monkeypatch, _ispytest=True)
     assert os.environ["PYTHONUSERBASE"] == "/explicit/userbase"

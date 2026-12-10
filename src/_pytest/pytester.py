@@ -720,7 +720,11 @@ class Pytester:
         mp.delenv("PYTEST_ADDOPTS", raising=False)
         # Ensure no user config is used.
         tmphome = str(self.path)
-        if not os.environ.get("PYTHONUSERBASE"):
+        if (
+            site.ENABLE_USER_SITE
+            and site.getusersitepackages() in sys.path
+            and not os.environ.get("PYTHONUSERBASE")
+        ):
             mp.setenv("PYTHONUSERBASE", site.getuserbase())
         mp.setenv("HOME", tmphome)
         mp.setenv("USERPROFILE", tmphome)

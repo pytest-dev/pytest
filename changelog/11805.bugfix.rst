@@ -1,1 +1,1 @@
-:class:`pytest.Pytester` no longer removes the user site from the subprocess ``sys.path`` when ``HOME`` is redirected. It sets ``PYTHONUSERBASE`` to the original user base, so ``python -m pytest`` works when pytest is installed with ``pip install --user``.
+:class:`pytest.Pytester` no longer removes an enabled user site from the subprocess ``sys.path`` when ``HOME`` is redirected. It sets ``PYTHONUSERBASE`` to the original user base, so ``python -m pytest`` works when pytest is installed with ``pip install --user``.
