@@ -1,0 +1,1 @@
+Fixed an issue where `Decimal("NaN") == approx(Decimal("1.1"))` raised `decimal.InvalidOperation` instead of comparing unequal and returning `False`.
