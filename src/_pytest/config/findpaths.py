@@ -105,12 +105,27 @@ def _load_ini_file(path: Path) -> ConfigDict | None:
     return None
 
 
+def _has_pytest_cfg_section(path: Path) -> bool:
+    """Whether the file has a line that looks like a ``[tool:pytest]`` or ``[pytest]`` header."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    return any(
+        line.strip() in ("[tool:pytest]", "[pytest]") for line in text.splitlines()
+    )
+
+
 def _load_cfg_file(path: Path) -> ConfigDict | None:
     """Load a '.cfg' file (e.g. ``setup.cfg``).
 
     Only considered if it contains a ``[tool:pytest]`` section.
     """
-    iniconfig = _parse_ini_config(path)
+    try:
+        iniconfig = _parse_ini_config(path)
+    except UsageError:
+        # The file may be valid for other tools (e.g. setuptools) but not for
+        # iniconfig; only report the error if it could hold pytest config (#8923).
+        if _has_pytest_cfg_section(path):
+            raise
+        return None
 
     if "tool:pytest" in iniconfig.sections:
         return {
