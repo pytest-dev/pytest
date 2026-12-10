@@ -190,9 +190,9 @@ class _XFail:
 
     Exception: ClassVar[type[XFailed]] = XFailed
 
-    def __call__(self, reason: str = "") -> NoReturn:
+    def __call__(self, reason: str = "", pytrace: bool = True) -> NoReturn:
         __tracebackhide__ = True
-        raise XFailed(msg=reason)
+        raise XFailed(msg=reason, pytrace=pytrace)
 
 
 xfail: _XFail = _XFail()
