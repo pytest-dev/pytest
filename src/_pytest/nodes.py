@@ -22,6 +22,7 @@ import warnings
 import pluggy
 
 import _pytest._code
+from _pytest._code import filter_traceback
 from _pytest._code import getfslineno
 from _pytest._code.code import ExceptionInfo
 from _pytest._code.code import TerminalRepr
@@ -683,6 +684,12 @@ class Item(Node, abc.ABC):
     """
 
     nextitem = None
+
+    def _traceback_filter(self, excinfo: ExceptionInfo[BaseException]) -> Traceback:
+        traceback = excinfo.traceback
+        filtered = traceback.filter(filter_traceback).filter(excinfo)
+        # Keep a useful failure report even if every frame would be hidden.
+        return filtered if filtered else traceback
 
     def __init__(
         self,
