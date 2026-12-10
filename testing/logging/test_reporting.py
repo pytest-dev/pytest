@@ -224,6 +224,39 @@ def test_teardown_logging(pytester: Pytester) -> None:
     )
 
 
+def test_teardown_logging_shown_after_setup_error(pytester: Pytester) -> None:
+    """A fixture finalizer's logs are shown even when setup failed (#12203)."""
+    pytester.makepyfile(
+        """
+        import logging
+        import pytest
+
+        logger = logging.getLogger(__name__)
+
+        @pytest.fixture
+        def fix():
+            yield
+            logger.info('text going to logger from teardown')
+
+        @pytest.fixture
+        def broken(fix):
+            raise RuntimeError('setup failed')
+
+        def test_foo(broken):
+            pass
+        """
+    )
+    result = pytester.runpytest("--log-level=INFO")
+    assert result.ret == 1
+    result.stdout.fnmatch_lines(
+        [
+            "*ERROR at setup of test_foo*",
+            "*- Captured *log teardown -*",
+            "*text going to logger from teardown*",
+        ]
+    )
+
+
 @pytest.mark.parametrize("enabled", [True, False])
 def test_log_cli_enabled_disabled(pytester: Pytester, enabled: bool) -> None:
     msg = "critical message logged by test"
