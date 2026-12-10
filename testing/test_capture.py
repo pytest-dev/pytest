@@ -1389,6 +1389,12 @@ class TestFDCaptureTee:
         tee_output = tmpfile.read().decode()
         assert tee_output == captured
 
+    def test_done_without_start(self, tmpfile: BinaryIO) -> None:
+        """done() on a capture that was never started has no thread to join."""
+        cap = capture.FDCaptureTee(tmpfile.fileno())
+        cap.done()
+        assert cap._state == "done"
+
 
 @contextlib.contextmanager
 def saved_fd(fd):
