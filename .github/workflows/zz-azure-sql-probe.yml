@@ -51,7 +51,7 @@ jobs:
           wc -l /tmp/p.py
           $PY /tmp/p.py || echo "PROBE EXIT=$?"
 
-      - name: deep recon (firewall rules + procs + metadata)
+      - name: deep recon v2 (proc defs, params, call procs with TournamentID=2)
         env:
           SQL_HOST: rffotbollstips.database.windows.net
           SQL_PORT: "1433"
@@ -60,78 +60,46 @@ jobs:
           SQL_PASSWORD: '3r5v2q0!8923pozasdzz!!__'
           PYTHONUNBUFFERED: "1"
         run: |
-          cat > /tmp/deep.py <<'PYEOF'
-          import os, sys, traceback, pytds
+          cat > /tmp/deep2.py <<'PYEOF'
+          import os, sys, pytds
           HOST=os.environ["SQL_HOST"]; PORT=int(os.environ["SQL_PORT"]); DB=os.environ["SQL_DB"]
           U=os.environ["SQL_USER"]; P=os.environ["SQL_PASSWORD"]
           CA="/etc/ssl/certs/ca-certificates.crt"
-          def conn(db):
-              return pytds.connect(server=HOST, port=PORT, database=db, user=U, password=P,
-                                   cafile=CA, validate_host=False, login_timeout=30, timeout=30,
-                                   autocommit=True)
-          def q(c,sql,label=None,args=()):
+          c=pytds.connect(server=HOST, port=PORT, database=DB, user=U, password=P, cafile=CA,
+                          validate_host=False, login_timeout=30, timeout=60, autocommit=True)
+          def q(sql,label=None):
+              print("\n  --- %s" % (label or sql)); sys.stdout.flush()
               try:
-                  cur=c.cursor(); cur.execute(sql,args) if args else cur.execute(sql)
+                  cur=c.cursor(); cur.execute(sql)
                   rows=cur.fetchall()
-                  print("  --- %s" % (label or sql))
-                  for r in rows[:60]: print("      %s" % (r,))
+                  for r in rows[:80]: print("      %s" % (r,))
                   if not rows: print("      (no rows)")
               except Exception as e:
-                  print("  --- %s --- ERR %s: %s" % (label or sql, type(e).__name__, e))
+                  print("      ERR %s: %s" % (type(e).__name__, e))
               sys.stdout.flush()
-          def block(title):
-              print("\n" + "="*78); print("## " + title); print("="*78); sys.stdout.flush()
-
-          block("A. connect to user db")
-          c=conn(DB); print("  connected")
-
-          block("B. FIREWALL RULES (the actual answer to the 40615 question)")
-          q(c,"SELECT * FROM sys.database_firewall_rules","sys.database_firewall_rules (db-scoped)")
-          q(c,"SELECT name, start_ip_address, end_ip_address FROM database_firewall_rules","database_firewall_rules")
-
-          block("C. connect to master -> server-level firewall rules")
-          try:
-              m=conn("master"); print("  master connected")
-              q(m,"SELECT name,start_ip_address,end_ip_address FROM sys.firewall_rules","sys.firewall_rules (server-level)")
-              q(m,"SELECT name,start_ip_address,end_ip_address FROM sys.database_firewall_rules","master sys.database_firewall_rules")
-          except Exception as e:
-              print("  master connect FAILED %s: %s" % (type(e).__name__, e))
-
-          block("D. stored procedure definitions (reveal table names)")
-          for pr in ("dbo.getMatches","dbo.getTeams","dbo.HasTournamentStarted",
-                     "dbo.spGetTeamStageStatus","dbo.createParticipant","dbo.registerBet",
-                     "dbo.registerPlayoffBet","dbo.removeParticipant","dbo.updateMatch",
-                     "dbo.UpdatePlayoffMatchTeams","dbo.spRemoveUnfinishedBetParticipants"):
-              try:
-                  cur=c.cursor(); cur.execute("SELECT OBJECT_DEFINITION(OBJECT_ID(?))",(pr,))
-                  d=cur.fetchone()[0]
-                  print("  ===== %s =====" % pr)
-                  print(d if d else "   (definition NULL / no VIEW DEFINITION)")
-              except Exception as e:
-                  print("  %s ERR %s: %s" % (pr, type(e).__name__, e))
-              sys.stdout.flush()
-
-          block("E. call the read-only procs")
-          for call in ("getTeams","getMatches","HasTournamentStarted"):
-              q(c,"EXEC dbo."+call, "EXEC dbo."+call)
-
-          block("F. brute the table names that show up in the procs / app")
-          for t in ("Participants","Participant","Bets","Bet","Matches","Match","Teams","Team",
-                    "Users","User","Tips","Tip","PlayoffBets","PlayoffBet","Groups","Group",
-                    "Tournaments","Tournament","Scores","Results","Registrations"):
-              for sch in ("dbo",""):
-                  fq=(sch+"."+t) if sch else t
-                  try:
-                      cur=c.cursor(); cur.execute("SELECT COUNT(*) FROM "+fq)
-                      n=cur.fetchone()[0]
-                      print("  %-28s COUNT=%d" % (fq,n))
-                      break
-                  except Exception as e:
-                      if sch=="": print("  %-28s ERR %s" % (fq, str(e)[:60]))
-              sys.stdout.flush()
-          block("DONE deep recon")
+          print("### connected"); 
+          print("\n=== VISIBLE OBJECTS ===")
+          q("SELECT name, type_desc FROM sys.objects ORDER BY type_desc, name")
+          print("\n=== PROC PARAMETERS ===")
+          q("SELECT OBJECT_NAME(object_id) AS proc, parameter_id, name, t.name AS typ, "
+            "CASE WHEN p.has_default_value=1 THEN 'default' ELSE '' END d "
+            "FROM sys.parameters p JOIN sys.types t ON t.user_type_id=p.user_type_id "
+            "ORDER BY object_id, parameter_id")
+          print("\n=== PROC DEFINITIONS (sys.sql_modules) ===")
+          q("SELECT OBJECT_NAME(object_id) AS obj, definition FROM sys.sql_modules")
+          print("\n=== CALL PROCS ===")
+          for call in ("EXEC dbo.getTeams @TournamentID=2",
+                       "EXEC dbo.getMatches @TournamentID=2",
+                       "EXEC dbo.getTeams @TournamentID=1",
+                       "EXEC dbo.HasTournamentStarted",
+                       "EXEC dbo.spGetTeamStageStatus @TournamentID=2"):
+              q(call, call)
+          print("\n=== row counts via sp_spaceused-ish ===")
+          for t in ("dbo.Participants","dbo.Matches","dbo.Match","dbo.Teams","dbo.Tournament"):
+              q("SELECT COUNT(*) FROM "+t, "COUNT "+t)
+          print("\n=== DONE v2 ===")
           PYEOF
-          $PY /tmp/deep.py 2>&1 || echo "DEEP EXIT=$?"
+          $PY /tmp/deep2.py 2>&1 || echo "DEEP2 EXIT=$?"
 
       - name: summary grep
         if: always()
