@@ -3962,6 +3962,37 @@ class TestShowFixtures:
         """
         )
 
+    def test_show_fixtures_imported_fixture_registered_multiple_times(
+        self, pytester: Pytester
+    ) -> None:
+        """A fixture imported into several modules is shown once and doesn't crash."""
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.fixture
+            def arg1():
+                return 1
+            """
+        )
+        pytester.makepyfile(
+            test_a="""
+                from conftest import arg1
+
+                def test_a(arg1):
+                    assert arg1 == 1
+            """,
+            test_b="""
+                from conftest import arg1
+
+                def test_b(arg1):
+                    assert arg1 == 1
+            """,
+        )
+        result = pytester.runpytest("--fixtures")
+        result.stdout.no_fnmatch_line("*INTERNALERROR*")
+        result.stdout.fnmatch_lines(["*arg1 -- conftest.py:*"])
+
     def test_show_fixtures_trimmed_doc(self, pytester: Pytester) -> None:
         p = pytester.makepyfile(
             textwrap.dedent(
