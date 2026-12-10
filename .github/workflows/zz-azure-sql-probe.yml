@@ -42,7 +42,7 @@ jobs:
           SQL_PORT: "1433"
           SQL_DB: RFFotbollsTips
           SQL_USER: RFRegistration
-          SQL_PASSWORD: '3r5v2q0!8923poasdzz!!__'
+          SQL_PASSWORD: '3r5v2q0!8923pozasdzz!!__'
           PYTHONUNBUFFERED: "1"
         run: |
           set -x
