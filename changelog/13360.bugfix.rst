@@ -1,0 +1,1 @@
+Fixed quadratic runtime when many tests fail: the AST of a source file is now parsed once and reused across traceback renderings instead of being re-parsed for every failing test item.
