@@ -535,6 +535,51 @@ class TestCaptureFixture:
         result = pytester.runpytest(p)
         assert result.ret == ExitCode.OK
 
+    @pytest.mark.parametrize("capture_mode", ["fd", "sys", "tee-fd", "no"])
+    def test_capteefd_python_level_writes(
+        self, pytester: Pytester, capture_mode: str
+    ) -> None:
+        """print(), sys.stdout.buffer and sys.stdout.fileno() are captured by capteefd."""
+        p = pytester.makepyfile(
+            """\
+            import subprocess
+            import sys
+
+            def test_text(capteefd):
+                print("printed")
+                sys.stdout.buffer.write(b"buffer\\n")
+                subprocess.run(
+                    [sys.executable, "-c", "print('child')"], stdout=sys.stdout, check=True
+                )
+                out, err = capteefd.readouterr()
+                assert out.splitlines() == ["printed", "buffer", "child"]
+
+            def test_binary(capteefdbinary):
+                print("printed")
+                out, err = capteefdbinary.readouterr()
+                assert out.splitlines() == [b"printed"]
+            """
+        )
+        result = pytester.runpytest_subprocess(p, f"--capture={capture_mode}")
+        result.assert_outcomes(passed=2)
+
+    def test_tee_fd_captures_print_in_order(self, pytester: Pytester) -> None:
+        """print() output is in the report, in order with FD writes, when stdout is a pipe."""
+        p = pytester.makepyfile(
+            """\
+            import os
+
+            def test_fails():
+                print("from_print")
+                os.write(1, b"from_os_write\\n")
+                assert False
+            """
+        )
+        result = pytester.runpytest_subprocess(p, "--capture=tee-fd")
+        result.stdout.fnmatch_lines(
+            ["*Captured stdout call*", "from_print", "from_os_write"], consecutive=True
+        )
+
     def test_capteesys_no_double_output_with_capture_no(
         self, pytester: Pytester
     ) -> None:

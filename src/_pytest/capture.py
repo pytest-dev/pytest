@@ -666,7 +666,16 @@ class FDCaptureTeeBase(CaptureBase[AnyStr]):
             self.syscapture: CaptureBase[str] = SysCapture(targetfd)
         else:
             if targetfd in patchsysdict:
-                self.syscapture = SysCapture(targetfd, tee=True)
+                # sys.stdout/sys.stderr write straight into the pipe, so print() output
+                # reaches the tee thread together with (and in order with) FD writes.
+                pipe_file = EncodedFile(
+                    io.FileIO(self.pipe_w, "wb", closefd=False),
+                    encoding="utf-8",
+                    errors="replace",
+                    newline="",
+                    write_through=True,
+                )
+                self.syscapture = SysCapture(targetfd, pipe_file)
             else:
                 self.syscapture = NoCapture(targetfd)
 
@@ -883,6 +892,8 @@ class FDCaptureTeeBase(CaptureBase[AnyStr]):
 
         # Restore original FD first to stop new writes going to pipe
         os.dup2(self.targetfd_save, self.targetfd)
+        # Restore sys.stdout/sys.stderr before the pipe they write to is closed
+        self.syscapture.done()
 
         # Signal thread to shutdown and close pipe write end
         self._shutdown.set()
@@ -904,7 +915,6 @@ class FDCaptureTeeBase(CaptureBase[AnyStr]):
             if self.targetfd_invalid != self.targetfd:
                 os.close(self.targetfd)
             os.close(self.targetfd_invalid)
-        self.syscapture.done()
         self._state = "done"
 
     def suspend(self) -> None:
