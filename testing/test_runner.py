@@ -735,6 +735,31 @@ def test_pytest_exit_returncode(pytester: Pytester) -> None:
     assert result.ret == 98
 
 
+def test_current_test_var_unencodable_locale(
+    pytester: Pytester, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """PYTEST_CURRENT_TEST falls back to ASCII escaping on UnicodeEncodeError (#7786)."""
+    monkeypatch.setattr(
+        os.environ,
+        "encodevalue",
+        lambda val: val.encode("ascii"),
+        raising=False,
+    )
+    pytester.makepyfile(
+        """
+        import os
+
+        def test_unicode_чћшђ():
+            current = os.environ["PYTEST_CURRENT_TEST"]
+            assert current.endswith("(call)")
+            assert "\\\\u0447" in current
+        """
+    )
+    result = pytester.runpytest()
+    result.assert_outcomes(passed=1)
+    assert "PYTEST_CURRENT_TEST" not in os.environ
+
+
 def test_pytest_fail_notrace_runtest(pytester: Pytester) -> None:
     """Test pytest.fail(..., pytrace=False) does not show tracebacks during test run."""
     pytester.makepyfile(
