@@ -1,0 +1,1 @@
+Fixed the verbose assertion full diff marking values as differing when they compare equal but have different representations, such as ``unittest.mock.ANY`` compared against a concrete value nested in a list or dict.
