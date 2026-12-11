@@ -179,6 +179,10 @@ class _XFail:
     :param reason:
         The message to show the user as reason for the xfail.
 
+    :param pytrace:
+        If False, msg represents the full failure information and no
+        python traceback will be reported.
+
     .. note::
         It is better to use the :ref:`pytest.mark.xfail ref` marker when
         possible to declare a test to be xfailed under certain conditions
