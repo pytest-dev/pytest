@@ -735,6 +735,70 @@ def test_pytest_exit_returncode(pytester: Pytester) -> None:
     assert result.ret == 98
 
 
+def test_pytest_exit_in_teardown_exception_group(pytester: Pytester) -> None:
+    """pytest.exit() in a teardown ExceptionGroup still exits the session (#13650)."""
+    pytester.makepyfile(
+        """
+        import pytest
+
+        @pytest.fixture
+        def failing_teardown():
+            yield
+            raise OSError("Exception in teardown")
+
+        @pytest.fixture
+        def exit_session():
+            yield
+            pytest.exit("Forced exit", returncode=42)
+
+        def test_1():
+            pass
+
+        @pytest.mark.usefixtures("failing_teardown", "exit_session")
+        def test_failure():
+            pass
+
+        def test_3():
+            raise AssertionError("should not run")
+        """
+    )
+    result = pytester.runpytest()
+    assert result.ret == 42
+    result.assert_outcomes(passed=2, errors=1)
+    result.stdout.fnmatch_lines(
+        [
+            "*..E",
+            "*! *Exit: Forced exit !*",
+        ]
+    )
+
+
+def test_pytest_exit_only_exception_group(pytester: Pytester) -> None:
+    """A BaseExceptionGroup containing only Exit exits immediately (#13650)."""
+    pytester.makepyfile(
+        """
+        import sys
+        import pytest
+
+        if sys.version_info < (3, 11):
+            from exceptiongroup import BaseExceptionGroup
+
+        def test_1():
+            try:
+                pytest.exit("grouped exit", returncode=43)
+            except BaseException as exc:
+                raise BaseExceptionGroup("nested", [exc])
+
+        def test_2():
+            raise AssertionError("should not run")
+        """
+    )
+    result = pytester.runpytest()
+    assert result.ret == 43
+    result.assert_outcomes()
+    result.stdout.fnmatch_lines(["*! *Exit: grouped exit !*"])
+
+
 def test_pytest_fail_notrace_runtest(pytester: Pytester) -> None:
     """Test pytest.fail(..., pytrace=False) does not show tracebacks during test run."""
     pytester.makepyfile(
