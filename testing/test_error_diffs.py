@@ -7,6 +7,8 @@ See https://github.com/pytest-dev/pytest/issues/3333 for details.
 
 from __future__ import annotations
 
+from _pytest.assertion._compare_sequence import _collect_equal_repr_pairs
+from _pytest.assertion._compare_sequence import _values_equal
 from _pytest.pytester import Pytester
 import pytest
 
@@ -370,6 +372,88 @@ TESTCASES = [
     ),
     pytest.param(
         """
+        from unittest.mock import ANY
+
+        def test_this():
+            result =   [{'id': ANY, 'val': 5}]
+            expected = [{'id': 1, 'val': 4}]
+            assert result == expected
+        """,
+        """
+        >       assert result == expected
+        E       AssertionError: assert [{'id': <ANY>, 'val': 5}] == [{'id': 1, 'val': 4}]
+        E         At index 0 diff: {'id': <ANY>, 'val': 5} != {'id': 1, 'val': 4}
+        E         Full diff: (-: missing in left side, +: extra in left side)
+        E           [
+        E               {
+        E                   'id': 1,
+        E         -         'val': 4,
+        E         ?                ^
+        E         +         'val': 5,
+        E         ?                ^
+        E               },
+        E           ]
+        """,
+        id="Compare list of dicts with mock.ANY on the left (#3638)",
+    ),
+    pytest.param(
+        """
+        class MyStrSubclass(str):
+            def __repr__(self):
+                return f"{type(self).__name__}({super().__repr__()})"
+
+        def test_this():
+            result =   {"foo": MyStrSubclass("foo"), "one": 2}
+            expected = {"foo": "foo", "one": 1}
+            assert result == expected
+        """,
+        """
+        >       assert result == expected
+        E       AssertionError: assert {'foo': MyStrSubclass('foo'), 'one': 2} == {'foo': 'foo', 'one': 1}
+        E         Common items:
+        E         {'foo': MyStrSubclass('foo')}
+        E         Differing items:
+        E         {'one': 2} != {'one': 1}
+        E         Full diff: (-: missing in left side, +: extra in left side)
+        E           {
+        E               'foo': 'foo',
+        E         -     'one': 1,
+        E         ?            ^
+        E         +     'one': 2,
+        E         ?            ^
+        E           }
+        """,
+        id="Compare dicts with equal str subclass value on the left (#3638)",
+    ),
+    pytest.param(
+        """
+        def test_this():
+            result =   [{'id': 1, 'val': 5}]
+            expected = [{'id': True, 'val': 4}]
+            assert result == expected
+        """,
+        """
+        >       assert result == expected
+        E       AssertionError: assert [{'id': 1, 'val': 5}] == [{'id': True, 'val': 4}]
+        E         At index 0 diff: {'id': 1, 'val': 5} != {'id': True, 'val': 4}
+        E         Full diff: (-: missing in left side, +: extra in left side)
+        E           [
+        E               {
+        E         -         'id': True,
+        E         ?               ^^^^
+        E         +         'id': 1,
+        E         ?               ^
+        E         -         'val': 4,
+        E         ?                ^
+        E         +         'val': 5,
+        E         ?                ^
+        E               },
+        E           ]
+        """,
+        id="Equal plain literals with different reprs stay marked (#3638)",
+    ),
+    pytest.param(
+        """
         from dataclasses import dataclass
 
         @dataclass
@@ -432,3 +516,26 @@ def test_error_diff(code: str, expected: str, pytester: Pytester) -> None:
     result = pytester.runpytest(p, "-vv")
     result.stdout.fnmatch_lines(expected_lines)
     assert result.ret == 1
+
+
+def test_values_equal_ignores_raising_eq() -> None:
+    """An ``__eq__`` which raises must not break the diff explanation (#3638)."""
+
+    class BadEq:
+        def __eq__(self, other: object) -> bool:
+            raise RuntimeError("boom")
+
+    assert not _values_equal(BadEq(), 1)
+
+
+def test_collect_equal_repr_pairs_ignores_raising_repr() -> None:
+    """A ``__repr__`` which raises must not break the diff explanation (#3638)."""
+
+    class BadRepr:
+        def __eq__(self, other: object) -> bool:
+            return True
+
+        def __repr__(self) -> str:
+            raise RuntimeError("boom")
+
+    assert _collect_equal_repr_pairs([BadRepr()], [1], max_pairs=16) == []
