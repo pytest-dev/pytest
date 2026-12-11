@@ -164,10 +164,11 @@ def test_skip(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) -> Non
     result = pytester.runpytest("-ra")
     result.stdout.fnmatch_lines(
         [
-            "test_*.py .s    *     [[]100%[]]",
+            "test_*.py ss    *     [[]100%[]]",
             "*=== short test summary info ===*",
+            "SKIPPED [[]1[]] test_skip.py:4: skip foo subtest",
             "SKIPPED [[]1[]] test_skip.py:9: skip test_bar",
-            "* 1 passed, 1 skipped in *",
+            "* 2 skipped in *",
         ]
     )
 
@@ -175,14 +176,14 @@ def test_skip(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) -> Non
     result.stdout.fnmatch_lines(
         [
             "*.py::test_foo SUBSKIPPED[[]foo subtest[]] (skip foo subtest)  * [[] 50%[]]",
-            "*.py::test_foo PASSED                                          * [[] 50%[]]",
+            "*.py::test_foo SKIPPED (skip foo subtest)*[[] 50%[]]",
             "*.py::test_bar SUBSKIPPED[[]bar subtest[]] (skip bar subtest)  * [[]100%[]]",
             "*.py::test_bar SKIPPED (skip test_bar)                         * [[]100%[]]",
             "*=== short test summary info ===*",
-            "SUBSKIPPED[[]foo subtest[]] [[]1[]] *.py:*: skip foo subtest",
+            "SUBSKIPPED[[]foo subtest[]] [[]2[]] *.py:*: skip foo subtest",
             "SUBSKIPPED[[]foo subtest[]] [[]1[]] *.py:*: skip bar subtest",
             "SUBSKIPPED[[]foo subtest[]] [[]1[]] *.py:*: skip test_bar",
-            "* 1 passed, 3 skipped in *",
+            "* 4 skipped in *",
         ]
     )
 
@@ -195,10 +196,10 @@ def test_skip(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) -> Non
     result = pytester.runpytest("-v", "-ra")
     result.stdout.fnmatch_lines(
         [
-            "*.py::test_foo PASSED                          * [[] 50%[]]",
+            "*.py::test_foo SKIPPED (skip foo subtest)*[[] 50%[]]",
             "*.py::test_bar SKIPPED (skip test_bar)         * [[]100%[]]",
             "*=== short test summary info ===*",
-            "* 1 passed, 1 skipped in *",
+            "* 2 skipped in *",
         ]
     )
     result.stdout.no_fnmatch_line("*.py::test_foo SUBPASSED[[]foo subtest[]]*")
@@ -208,6 +209,34 @@ def test_skip(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) -> Non
     )
     result.stdout.no_fnmatch_line(
         "SUBSKIPPED[[]foo subtest[]] [[]1[]] *.py:*: skip test_bar"
+    )
+
+
+def test_skip_mixed_with_pass(pytester: pytest.Pytester) -> None:
+    # A test with both skipped and passed subtests still passes (#15595).
+    pytester.makepyfile(
+        """
+        import pytest
+        def test_foo(subtests):
+            for i in range(3):
+                with subtests.test(i=i):
+                    pytest.skip("skip subtest")
+
+        def test_bar(subtests):
+            with subtests.test("skip"):
+                pytest.skip("skip subtest")
+            with subtests.test("pass"):
+                assert True
+        """
+    )
+    result = pytester.runpytest("-ra")
+    result.stdout.fnmatch_lines(
+        [
+            "test_*.py s.    *     [[]100%[]]",
+            "*=== short test summary info ===*",
+            "SKIPPED [[]1[]] test_skip_mixed_with_pass.py:5: skip subtest",
+            "* 1 passed, 1 skipped in *",
+        ]
     )
 
 
