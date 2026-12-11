@@ -681,6 +681,21 @@ def test_pytest_fail() -> None:
     assert s.startswith("Failed")
 
 
+def test_pytest_xfail_pytrace_false() -> None:
+    with pytest.raises(pytest.xfail.Exception) as excinfo:
+        pytest.fail("hello", pytrace=False)
+    print(excinfo.value)
+    print(excinfo.tb)
+
+
+def test_pytest_xfail_pytrace_true() -> None:
+    with pytest.raises(pytest.xfail.Exception) as excinfo:
+        pytest.fail("hello", pytrace=True)
+    assert excinfo.value.pytrace is True
+    print(excinfo.value)
+    print(excinfo.tb)
+
+
 def test_pytest_exit_msg(pytester: Pytester) -> None:
     pytester.makeconftest(
         """
