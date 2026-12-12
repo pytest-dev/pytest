@@ -1,0 +1,1 @@
+The verbose assertion "Full diff" no longer marks nested values as differing when they compare equal but have different representations, such as :data:`unittest.mock.ANY`.
