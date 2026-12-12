@@ -1,0 +1,1 @@
+:ref:`pytest.mark.skipif <pytest.mark.skipif ref>` now raises a ``TypeError`` during test setup and lists all unexpected keyword arguments.
