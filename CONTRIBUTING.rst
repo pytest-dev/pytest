@@ -45,9 +45,8 @@ fix the bug itself.
 Fix bugs
 --------
 
-Look through the `GitHub issues for bugs <https://github.com/pytest-dev/pytest/labels/type:%20bug>`_.
-See also the `"good first issue" issues <https://github.com/pytest-dev/pytest/labels/good%20first%20issue>`_
-that are friendly to new contributors.
+Look through the `GitHub issue tracker for bugs <https://github.com/pytest-dev/pytest/labels/type:%20bug>`_.
+You can also browse issues labeled "good first issue", which are intended to be approachable for new contributors <https://github.com/pytest-dev/pytest/labels/good%20first%20issue>`_
 
 `Talk to developers <https://docs.pytest.org/en/stable/contact.html>`_ to find out how you can fix specific bugs. To indicate that you are going
 to work on a particular issue, add a comment to that effect on the specific issue.
