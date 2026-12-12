@@ -135,19 +135,8 @@ See more details in the `pytest collective`_.
 .. _pytest collective: https://opencollective.com/pytest
 
 
-pytest for enterprise
----------------------
-
-Available as part of the Tidelift Subscription.
-
-The maintainers of pytest and thousands of other packages are working with Tidelift to deliver commercial support and
-maintenance for the open source dependencies you use to build your applications.
-Save time, reduce risk, and improve code health, while paying the maintainers of the exact dependencies you use.
-
-`Learn more. <https://tidelift.com/subscription/pkg/pypi-pytest?utm_source=pypi-pytest&utm_medium=referral&utm_campaign=enterprise&utm_term=repo>`_
-
 Security
-^^^^^^^^
+--------
 
 If you have found an issue that you believe is a security vulnerability, please do not create an issue -- instead, report it via a `new security advisory <https://github.com/pytest-dev/pytest/security/advisories/new>`__.
 
