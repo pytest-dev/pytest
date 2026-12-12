@@ -656,7 +656,7 @@ def test_simplenamespace_subclass_uses_class_name() -> None:
     sys.version_info < (3, 15), reason="frozendict is a builtin since Python 3.15"
 )
 def test_frozendict() -> None:
-    # For mypy, which checks against Python 3.10.
+    # For mypy, which checks against Python 3.11.
     if sys.version_info >= (3, 15):  # pragma: no cover
         pp = PrettyPrinter()
         assert pp.pformat(frozendict()) == "frozendict()"  # noqa: F821

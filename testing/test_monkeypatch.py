@@ -332,8 +332,7 @@ def test_setenv_prepend_empty_existing_explicit(
 
     monkeypatch = MonkeyPatch()
     monkeypatch.setenv("XYZ123", "")
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
+    with warnings.catch_warnings(action="error"):
         monkeypatch.setenv("XYZ123", "2", prepend="-", empty=empty)
     assert os.environ["XYZ123"] == expected
     monkeypatch.undo()
@@ -346,8 +345,7 @@ def test_setenv_prepend_unset(empty: Literal["keep", "skip"] | None) -> None:
 
     monkeypatch = MonkeyPatch()
     monkeypatch.delenv("XYZ123", raising=False)
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
+    with warnings.catch_warnings(action="error"):
         monkeypatch.setenv("XYZ123", "2", prepend="-", empty=empty)
     assert os.environ["XYZ123"] == "2"
     monkeypatch.undo()
