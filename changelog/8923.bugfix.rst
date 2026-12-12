@@ -1,0 +1,1 @@
+A ``setup.cfg`` (or other ``.cfg`` file) that pytest's ini parser cannot read no longer aborts the run when it has no ``[tool:pytest]`` section, since pytest would ignore such a file anyway.
