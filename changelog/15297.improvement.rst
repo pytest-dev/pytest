@@ -1,0 +1,2 @@
+Custom test items now filter internal pytest and Pluggy frames from failure
+tracebacks by default, while retaining the full traceback with ``--full-trace``.
