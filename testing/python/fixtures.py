@@ -2322,6 +2322,44 @@ class TestFixtureManagerParseFactories:
         events = capsys.readouterr().out.splitlines()
         assert events == ["first", "stop", "teardown", "release"]
 
+    def test_package_fixture_custom_loop(self, pytester: Pytester) -> None:
+        """Follow the plugin's nextitem when it runs tests in reverse order."""
+        pytester.makeconftest(
+            """
+            def pytest_runtestloop(session):
+                pending = list(session.items)
+                while pending:
+                    item = pending.pop()
+                    nextitem = pending[-1] if pending else None
+                    item.config.hook.pytest_runtest_protocol(item=item, nextitem=nextitem)
+                return True
+            """
+        )
+        pytester.makepyfile(
+            **{
+                "a/__init__.py": "",
+                "a/test_a.py": """
+                    import pytest
+
+                    @pytest.fixture(scope="package")
+                    def resource():
+                        print("open")
+                        yield
+                        print("close")
+
+                    def test_first(resource):
+                        print("first")
+
+                    def test_second(resource):
+                        print("second")
+                """,
+                "test_other.py": "def test_other(): print('outside')",
+            }
+        )
+        result = pytester.runpytest("-s", "-p", "no:terminal", "test_other.py", "a")
+        assert result.ret == ExitCode.OK
+        assert result.stdout.lines == ["open", "second", "first", "close", "outside"]
+
     def test_package_fixture_registered_by_nodeid(self, pytester: Pytester) -> None:
         """Legacy registrations still match the package by its exact node ID."""
         pytester.makeconftest(
