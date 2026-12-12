@@ -1131,10 +1131,14 @@ def _is_nan(val: Any) -> bool:
     # out-of-float-range values into infinities (see #15005).
     if isinstance(val, Decimal):
         return val.is_nan()
+    if isinstance(val, int):
+        return False
     return math.isnan(val)
 
 
 def _is_inf(val: Any) -> bool:
     if isinstance(val, Decimal):
         return val.is_infinite()
+    if isinstance(val, int):
+        return False
     return math.isinf(val)
