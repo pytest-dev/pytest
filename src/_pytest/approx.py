@@ -634,7 +634,15 @@ class ApproxScalar(Approx[ExpectedT]):
         # for anything else, so no relative tolerance is computed for it.
         # The typing here is not exact...
         abs_expected: ExpectedT = abs(self.expected)  # type: ignore[arg-type]
-        relative_tolerance: float | Decimal = rel * abs_expected  # type: ignore[operator]
+        try:
+            relative_tolerance: float | Decimal = rel * abs_expected  # type: ignore[operator]
+        except OverflowError:
+            # ``rel`` is a float and ``abs_expected`` an int beyond the float
+            # range, so the product has no float representation (#15606).
+            # Decimal holds both exactly, and comparing an int against a
+            # Decimal tolerance stays exact.
+            relative_tolerance = Decimal(rel) * abs_expected  # type: ignore[operator]
+            absolute_tolerance = Decimal(absolute_tolerance)
 
         if _is_nan(relative_tolerance):
             raise ValueError("relative tolerance can't be NaN.")
@@ -1131,10 +1139,17 @@ def _is_nan(val: Any) -> bool:
     # out-of-float-range values into infinities (see #15005).
     if isinstance(val, Decimal):
         return val.is_nan()
+    # math.isnan() converts to float, which raises OverflowError for an int
+    # beyond the float range. No int is NaN, and converting is unnecessary.
+    if isinstance(val, int):
+        return False
     return math.isnan(val)
 
 
 def _is_inf(val: Any) -> bool:
     if isinstance(val, Decimal):
         return val.is_infinite()
+    # See _is_nan(): math.isinf() cannot convert an out-of-range int.
+    if isinstance(val, int):
+        return False
     return math.isinf(val)

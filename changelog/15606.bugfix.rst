@@ -1,0 +1,4 @@
+:func:`pytest.approx` no longer raises ``OverflowError`` when the relative
+tolerance of an integer beyond the float range is computed: the product of the
+relative tolerance and the magnitude is then computed exactly as a
+:class:`~decimal.Decimal`.

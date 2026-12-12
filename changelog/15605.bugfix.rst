@@ -1,0 +1,3 @@
+:func:`pytest.approx` no longer raises ``OverflowError`` for an integer beyond
+the float range when an absolute tolerance is given. Integers are never NaN or
+infinite, so they are no longer passed to ``math.isnan``/``math.isinf``.

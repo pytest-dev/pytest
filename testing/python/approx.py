@@ -460,6 +460,45 @@ class TestApprox:
             assert a != approx(x, rel=5e-2, abs=0.0)
 
     @pytest.mark.parametrize(
+        "magnitude",
+        [
+            pytest.param(10**400, id="positive"),
+            pytest.param(-(10**400), id="negative"),
+        ],
+    )
+    def test_large_int_absolute_tolerance(self, magnitude):
+        """An int beyond the float range still compares with an abs tolerance.
+
+        ``math.isnan``/``math.isinf`` cannot convert such an int to a float, so
+        the NaN/Infinity guards raised ``OverflowError`` before any comparison
+        was made (#15605).
+        """
+        assert magnitude + 1 == approx(magnitude, abs=2)
+        assert magnitude - 1 == approx(magnitude, abs=2)
+        assert not (magnitude + 3 == approx(magnitude, abs=2))
+        assert not (magnitude - 3 == approx(magnitude, abs=2))
+
+    @pytest.mark.parametrize(
+        "magnitude",
+        [
+            pytest.param(10**400, id="positive"),
+            pytest.param(-(10**400), id="negative"),
+        ],
+    )
+    def test_large_int_relative_tolerance(self, magnitude):
+        """The relative tolerance works for ints beyond the float range.
+
+        ``rel * abs(expected)`` has no float representation for these values,
+        so the tolerance is computed as a ``Decimal`` instead (#15606).
+        """
+        assert magnitude + 1 == approx(magnitude)
+        assert not (2 * magnitude == approx(magnitude))
+        assert not (magnitude // 2 == approx(magnitude))
+
+    def test_large_int_repr(self):
+        assert repr(approx(10**400)).startswith(f"{10**400} \u00b1 1.0e+394")
+
+    @pytest.mark.parametrize(
         ("rel", "abs"),
         [
             (-1e100, None),
