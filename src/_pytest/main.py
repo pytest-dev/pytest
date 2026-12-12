@@ -931,6 +931,12 @@ class Session(nodes.Collector):
 
         pm = self.config.pluginmanager
 
+        # Track (parent_collector, matched_path) pairs already matched during
+        # this Session.collect() pass so distinct file arguments in the same
+        # directory reuse the cached parent collection result (#15221), while
+        # duplicate arguments still re-collect to create distinct nodes.
+        seen_matched_paths: set[tuple[nodes.Collector, Path]] = set()
+
         for collection_argument in self._initial_parts:
             self.trace("processing argument", collection_argument)
             self.trace.root.indent += 1
@@ -992,10 +998,16 @@ class Session(nodes.Collector):
                 else:
                     # For backward compat, files given directly multiple
                     # times on the command line should not be deduplicated.
-                    handle_dupes = not (
+                    # Skip re-collecting the parent directory if this target
+                    # path has not been matched from it yet (#15221).
+                    is_direct_file = (
                         len(matchparts) == 1
                         and isinstance(matchparts[0], Path)
                         and matchparts[0].is_file()
+                    )
+                    handle_dupes = not (
+                        is_direct_file
+                        and (matchnode, matchparts[0]) in seen_matched_paths
                     )
                     rep, duplicate = self._collect_one_node(matchnode, handle_dupes)
                     if not duplicate and not rep.passed:
@@ -1012,13 +1024,24 @@ class Session(nodes.Collector):
                 for node in reversed(subnodes):
                     # Path part e.g. `/a/b/` in `/a/b/test_file.py::TestIt::test_it`.
                     if isinstance(matchparts[0], Path):
-                        is_match = node.path == matchparts[0]
+                        target_path = matchparts[0]
+                        is_match = node.path == target_path
                         if sys.platform == "win32" and not is_match:
-                            # In case the file paths do not match, fallback to samefile() to
-                            # account for short-paths on Windows (#11895). But use a version
-                            # which doesn't resolve symlinks, otherwise we might match the
-                            # same file more than once (#12039).
-                            is_match = samefile_nofollow(node.path, matchparts[0])
+                            if os.path.normcase(node.path) == os.path.normcase(
+                                target_path
+                            ):
+                                is_match = True
+                            elif (
+                                os.path.normcase(node.path.name)
+                                == os.path.normcase(target_path.name)
+                                or "~" in node.path.name
+                                or "~" in target_path.name
+                            ):
+                                # In case the file paths do not match, fallback to samefile() to
+                                # account for short-paths on Windows (#11895). But use a version
+                                # which doesn't resolve symlinks, otherwise we might match the
+                                # same file more than once (#12039).
+                                is_match = samefile_nofollow(node.path, target_path)
 
                     # Name part e.g. `TestIt` in `/a/b/test_file.py::TestIt::test_it`.
                     else:
@@ -1035,6 +1058,11 @@ class Session(nodes.Collector):
                         else:
                             is_match = node.name == matchparts[0]
                     if is_match:
+                        if isinstance(matchparts[0], Path) and not isinstance(
+                            matchnode, Session
+                        ):
+                            seen_matched_paths.add((matchnode, matchparts[0]))
+                            seen_matched_paths.add((matchnode, node.path))
                         work.append((node, matchparts[1:]))
                         any_matched_in_collector = True
 
