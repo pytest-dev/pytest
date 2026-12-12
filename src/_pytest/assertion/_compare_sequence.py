@@ -30,7 +30,12 @@ def _compare_eq_iterable(
     max_lines = truncation_budget.max_lines or None
     max_chars = truncation_budget.max_chars or None
     left_formatting = pp.pformat_lines(left, max_lines=max_lines, max_chars=max_chars)
-    right_formatting = pp.pformat_lines(right, max_lines=max_lines, max_chars=max_chars)
+    # Format the expected side with the nested items that already compare
+    # equal taken from the left side, so the text diff only marks what
+    # actually differs (#3638).
+    right_formatting = pp.pformat_lines(
+        _align_equal_items(left, right), max_lines=max_lines, max_chars=max_chars
+    )
 
     yield ""
     yield "Full diff: (-: missing in left side, +: extra in left side)"
@@ -41,6 +46,58 @@ def _compare_eq_iterable(
     # lexer is line-oriented, so per-line highlighting is equivalent.
     for line in difflib.ndiff(right_formatting, left_formatting):
         yield highlighter(line.rstrip(), lexer="diff")
+
+
+_ALIGN_MAX_DEPTH = 32
+
+
+class _CycleFound(Exception):
+    pass
+
+
+def _align_equal_items(left: object, right: object) -> object:
+    """Return ``right`` with each nested item that compares equal to its
+    counterpart in ``left`` replaced by that counterpart (#3638).
+
+    Only plain lists, tuples and dicts are rebuilt, at most
+    ``_ALIGN_MAX_DEPTH`` levels deep; anything else is kept.
+    Self-referential structures are returned unchanged.
+    """
+    active: set[int] = set()
+
+    def align(left: object, right: object, depth: int) -> object:
+        try:
+            if (left == right) is True:
+                return left
+        except Exception:
+            return right
+        if depth >= _ALIGN_MAX_DEPTH:
+            return right
+        if id(right) in active:
+            raise _CycleFound
+        active.add(id(right))
+        try:
+            if type(right) in (list, tuple) and isinstance(left, (list, tuple)):
+                assert isinstance(right, (list, tuple))
+                items = [
+                    align(lt, rt, depth + 1)
+                    for lt, rt in zip(left, right, strict=False)
+                ]
+                return type(right)(items + list(right[len(items) :]))
+            if type(right) is dict and isinstance(left, dict):
+                assert isinstance(right, dict)
+                return {
+                    k: align(left[k], v, depth + 1) if k in left else v
+                    for k, v in right.items()
+                }
+            return right
+        finally:
+            active.discard(id(right))
+
+    try:
+        return align(left, right, 0)
+    except _CycleFound:
+        return right
 
 
 def _compare_eq_sequence(
