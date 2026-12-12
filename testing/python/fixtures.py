@@ -2226,6 +2226,102 @@ class TestFixtureManagerParseFactories:
         result = pytester.runpytest("pkg/sub", "pkg/test_last.py")
         result.assert_outcomes(passed=3)
 
+    @pytest.mark.parametrize("fixture_file", ["a/sub/test_a.py", "a/sub/conftest.py"])
+    def test_package_fixture_reentry(
+        self, pytester: Pytester, fixture_file: str
+    ) -> None:
+        """Session parametrization can split a package into multiple runs (#10993)."""
+        fixture = """
+                import pytest
+
+                @pytest.fixture(scope="package")
+                def resource():
+                    print("setup")
+                    yield
+                    print("teardown")
+            """
+        files = {
+            "conftest.py": """
+                import pytest
+
+                @pytest.fixture(scope="session", params=[1, 2])
+                def sess(request):
+                    return request.param
+            """,
+            "a/__init__.py": """
+                def setup_module():
+                    print("open")
+
+                def teardown_module():
+                    print("close")
+            """,
+            "a/sub/__init__.py": "",
+            "a/sub/test_a.py": """
+                def test_a(sess, resource):
+                    print(f"a{sess}")
+
+                def test_last(sess):
+                    print(f"last{sess}")
+            """,
+            "b/__init__.py": "",
+            "b/test_b.py": """
+                def test_b(sess):
+                    print(f"b{sess}")
+            """,
+        }
+        files[fixture_file] = fixture + files.get(fixture_file, "")
+        pytester.makepyfile(**files)
+        result = pytester.runpytest("-s", "-p", "no:terminal", "a", "b")
+        assert result.ret == ExitCode.OK
+        expected = [
+            "open",
+            "setup",
+            "a1",
+            "last1",
+            "b1",
+            "a2",
+            "last2",
+            "teardown",
+            "close",
+            "b2",
+        ]
+        assert result.stdout.lines == expected
+
+    def test_package_fixture_reentry_stop(
+        self, pytester: Pytester, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Stopping outside the package must still release its pending fixtures."""
+        pytester.makepyfile(
+            **{
+                "a/__init__.py": "",
+                "a/test_first.py": """
+                    import pytest
+
+                    @pytest.fixture(scope="package")
+                    def resource(request):
+                        request.addfinalizer(lambda: print("release"))
+                        yield
+                        print("teardown")
+
+                    def test_first(resource):
+                        print("first")
+                """,
+                "test_stop.py": """
+                    def test_stop():
+                        print("stop")
+                        raise RuntimeError("stop now")
+                """,
+                "a/test_last.py": "def test_last(): print('last')",
+            }
+        )
+        paths = ("a/test_first.py", "test_stop.py", "a/test_last.py")
+        reprec = pytester.inline_run("-x", "-s", "-p", "no:terminal", *paths)
+        reprec.assertoutcome(passed=1, failed=1)
+        failure = reprec.matchreport("test_stop")
+        assert "RuntimeError: stop now" in failure.longreprtext
+        events = capsys.readouterr().out.splitlines()
+        assert events == ["first", "stop", "teardown", "release"]
+
     def test_package_fixture_registered_by_nodeid(self, pytester: Pytester) -> None:
         """Legacy registrations still match the package by its exact node ID."""
         pytester.makeconftest(

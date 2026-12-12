@@ -1,1 +1,2 @@
-Fixtures with ``scope="package"`` defined in a test module inside a package now receive the enclosing :class:`pytest.Package` as ``request.node`` and are finalized when that package ends.
+Fixtures with ``scope="package"`` defined in a test module inside a package now receive the enclosing :class:`pytest.Package` as ``request.node``.
+Package-scoped fixtures are finalized after the last test in their package, even when tests from other packages run in between.

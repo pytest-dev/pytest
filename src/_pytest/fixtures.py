@@ -1312,6 +1312,8 @@ class FixtureDef(Generic[FixtureValue]):
         finally:
             # Schedule our finalizer, even if the setup failed.
             request.node.addfinalizer(finalizer)
+            if request._scope is Scope.Package and request.node is not request.session:
+                request.session._setupstate.retain_package(request.node)
 
         return result
 
