@@ -2226,6 +2226,35 @@ class TestFixtureManagerParseFactories:
         result = pytester.runpytest("pkg/sub", "pkg/test_last.py")
         result.assert_outcomes(passed=3)
 
+    def test_package_fixture_registered_by_nodeid(self, pytester: Pytester) -> None:
+        """Legacy registrations still match the package by its exact node ID."""
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.hookimpl(trylast=True)
+            def pytest_sessionstart(session):
+                for name, nodeid in [("outer", "pkg"), ("root", "")]:
+                    with pytest.warns(pytest.PytestRemovedIn10Warning):
+                        session._fixturemanager._register_fixture(
+                            name=name, nodeid=nodeid, scope="package",
+                            func=lambda request: request.node,
+                        )
+            """
+        )
+        pytester.makepyfile(
+            **{
+                "pkg/__init__.py": "",
+                "pkg/sub/__init__.py": "",
+                "pkg/sub/test_nodes.py": """
+                    def test_nodes(outer, root, request):
+                        assert outer.nodeid == "pkg"
+                        assert root is request.session
+                """,
+            }
+        )
+        pytester.runpytest().assert_outcomes(passed=1)
+
     def test_collect_custom_items(self, pytester: Pytester) -> None:
         pytester.copy_example("fixtures/custom_item")
         result = pytester.runpytest("foo")
