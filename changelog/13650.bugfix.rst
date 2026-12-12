@@ -1,0 +1,1 @@
+``pytest.exit()`` and ``KeyboardInterrupt`` raised inside a ``BaseExceptionGroup`` (such as during fixture teardown when multiple fixtures fail) now properly terminate the test session.

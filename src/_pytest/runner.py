@@ -246,17 +246,33 @@ def call_and_report(
     else:
         assert False, f"Unhandled runtest hook case: {when}"
 
+    reraise = get_reraise_exceptions(item.config)
     call = CallInfo.from_call(
         lambda: runtest_hook(item=item, **kwds),
         when=when,
-        reraise=get_reraise_exceptions(item.config),
+        reraise=reraise,
     )
+    deferred_reraise: BaseException | None = None
+    if call.excinfo is not None and isinstance(call.excinfo.value, BaseExceptionGroup):
+        matched, rest = call.excinfo.value.split(reraise)
+        if matched is not None:
+            assert rest is not None
+            call.excinfo = ExceptionInfo.from_exception(rest)
+            deferred_reraise = _first_leaf_exception(matched)
     report: TestReport = ihook.pytest_runtest_makereport(item=item, call=call)
     if log:
         ihook.pytest_runtest_logreport(report=report)
     if check_interactive_exception(call, report):
         ihook.pytest_exception_interact(node=item, call=call, report=report)
+    if deferred_reraise is not None:
+        raise deferred_reraise
     return report
+
+
+def _first_leaf_exception(exc: BaseException) -> BaseException:
+    while isinstance(exc, BaseExceptionGroup):
+        exc = exc.exceptions[0]
+    return exc
 
 
 def get_reraise_exceptions(config: Config) -> tuple[type[BaseException], ...]:
@@ -385,8 +401,13 @@ class CallInfo(Generic[TResult]):
             result: TResult | None = func()
         except BaseException:
             excinfo = ExceptionInfo.from_current()
-            if reraise is not None and isinstance(excinfo.value, reraise):
-                raise
+            if reraise is not None:
+                if isinstance(excinfo.value, reraise):
+                    raise
+                if isinstance(excinfo.value, BaseExceptionGroup):
+                    matched, rest = excinfo.value.split(reraise)
+                    if matched is not None and rest is None:
+                        raise _first_leaf_exception(matched) from excinfo.value
             result = None
         return cls(
             result=result,
