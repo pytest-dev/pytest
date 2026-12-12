@@ -25,6 +25,7 @@ from _pytest import timing
 from _pytest._code.code import ExceptionChainRepr
 from _pytest._code.code import ExceptionInfo
 from _pytest._code.code import TerminalRepr
+from _pytest.compat import ascii_escaped
 from _pytest.config.argparsing import Parser
 from _pytest.deprecated import check_ispytest
 from _pytest.nodes import Collector
@@ -212,9 +213,12 @@ def _update_current_test_var(
         value = f"{item.nodeid} ({when})"
         # don't allow null bytes on environment variables (see #2644, #2957)
         value = value.replace("\x00", "(null)")
-        os.environ[var_name] = value
+        try:
+            os.environ[var_name] = value
+        except UnicodeEncodeError:
+            os.environ[var_name] = ascii_escaped(value)
     else:
-        os.environ.pop(var_name)
+        os.environ.pop(var_name, None)
 
 
 def pytest_report_teststatus(report: BaseReport) -> tuple[str, str, str] | None:
