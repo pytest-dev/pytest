@@ -240,6 +240,28 @@ def test_skip_mixed_with_pass(pytester: pytest.Pytester) -> None:
     )
 
 
+def test_skip_mixed_with_xfail(pytester: pytest.Pytester) -> None:
+    # A test with skipped and xfailed subtests still passes: an xfail means
+    # the subtest ran, so the test is not reported as skipped (#15595).
+    pytester.makepyfile(
+        """
+        import pytest
+        def test_foo(subtests):
+            with subtests.test("skip"):
+                pytest.skip("skip subtest")
+            with subtests.test("xfail"):
+                pytest.xfail("xfail subtest")
+        """
+    )
+    result = pytester.runpytest("-ra")
+    result.stdout.fnmatch_lines(
+        [
+            "test_*.py . * [[]100%[]]",
+            "* 1 passed in *",
+        ]
+    )
+
+
 def test_xfail(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("COLUMNS", "120")
     pytester.makepyfile(

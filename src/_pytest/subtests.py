@@ -270,7 +270,8 @@ class _SubTestContextManager:
                 sub_report.longrepr, tuple
             ):
                 counts.first_skip_longrepr = sub_report.longrepr
-        elif sub_report.passed:
+        else:
+            # The only remaining outcome is passed.
             counts.passed += 1
 
         with self.suspend_capture_ctx():
