@@ -765,6 +765,11 @@ class FixtureRequest(abc.ABC):
             callspec = None
         if callspec is not None and argname in callspec.params:
             param = callspec.params[argname]
+            if param is NOTSET:
+                fail(
+                    f"got empty parameter set for {argname!r}, nothing to run",
+                    pytrace=False,
+                )
             param_index = callspec.indices[argname]
             # The parametrize invocation scope overrides the fixture's scope.
             scope = callspec._arg2scope[argname]
