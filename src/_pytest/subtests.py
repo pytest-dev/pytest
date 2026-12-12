@@ -258,9 +258,21 @@ class _SubTestContextManager:
             captured_logs=self._captured_logs,
         )
 
+        counts = self.config.stash[subtest_counts_key][self.request.node.id]
         if sub_report.failed:
-            failed_subtests = self.config.stash[failed_subtests_key]
-            failed_subtests[self.request.node.id] += 1
+            counts.failed += 1
+            self.config.stash[failed_subtests_key][self.request.node.id] += 1
+        elif hasattr(sub_report, "wasxfail"):
+            counts.xfailed += 1
+        elif sub_report.skipped:
+            counts.skipped += 1
+            if counts.first_skip_longrepr is None and isinstance(
+                sub_report.longrepr, tuple
+            ):
+                counts.first_skip_longrepr = sub_report.longrepr
+        else:
+            # The only remaining outcome is passed.
+            counts.passed += 1
 
         with self.suspend_capture_ctx():
             self.ihook.pytest_runtest_logreport(report=sub_report)
@@ -348,12 +360,32 @@ def pytest_report_from_serializable(data: dict[str, Any]) -> SubtestReport | Non
     return None
 
 
-# Dict of NodeId -> number of failed subtests.
-# Used to fail top-level tests that passed but contain failed subtests.
+@dataclasses.dataclass
+class _SubtestCounts:
+    """Outcome counts of the subtests of a single top-level test."""
+
+    passed: int = 0
+    failed: int = 0
+    skipped: int = 0
+    xfailed: int = 0
+    # Longrepr (path, lineno, reason) of the first skipped subtest, reused
+    # as the top-level report's longrepr when the test is reported skipped.
+    first_skip_longrepr: tuple[str, int, str] | None = None
+
+
+# Dict of NodeId -> subtest outcome counts.
+# Used to fail top-level tests that passed but contain failed subtests, and
+# to skip top-level tests whose subtests all skipped.
+subtest_counts_key = StashKey[defaultdict[NodeId, _SubtestCounts]]()
+
+# Dict of NodeId -> number of failed subtests. Kept for backwards
+# compatibility: external plugins (for example pytest-rerunfailures) import
+# this key and read the counts from the stash.
 failed_subtests_key = StashKey[defaultdict[NodeId, int]]()
 
 
 def pytest_configure(config: Config) -> None:
+    config.stash[subtest_counts_key] = defaultdict(_SubtestCounts)
     config.stash[failed_subtests_key] = defaultdict(int)
 
 
@@ -395,11 +427,27 @@ def pytest_report_teststatus(
             return outcome, "-", f"SUBSKIPPED{description}"
 
     else:
-        failed_subtests_count = config.stash[failed_subtests_key][report.id]
+        counts = config.stash[subtest_counts_key][report.id]
         # Top-level test, fail if it contains failed subtests and it has passed.
-        if report.passed and failed_subtests_count > 0:
+        if report.passed and counts.failed > 0:
             report.outcome = "failed"
-            suffix = "s" if failed_subtests_count > 1 else ""
-            report.longrepr = f"contains {failed_subtests_count} failed subtest{suffix}"
+            suffix = "s" if counts.failed > 1 else ""
+            report.longrepr = f"contains {counts.failed} failed subtest{suffix}"
+        elif (
+            report.passed
+            and counts.skipped > 0
+            and counts.passed == 0
+            and counts.xfailed == 0
+        ):
+            # All subtests skipped and none passed: the test did not actually
+            # run anything, so report it as skipped rather than passed
+            # (#15595). Reuse the first skipped subtest's longrepr so the
+            # skip reason and location are shown in the summary.
+            report.outcome = "skipped"
+            if counts.first_skip_longrepr is not None:
+                report.longrepr = counts.first_skip_longrepr
+            else:  # pragma: no cover
+                path, lineno, _ = report.location
+                report.longrepr = (path, lineno or 0, "all subtests skipped")
 
     return None
