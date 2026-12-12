@@ -1,0 +1,1 @@
+Fixed node IDs losing their project-root-relative path when ``--rootdir`` points to a symlinked directory.
