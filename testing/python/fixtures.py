@@ -2182,6 +2182,50 @@ class TestFixtureManagerParseFactories:
         reprec = pytester.inline_run()
         reprec.assertoutcome(passed=2)
 
+    def test_package_fixture_defined_in_module(self, pytester: Pytester) -> None:
+        """A module-local fixture lives until its package ends (#10993)."""
+        pytester.makepyfile(
+            **{
+                "pkg/__init__.py": "",
+                "pkg/conftest.py": """
+                    import pytest
+
+                    @pytest.fixture(scope="package")
+                    def events(request):
+                        assert request.node.name == "pkg"
+                        return []
+                """,
+                "pkg/sub/__init__.py": "",
+                "pkg/sub/test_first.py": """
+                    import pytest
+
+                    @pytest.fixture(scope="package")
+                    def resource(request, events):
+                        events.append("setup")
+                        yield request.node
+                        events.append("teardown")
+
+                    def test_first(resource):
+                        assert isinstance(resource, pytest.Package)
+                        assert resource.name == "sub"
+                """,
+                "pkg/sub/test_second.py": """
+                    import pytest
+
+                    def test_second(events, request):
+                        assert events == ["setup"]
+                        with pytest.raises(pytest.FixtureLookupError):
+                            request.getfixturevalue("resource")
+                """,
+                "pkg/test_last.py": """
+                    def test_last(events):
+                        assert events == ["setup", "teardown"]
+                """,
+            }
+        )
+        result = pytester.runpytest("pkg/sub", "pkg/test_last.py")
+        result.assert_outcomes(passed=3)
+
     def test_collect_custom_items(self, pytester: Pytester) -> None:
         pytester.copy_example("fixtures/custom_item")
         result = pytester.runpytest("foo")
