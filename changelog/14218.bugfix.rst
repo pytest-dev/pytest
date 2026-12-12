@@ -1,0 +1,1 @@
+Restore matching file path fragments containing a forward slash in :option:`-k` expressions.

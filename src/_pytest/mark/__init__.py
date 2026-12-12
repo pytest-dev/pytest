@@ -171,15 +171,17 @@ class KeywordMatcher:
     parents: their node names, the names of the markers in scope, the
     attributes assigned to the test function, and the
     :attr:`~_pytest.nodes.Node.extra_keyword_matches` sets.
+    Terms containing ``/`` can also match the file path from the node ID.
 
     Note that these names are collected independently of
     :attr:`Node.keywords <_pytest.nodes.Node.keywords>`; writing into that
     mapping does not affect ``-k``.
     """
 
-    __slots__ = ("_names",)
+    __slots__ = ("_names", "_path")
 
     _names: AbstractSet[str]
+    _path: str
 
     @classmethod
     def from_item(cls, item: Item) -> KeywordMatcher:
@@ -216,12 +218,14 @@ class KeywordMatcher:
         # Add the markers to the keywords as we no longer handle them correctly.
         mapped_names.update(mark.name for mark in item.iter_markers())
 
-        return cls(mapped_names)
+        return cls(mapped_names, item.id.path)
 
     def __call__(self, subname: str, /, **kwargs: str | int | bool | None) -> bool:
         if kwargs:
             raise UsageError("Keyword expressions do not support call parameters.")
         subname = subname.lower()
+        if "/" in subname and subname in self._path.lower():
+            return True
         return any(subname in name.lower() for name in self._names)
 
 
