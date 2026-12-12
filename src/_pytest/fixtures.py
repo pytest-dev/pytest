@@ -2532,7 +2532,15 @@ def _showfixtures_main(config: Config, session: Session) -> None:
 
     fm = session._fixturemanager
     available = []
+    seen: set[tuple[str, str]] = set()
     for fixturedef in fm._get_all_fixture_defs():
+        loc = getlocation(fixturedef.func, invocation_dir)
+        # The same fixture function can be registered at several equally deep
+        # nodes (for example when test modules import a fixture from a
+        # conftest). It is still one fixture, so only show it once.
+        if (fixturedef.argname, loc) in seen:
+            continue
+        seen.add((fixturedef.argname, loc))
         available.append(
             (
                 len(fixturedef.baseid),
@@ -2542,7 +2550,9 @@ def _showfixtures_main(config: Config, session: Session) -> None:
                 fixturedef,
             )
         )
-    available.sort()
+    # FixtureDef is not orderable, and the tuple above only needs the first
+    # four fields for a deterministic order.
+    available.sort(key=lambda entry: entry[:4])
 
     currentmodule = None
     for baseid, module, prettypath, argname, fixturedef in available:
