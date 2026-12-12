@@ -1,0 +1,1 @@
+When running with ``-qq``, pytest no longer prints per-test progress characters (``.``, ``F``, ...) nor the progress percentage, so a fully passing run now produces no output at all. Only failure details are reported.
