@@ -787,6 +787,43 @@ class TestApprox:
         assert actual == approx(list(expected), rel=5e-7, abs=0)
         assert actual != approx(list(expected), rel=5e-8, abs=0)
 
+    def test_sequence_expected_numpy_integer_array(self, assert_approx_raises_regex):
+        """Numpy scalars are unboxed before computing differences (#15314).
+
+        Subtracting a numpy integer scalar from a Python number keeps the
+        numpy dtype, so the difference wraps around for small integer dtypes
+        (and raises ``RuntimeWarning``, which is an error in this suite).
+        """
+        np = pytest.importorskip("numpy")
+
+        # uint8: 255 - 0 must not wrap around to 1.
+        assert_approx_raises_regex(
+            np.array([255], dtype=np.uint8),
+            [0],
+            [
+                r"",
+                r"  comparison failed. Mismatched elements: 1 / 1:",
+                r"  Max absolute difference: 255\s*",
+                r"  Max relative difference: 1\.0\s*",
+                r"  Index \| Obtained\s+\| Expected",
+                rf"\s*0\s*\| 255\s*\| 0 ± {SOME_TOLERANCE}",
+            ],
+        )
+
+        # int8: 127 - (-128) must be 255, not -1.
+        assert_approx_raises_regex(
+            np.array([-128], dtype=np.int8),
+            [127],
+            [
+                r"",
+                r"  comparison failed. Mismatched elements: 1 / 1:",
+                r"  Max absolute difference: 255\s*",
+                r"  Max relative difference: 1\.9921875\s*",
+                r"  Index \| Obtained\s+\| Expected",
+                rf"\s*0\s*\| -128\s*\| 127 ± {SOME_TOLERANCE}",
+            ],
+        )
+
     def test_numpy_tolerance_args(self):
         """
         Check that numpy rel/abs args are handled correctly

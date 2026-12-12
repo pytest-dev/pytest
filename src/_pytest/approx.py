@@ -430,6 +430,10 @@ class ApproxSequenceLike(Approx[Sequence[Any]]):
         for i, (approx_value, other_value) in enumerate(
             zip(approx_side_as_map, other_side, strict=True)
         ):
+            # Unbox numpy scalars before doing arithmetic: subtracting a
+            # numpy integer scalar from a Python number keeps the numpy
+            # dtype, so e.g. ``0 - np.uint8(255)`` wraps around (#15314).
+            other_value = _unbox_numpy_scalar(other_value)
             if approx_value != other_value:
                 try:
                     abs_diff = abs(approx_value.expected - other_value)
@@ -476,7 +480,14 @@ class ApproxSequenceLike(Approx[Sequence[Any]]):
         return super().__eq__(actual)
 
     def _yield_comparisons(self, actual):
-        return zip(actual, self.expected, strict=True)
+        # ``actual`` may be a numpy array, whose elements are numpy scalars.
+        # Comparing those against a Python number does arithmetic in the
+        # array's dtype, which overflows for small integer dtypes (#15314).
+        return zip(
+            (_unbox_numpy_scalar(value) for value in actual),
+            self.expected,
+            strict=True,
+        )
 
 
 class ApproxScalar(Approx[ExpectedT]):
