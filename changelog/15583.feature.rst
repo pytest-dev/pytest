@@ -1,0 +1,1 @@
+``pytest.xfail`` now accepts ``pytrace`` parameter. Example: ``pytest.xfail(reason="reason", pytrace=False)``
