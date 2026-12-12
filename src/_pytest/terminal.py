@@ -36,6 +36,7 @@ from _pytest import nodes
 from _pytest import timing
 from _pytest._code import ExceptionInfo
 from _pytest._code.code import ExceptionRepr
+from _pytest._final import runtime_final
 from _pytest._io import TerminalWriter
 from _pytest._io.wcwidth import wcswidth
 import _pytest._version
@@ -385,6 +386,7 @@ class WarningReport:
 
 
 @final
+@runtime_final
 class TerminalReporter:
     def __init__(self, config: Config, file: TextIO | None = None) -> None:
         import _pytest.config
