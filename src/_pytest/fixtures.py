@@ -1262,7 +1262,9 @@ class FixtureDef(Generic[FixtureValue]):
             try:
                 # Attempt to make a normal == check: this might fail for objects
                 # which do not implement the standard comparison (like numpy arrays -- #6497).
-                cache_hit = bool(request_cache_key == cache_key)
+                cache_hit = request_cache_key is cache_key or bool(
+                    request_cache_key == cache_key
+                )
             except (ValueError, RuntimeError):
                 # If the comparison raises, use 'is' as fallback.
                 cache_hit = request_cache_key is cache_key
