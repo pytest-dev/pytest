@@ -154,10 +154,10 @@ def _windowsconsoleio_workaround(stream: TextIO) -> None:
     sys.stderr = _reopen_stdio(sys.stderr, "wb")
 
 
-def _has_stale_logging_stream_handler(
+def _find_stale_logging_stream_handlers(
     old_stdout: TextIO,
     old_stderr: TextIO,
-) -> bool:
+) -> list[str]:
     loggers = [logging.getLogger()]
     loggers.extend(
         logger
@@ -165,13 +165,26 @@ def _has_stale_logging_stream_handler(
         if isinstance(logger, logging.Logger)
     )
 
+    stale_handlers = []
     for logger in loggers:
         for handler in logger.handlers:
-            if isinstance(handler, logging.StreamHandler):
-                if handler.stream is old_stdout or handler.stream is old_stderr:
-                    return True
+            if not isinstance(handler, logging.StreamHandler):
+                continue
 
-    return False
+            if handler.stream is old_stdout and sys.stdout is not old_stdout:
+                stream_name = "sys.stdout"
+            elif handler.stream is old_stderr and sys.stderr is not old_stderr:
+                stream_name = "sys.stderr"
+            else:
+                continue
+
+            handler_type = f"{type(handler).__module__}.{type(handler).__qualname__}"
+            stale_handlers.append(
+                f"logger {logger.name!r}, handler {handler_type} "
+                f"(name={handler.name!r}), stream {stream_name}"
+            )
+
+    return stale_handlers
 
 
 def _warn_if_stale_logging_streams(
@@ -179,17 +192,23 @@ def _warn_if_stale_logging_streams(
     old_stdout: TextIO,
     old_stderr: TextIO,
 ) -> None:
-    if (
-        sys.stdout is not old_stdout or sys.stderr is not old_stderr
-    ) and _has_stale_logging_stream_handler(old_stdout, old_stderr):
-        config.issue_config_time_warning(
-            PytestWarning(
-                "A logging handler is holding a reference to a standard stream "
-                "that pytest replaced while setting up fd capture on Windows. "
-                "Logging through this handler may fail with an invalid handle error."
-            ),
-            stacklevel=2,
-        )
+    stale_handlers = _find_stale_logging_stream_handlers(old_stdout, old_stderr)
+    if not stale_handlers:
+        return
+
+    config.issue_config_time_warning(
+        PytestWarning(
+            "Logging handlers still reference standard streams that pytest "
+            "replaced while setting up fd capture on Windows: "
+            + "; ".join(stale_handlers)
+            + ". Logging through these handlers may fail with an invalid "
+            "handle error. Configure logging after pytest has started, "
+            "update each affected handler with handler.setStream(sys.stdout) "
+            "or handler.setStream(sys.stderr), as appropriate, "
+            "or run pytest with --capture=sys."
+        ),
+        stacklevel=2,
+    )
 
 
 @hookimpl(wrapper=True)
