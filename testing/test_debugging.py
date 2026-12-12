@@ -780,7 +780,6 @@ class TestPDB:
         before = child.before.decode("utf8")
         assert ">>> PDB continue " not in before
 
-        child.sendline("c")
         child.expect("=== SET_TRACE_4 ===")
         before = child.before.decode("utf8")
         assert "\r\nLEAVING RECURSIVE DEBUGGER\r\n" in before
