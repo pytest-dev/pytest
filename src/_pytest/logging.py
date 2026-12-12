@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from collections.abc import Set as AbstractSet
 from contextlib import contextmanager
 from contextlib import nullcontext
+from copy import copy
 from datetime import datetime
 from datetime import timedelta
 from datetime import timezone
@@ -918,6 +919,32 @@ class _FileHandler(logging.FileHandler):
         pass
 
 
+class _DirectLiveLoggingStream:
+    """Experimental stream that bypasses output capture using a saved descriptor."""
+
+    def __init__(self, reporter: TerminalReporter) -> None:
+        original = reporter._tw._file
+        self.writer = copy(reporter._tw)
+        self.output = os.fdopen(
+            os.dup(original.fileno()),
+            "w",
+            buffering=1,
+            encoding=original.encoding,
+            errors=original.errors,
+        )
+        self.writer._file = self.output
+        reporter.config.add_cleanup(self.output.close)
+
+    def write(self, content: str, **kwargs: bool) -> None:
+        self.writer.write(content, **kwargs)
+
+    def section(self, title: str, sep: str = "=", **kwargs: bool) -> None:
+        self.writer.sep(sep, title, **kwargs)
+
+    def flush(self) -> None:
+        self.writer.flush()
+
+
 class _LiveLoggingStreamHandler(logging_StreamHandler):
     """A logging StreamHandler used by the live logging feature: it will
     write a newline before the first log message in each test.
@@ -938,6 +965,13 @@ class _LiveLoggingStreamHandler(logging_StreamHandler):
     ) -> None:
         super().__init__(stream=terminal_reporter)  # type: ignore[arg-type]
         self.capture_manager = capture_manager
+        try:
+            self.stream = _DirectLiveLoggingStream(terminal_reporter)  # type: ignore[assignment]
+        except (AttributeError, OSError, ValueError):
+            # Non-file-backed terminal streams retain existing behavior.
+            pass
+        else:
+            self.capture_manager = None
         self.reset()
         self.set_when(None)
         self._test_outcome_written = False
