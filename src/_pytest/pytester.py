@@ -1374,13 +1374,18 @@ class Pytester:
         Calls :py:class:`subprocess.Popen` making sure the current working
         directory is in ``PYTHONPATH``.
 
+        If an ``env`` keyword argument is passed, it is used as given and no
+        default environment is built, so the current working directory is not
+        added to ``PYTHONPATH`` automatically.
+
         You probably want to use :py:meth:`run` instead.
         """
-        env = os.environ.copy()
-        env["PYTHONPATH"] = os.pathsep.join(
-            filter(None, [os.getcwd(), env.get("PYTHONPATH", "")])
-        )
-        kw["env"] = env
+        if "env" not in kw:
+            env = os.environ.copy()
+            env["PYTHONPATH"] = os.pathsep.join(
+                filter(None, [os.getcwd(), env.get("PYTHONPATH", "")])
+            )
+            kw["env"] = env
 
         if stdin is self.CLOSE_STDIN:
             kw["stdin"] = subprocess.PIPE
