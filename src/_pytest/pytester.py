@@ -723,6 +723,9 @@ class Pytester:
         mp.setenv("USERPROFILE", tmphome)
         # Do not use colors for inner runs by default.
         mp.setenv("PY_COLORS", "0")
+        # Use UTF-8 mode for Python subprocesses before it becomes the default.
+        if sys.version_info < (3, 15) and "PYTHONUTF8" not in os.environ:
+            mp.setenv("PYTHONUTF8", "1")
 
     @property
     def path(self) -> Path:
