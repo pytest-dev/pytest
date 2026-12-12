@@ -370,3 +370,21 @@ def test_very_long_cmdline_arg(pytester: Pytester) -> None:
     )
     result = pytester.runpytest("--long-list", ",".join(["helloworld"] * 100_000))
     result.stdout.fnmatch_lines("* 1 passed *")
+
+
+def test_cmdline_main_systemexit_warning() -> None:
+    """Warn when a plugin raises SystemExit in pytest_cmdline_main (#8986)."""
+
+    class Plugin:
+        def pytest_cmdline_main(self) -> int:
+            raise SystemExit(2)
+
+    with (
+        pytest.warns(
+            pytest.PytestConfigWarning,
+            match="A plugin raised SystemExit in pytest_cmdline_main",
+        ),
+        pytest.raises(SystemExit) as excinfo,
+    ):
+        pytest.main([], plugins=[Plugin()])
+    assert excinfo.value.code == 2
