@@ -721,8 +721,13 @@ Initialization hooks called for plugins and ``conftest.py`` files.
 .. hook:: pytest_plugin_registered
 .. autofunction:: pytest_plugin_registered
 
+.. _`collection-hooks`:
+
 Collection hooks
 ~~~~~~~~~~~~~~~~
+
+Hooks that report collection events, such as :hook:`pytest_collectstart` and
+:hook:`pytest_itemcollected`, are listed under :ref:`reporting-hooks`.
 
 ``pytest`` calls the following hooks for collecting files and directories:
 
@@ -800,8 +805,15 @@ into interactive debugging when a test failure occurs.
 .. hook:: pytest_pyfunc_call
 .. autofunction:: pytest_pyfunc_call
 
+.. _`reporting-hooks`:
+
 Reporting hooks
 ~~~~~~~~~~~~~~~
+
+These hooks let plugins handle collection events, generate or transform reports,
+and customize reporting output; most hooks that drive collection are listed under
+:ref:`collection-hooks`, but :hook:`pytest_make_collect_report` runs a collector
+and creates its report.
 
 Session related reporting hooks:
 
