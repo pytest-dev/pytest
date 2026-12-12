@@ -826,6 +826,20 @@ def test_parse_summary_line_always_plural() -> None:
     }
 
 
+def test_parse_summary_line_subtests() -> None:
+    """Subtest counts are parsed under their full two-word names (#13986)."""
+    lines = [
+        "======= 1 failed, 2 subtests passed, 1 subtests failed, "
+        "1 subtests skipped in 0.13s ====",
+    ]
+    assert pytester_mod.RunResult.parse_summary_nouns(lines) == {
+        "failed": 1,
+        "subtests passed": 2,
+        "subtests failed": 1,
+        "subtests skipped": 1,
+    }
+
+
 def test_makefile_joins_absolute_path(pytester: Pytester) -> None:
     absfile = pytester.path / "absfile"
     p1 = pytester.makepyfile(**{str(absfile): ""})
