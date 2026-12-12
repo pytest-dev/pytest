@@ -23,6 +23,7 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import site
 import subprocess
 import sys
 import traceback
@@ -719,6 +720,12 @@ class Pytester:
         mp.delenv("PYTEST_ADDOPTS", raising=False)
         # Ensure no user config is used.
         tmphome = str(self.path)
+        if (
+            site.ENABLE_USER_SITE
+            and site.getusersitepackages() in sys.path
+            and not os.environ.get("PYTHONUSERBASE")
+        ):
+            mp.setenv("PYTHONUSERBASE", site.getuserbase())
         mp.setenv("HOME", tmphome)
         mp.setenv("USERPROFILE", tmphome)
         # Do not use colors for inner runs by default.
