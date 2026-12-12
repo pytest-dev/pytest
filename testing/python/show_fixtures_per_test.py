@@ -184,6 +184,95 @@ def test_doctest_items(pytester: Pytester) -> None:
     result.stdout.fnmatch_lines(["*collected 2 items*"])
 
 
+def test_doctest_items_with_fixtures(pytester: Pytester) -> None:
+    """Doctest items that use fixtures should not crash --fixtures-per-test (#15051)."""
+    pytester.makeconftest(
+        """
+        import pytest
+
+        @pytest.fixture(autouse=True)
+        def sample_fixture():
+            \"\"\"Sample fixture docstring.\"\"\"
+            return 42
+        """
+    )
+    pytester.makepyfile(
+        test_mod='''
+        def foo():
+            """
+            >>> 1 + 1
+            2
+            """
+        '''
+    )
+    pytester.maketxtfile(
+        test_doc="""
+        >>> 1 + 1
+        2
+        """
+    )
+    result = pytester.runpytest(
+        "--fixtures-per-test", "--doctest-modules", "--doctest-glob=*.txt", "-v"
+    )
+    assert result.ret == 0
+    result.stdout.fnmatch_lines(
+        [
+            "*fixtures used by test_doc.txt*",
+            "*(test_doc.txt:1)*",
+            "*sample_fixture -- conftest.py:3*",
+            "*Sample fixture docstring.*",
+            "*fixtures used by test_mod.foo*",
+            "*(test_mod.py:2)*",
+            "*sample_fixture -- conftest.py:3*",
+        ]
+    )
+
+
+def test_custom_item_without_function_and_lineno(pytester: Pytester) -> None:
+    """Custom items without .function or lineno fall back to relative path (#15051)."""
+    pytester.makeconftest(
+        """
+        import pytest
+
+        @pytest.fixture(autouse=True)
+        def custom_fix():
+            \"\"\"Custom fixture docstring.\"\"\"
+            return "ok"
+
+        class CustomItem(pytest.Item):
+            def __init__(self, name, parent):
+                super().__init__(name, parent)
+                fm = self.session._fixturemanager
+                self._fixtureinfo = fm.getfixtureinfo(node=self, func=None, cls=None)
+
+            def runtest(self):
+                pass
+
+            def reportinfo(self):
+                return self.path, None, self.name
+
+        class CustomFile(pytest.File):
+            def collect(self):
+                yield CustomItem.from_parent(self, name="custom_item")
+
+        def pytest_collect_file(file_path, parent):
+            if file_path.suffix == ".custom":
+                return CustomFile.from_parent(parent, path=file_path)
+        """
+    )
+    pytester.makefile(".custom", example="")
+    result = pytester.runpytest("--fixtures-per-test")
+    assert result.ret == 0
+    result.stdout.fnmatch_lines(
+        [
+            "*fixtures used by custom_item*",
+            "*(example.custom)*",
+            "*custom_fix -- conftest.py:3*",
+            "*Custom fixture docstring.*",
+        ]
+    )
+
+
 def test_multiline_docstring_in_module(pytester: Pytester) -> None:
     p = pytester.makepyfile(
         '''
