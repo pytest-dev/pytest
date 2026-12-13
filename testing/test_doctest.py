@@ -1874,3 +1874,180 @@ def test_is_setup_py_different_encoding(tmp_path: Path, mod: str) -> None:
 def test_is_main_py(tmp_path: Path, name: str, expected: bool) -> None:
     dunder_main = tmp_path.joinpath(name)
     assert _is_main_py(dunder_main) == expected
+
+
+@pytest.mark.filterwarnings("default")
+class TestDoctestWarnings:
+    def test_show_warnings_inline_flag(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            test_mod="""
+            import warnings
+
+            def old_api():
+                '''
+                >>> old_api()  # doctest: +SHOW_WARNINGS
+                DeprecationWarning: use new_api() instead
+                42
+                >>> old_api()
+                42
+                '''
+                warnings.warn("use new_api() instead", DeprecationWarning)
+                return 42
+
+            def multi():
+                '''
+                >>> multi()  # doctest: +SHOW_WARNINGS
+                UserWarning: first
+                DeprecationWarning: second
+                'ok'
+                '''
+                warnings.warn("first", UserWarning)
+                warnings.warn("second", DeprecationWarning)
+                return "ok"
+            """
+        )
+        result = pytester.runpytest("--doctest-modules")
+        result.assert_outcomes(passed=2, warnings=4)
+        result.stdout.fnmatch_lines(
+            [
+                "*warnings summary*",
+                "*UserWarning: first*",
+                "*DeprecationWarning: second*",
+                "*DeprecationWarning: use new_api() instead*",
+            ]
+        )
+
+    def test_show_warnings_ini_and_disable(self, pytester: Pytester) -> None:
+        pytester.makeini(
+            """
+            [pytest]
+            doctest_optionflags = SHOW_WARNINGS
+            """
+        )
+        pytester.maketxtfile(
+            test_doc="""
+            >>> import warnings
+            >>> def f(msg):
+            ...     warnings.warn(msg, UserWarning)
+            ...     return 1
+            >>> f("first")
+            UserWarning: first
+            1
+            >>> f("second")  # doctest: -SHOW_WARNINGS
+            1
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=1, warnings=2)
+
+    def test_show_warnings_respects_filters_and_catch_warnings(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.maketxtfile(
+            test_doc="""
+            >>> import warnings
+            >>> warnings.warn("ignored", UserWarning)  # doctest: +SHOW_WARNINGS
+            >>> with warnings.catch_warnings(record=True) as rec:  # doctest: +SHOW_WARNINGS
+            ...     warnings.simplefilter("always")
+            ...     warnings.warn("caught", DeprecationWarning)
+            >>> len(rec)
+            1
+            """
+        )
+        result = pytester.runpytest("-W", "ignore::UserWarning")
+        result.assert_outcomes(passed=1, warnings=0)
+
+    def test_stderr_redirect_stdlib_parity(self, pytester: Pytester) -> None:
+        pytester.maketxtfile(
+            test_doc="""
+            >>> import contextlib, io, sys, warnings
+            >>> buf = io.StringIO()
+            >>> with contextlib.redirect_stderr(buf):
+            ...     warnings.warn("buffered", UserWarning)
+            >>> buf.getvalue().count("UserWarning: buffered")
+            1
+            >>> orig_stderr = sys.stderr
+            >>> sys.stderr = sys.stdout
+            >>> class Foo:
+            ...     def __init__(self):
+            ...         warnings.warn("Testing", UserWarning)
+            >>> foo = Foo()  # doctest: +ELLIPSIS
+            <doctest ...>:3: UserWarning: Testing
+              ...
+            >>> sys.stderr = orig_stderr
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=1, warnings=2)
+        result.stdout.fnmatch_lines(
+            [
+                "*warnings summary*",
+                "*UserWarning: buffered*",
+                "*UserWarning: Testing*",
+            ]
+        )
+
+    def test_no_stderr_redirect_leaves_stderr_unchanged(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.maketxtfile(
+            test_doc="""
+            >>> import warnings
+            >>> warnings.warn("quiet", UserWarning)
+            >>> 1 + 1
+            3
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(failed=1, warnings=1)
+        assert "Captured stderr call" not in result.stdout.str()
+
+    def test_no_warnings_plugin_no_duplicates(self, pytester: Pytester) -> None:
+        pytester.maketxtfile(
+            test_doc="""
+            >>> import contextlib, io, sys, warnings
+            >>> buf = io.StringIO()
+            >>> with contextlib.redirect_stderr(buf):
+            ...     warnings.warn("once", UserWarning)
+            >>> buf.getvalue().count("UserWarning: once")
+            1
+            >>> orig_stderr = sys.stderr
+            >>> sys.stderr = sys.stdout
+            >>> warnings.warn("redirected", UserWarning)  # doctest: +ELLIPSIS
+            <doctest ...>:1: UserWarning: redirected
+              ...
+            >>> sys.stderr = orig_stderr
+            >>> def emit():
+            ...     warnings.warn("shown", UserWarning)
+            ...     return 7
+            >>> emit()  # doctest: +SHOW_WARNINGS
+            UserWarning: shown
+            7
+            """
+        )
+        result = pytester.runpytest_subprocess("-p", "no:warnings")
+        result.assert_outcomes(passed=1)
+
+    def test_regular_test_unaffected_after_doctest(self, pytester: Pytester) -> None:
+        pytester.maketxtfile(
+            test_doc="""
+            >>> import warnings
+            >>> warnings.warn("from doctest", UserWarning)  # doctest: +SHOW_WARNINGS
+            UserWarning: from doctest
+            """
+        )
+        pytester.makepyfile(
+            test_regular="""
+            import contextlib
+            import io
+            import warnings
+
+            def test_regular_warnings_still_captured():
+                buf = io.StringIO()
+                with contextlib.redirect_stderr(buf):
+                    warnings.warn("from test", UserWarning)
+                assert buf.getvalue() == ""
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=2, warnings=2)

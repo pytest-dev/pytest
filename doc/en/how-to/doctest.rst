@@ -169,6 +169,27 @@ pytest also introduces new options:
 
   .. versionadded:: 5.1
 
+* ``SHOW_WARNINGS``: when enabled, warnings emitted while running a doctest
+  example are written to the example's output as ``Category: message``
+  (without file path or line number), while still being recorded for pytest's
+  warnings summary::
+
+      >>> old_api()  # doctest: +SHOW_WARNINGS
+      DeprecationWarning: use new_api() instead
+      42
+
+  ``SHOW_WARNINGS`` can also be enabled globally via :confval:`doctest_optionflags`.
+  Like ``ALLOW_UNICODE``, ``ALLOW_BYTES``, and ``NUMBER``, ``SHOW_WARNINGS`` is
+  a pytest-specific flag and is not recognized by ``python -m doctest``.
+
+  For doctests that must also pass under plain ``python -m doctest``,
+  redirecting ``sys.stderr`` (for example ``sys.stderr = sys.stdout``) writes
+  the standard formatted warning text to the redirected stream while still
+  recording the warning for pytest's warnings summary (or you can disable
+  pytest's warnings capture with ``-p no:warnings``).
+
+  .. versionadded:: 10.0
+
 
 Continue on failure
 -------------------

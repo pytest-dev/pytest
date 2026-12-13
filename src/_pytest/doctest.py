@@ -19,6 +19,7 @@ import sys
 import traceback
 import types
 from typing import Any
+from typing import TextIO
 from typing import TYPE_CHECKING
 import warnings
 
@@ -298,10 +299,12 @@ class DoctestItem(Item):
         self._disable_output_capturing_for_darwin()
         failures: list[doctest.DocTestFailure] = []
         optionflags = self.runner.optionflags
+        warnings_captured = self.config.pluginmanager.has_plugin("warnings")
         try:
-            # Type ignored because we change the type of `out` from what
-            # doctest expects.
-            self.runner.run(self.dtest, out=failures)  # type: ignore[arg-type]
+            with _doctest_warnings(self.runner, warnings_captured=warnings_captured):
+                # Type ignored because we change the type of `out` from what
+                # doctest expects.
+                self.runner.run(self.dtest, out=failures)  # type: ignore[arg-type]
         finally:
             # Our runner can raise before doctest restores its option flags.
             self.runner.optionflags = optionflags
@@ -401,6 +404,7 @@ def _get_flag_lookup() -> dict[str, int]:
         ALLOW_UNICODE=_get_allow_unicode_flag(),
         ALLOW_BYTES=_get_allow_bytes_flag(),
         NUMBER=_get_number_flag(),
+        SHOW_WARNINGS=_get_show_warnings_flag(),
     )
 
 
@@ -471,6 +475,58 @@ def _is_mocked(obj: object) -> bool:
         safe_getattr(obj, "pytest_mock_example_attribute_that_shouldnt_exist", None)
         is not None
     )
+
+
+@contextmanager
+def _doctest_warnings(
+    runner: doctest.DocTestRunner,
+    *,
+    warnings_captured: bool,
+) -> Generator[None]:
+    """Forward warnings to doctest output when ``SHOW_WARNINGS`` is enabled or
+    when a doctest redirects ``sys.stderr``.
+
+    Uses only the public ``warnings.showwarning`` hook so it stays compatible
+    across CPython versions (including context-aware warnings on 3.14t) while
+    delegating to the original handler so pytest still records warnings for
+    the summary.
+    """
+    show_warnings_flag = _get_show_warnings_flag()
+    orig_showwarning = warnings.showwarning
+    orig_stderr = sys.stderr
+
+    def showwarning(
+        message: Warning | str,
+        category: type[Warning],
+        filename: str,
+        lineno: int,
+        file: TextIO | None = None,
+        line: str | None = None,
+    ) -> None:
+        if file is None:
+            if runner.optionflags & show_warnings_flag:
+                if sys.stdout is not None:
+                    sys.stdout.write(f"{category.__name__}: {message}\n")
+                if warnings_captured or sys.stderr is not sys.stdout:
+                    orig_showwarning(message, category, filename, lineno, file, line)
+                return
+            if (
+                warnings_captured
+                and sys.stderr is not orig_stderr
+                and sys.stderr is not None
+            ):
+                text = warnings.formatwarning(message, category, filename, lineno, line)
+                try:
+                    sys.stderr.write(text)
+                except OSError:
+                    pass
+        orig_showwarning(message, category, filename, lineno, file, line)
+
+    warnings.showwarning = showwarning
+    try:
+        yield
+    finally:
+        warnings.showwarning = orig_showwarning
 
 
 @contextmanager
@@ -715,6 +771,13 @@ def _get_number_flag() -> int:
     import doctest
 
     return doctest.register_optionflag("NUMBER")
+
+
+def _get_show_warnings_flag() -> int:
+    """Register and return the SHOW_WARNINGS flag."""
+    import doctest
+
+    return doctest.register_optionflag("SHOW_WARNINGS")
 
 
 def _get_report_choice(key: str) -> int:
