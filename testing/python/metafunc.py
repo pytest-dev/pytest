@@ -2443,7 +2443,8 @@ class TestMarkersWithParametrization:
 
         result.stdout.fnmatch_lines(
             [
-                "*PytestWarning: *parametrization ID 'foo(bar)' contains characters that prevent selecting*"
+                "*PytestParametrizationWarning: *parametrization ID 'foo(bar)' "
+                "contains characters that prevent selecting*"
             ]
         )
         result.assert_outcomes(passed=1, warnings=1)
@@ -2651,3 +2652,80 @@ class TestHiddenParam:
             "test_func[x]",
             "test_func[y]",
         ]
+
+
+@pytest.mark.parametrize(
+    "parametrize_args",
+    [
+        '"x", [pytest.param(1, id="x=1")]',
+        '"x", [1], ids=["x=1"]',
+        '"x", [1], ids=lambda value: f"x={value}"',
+        '"x", [1]',
+    ],
+    ids=["pytest-param", "ids-list", "ids-callable", "id-hook"],
+)
+def test_custom_id_warning_location(
+    pytester: Pytester,
+    parametrize_args: str,
+) -> None:
+    pytester.makeconftest(
+        """
+        def pytest_make_parametrize_id(config, val):
+            return "x=1"
+        """
+    )
+    source = (
+        "import pytest\n"
+        "\n"
+        f"@pytest.mark.parametrize({parametrize_args})\n"
+        "def test_example(x):\n"
+        "    pass\n"
+    )
+    test_file = pytester.makepyfile(test_example=source)
+
+    result = pytester.inline_run("-W", "always::pytest.PytestParametrizationWarning")
+    result.assertoutcome(passed=1)
+
+    recorded_warnings = [
+        call.warning_message
+        for call in result.getcalls("pytest_warning_recorded")
+        if isinstance(
+            call.warning_message.message,
+            pytest.PytestParametrizationWarning,
+        )
+    ]
+    assert len(recorded_warnings) == 1
+    warning = recorded_warnings[0]
+    assert warning.filename == str(test_file)
+    assert warning.lineno == 3
+    assert "parametrization ID 'x=1'" in str(warning.message)
+
+
+@pytest.mark.parametrize("ignore_custom_id_warning", [False, True])
+def test_custom_id_warning_filter_with_warnings_as_errors(
+    pytester: Pytester,
+    ignore_custom_id_warning: bool,
+) -> None:
+    filters = "error"
+    if ignore_custom_id_warning:
+        filters += "\n    ignore::pytest.PytestParametrizationWarning"
+
+    pytester.makeini(f"[pytest]\nfilterwarnings =\n    {filters}\n")
+    pytester.makepyfile(
+        """
+        import pytest
+
+        @pytest.mark.parametrize("x", [1], ids=lambda value: f"x={value}")
+        def test_example(x):
+            pass
+        """
+    )
+
+    result = pytester.runpytest()
+    if ignore_custom_id_warning:
+        result.assert_outcomes(passed=1)
+    else:
+        result.assert_outcomes(errors=1)
+        result.stdout.fnmatch_lines(
+            ["*PytestParametrizationWarning: *parametrization ID 'x=1'*"]
+        )

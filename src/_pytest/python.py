@@ -84,8 +84,8 @@ from _pytest.scope import Scope
 from _pytest.scope import ScopeName
 from _pytest.stash import StashKey
 from _pytest.warning_types import PytestCollectionWarning
+from _pytest.warning_types import PytestParametrizationWarning
 from _pytest.warning_types import PytestReturnNotNoneWarning
-from _pytest.warning_types import PytestWarning
 
 
 if TYPE_CHECKING:
@@ -968,18 +968,9 @@ def hasnew(obj: object) -> bool:
 
 
 @final
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True)
 class IdMaker:
     """Make IDs for a parametrization."""
-
-    __slots__ = (
-        "argnames",
-        "config",
-        "idfn",
-        "ids",
-        "nodeid",
-        "parametersets",
-    )
 
     # The argnames of the parametrization.
     argnames: Sequence[str]
@@ -997,6 +988,8 @@ class IdMaker:
     # Optionally, the ID of the node being parametrized.
     # Used only for clearer error messages.
     nodeid: str | None
+    # The test function's filename and one-based line number, if available.
+    location: tuple[str, int] | None = None
 
     def make_unique_parameterset_ids(self) -> list[str | _HiddenParam]:
         """Make a unique identifier for each ParameterSet, that may be used to
@@ -1074,13 +1067,23 @@ class IdMaker:
         return cast(bool, strict_parametrization_ids)
 
     def _warn_if_id_sabotages_selection(self, id: str) -> None:
-        if not is_safe_identifier_part(id):
-            warnings.warn(
-                PytestWarning(
-                    f"{self._make_error_prefix()}parametrization ID {id!r} "
-                    "contains characters that prevent selecting the generated "
-                    "test case directly with '-k'"
-                )
+        if is_safe_identifier_part(id):
+            return
+
+        warning = PytestParametrizationWarning(
+            f"{self._make_error_prefix()}parametrization ID {id!r} "
+            "contains characters that prevent selecting the generated "
+            "test case directly with '-k'"
+        )
+        if self.location is None:
+            warnings.warn(warning, stacklevel=2)
+        else:
+            filename, lineno = self.location
+            warnings.warn_explicit(
+                warning,
+                category=PytestParametrizationWarning,
+                filename=filename,
+                lineno=lineno,
             )
 
     def _resolve_ids(self) -> Iterable[str | _HiddenParam]:
@@ -1637,6 +1640,7 @@ class Metafunc:
         else:
             idfn = None
             ids_ = self._validate_ids(ids, parametersets)
+        filename, lineno = getfslineno(self.function)
         id_maker = IdMaker(
             argnames,
             parametersets,
@@ -1644,6 +1648,7 @@ class Metafunc:
             ids_,
             self.config,
             nodeid=nodeid,
+            location=(str(filename), lineno + 1),
         )
         return id_maker.make_unique_parameterset_ids()
 
