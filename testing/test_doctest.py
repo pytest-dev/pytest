@@ -2,12 +2,17 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+import doctest
 import inspect
+import io
 from pathlib import Path
 import sys
 import textwrap
+import warnings
 
+from _pytest.doctest import _doctest_warnings
 from _pytest.doctest import _get_checker
+from _pytest.doctest import _get_show_warnings_flag
 from _pytest.doctest import _is_main_py
 from _pytest.doctest import _is_mocked
 from _pytest.doctest import _is_setup_py
@@ -2051,3 +2056,65 @@ class TestDoctestWarnings:
         )
         result = pytester.runpytest()
         result.assert_outcomes(passed=2, warnings=2)
+
+
+class TestDoctestWarningsHook:
+    """Direct tests of the ``warnings.showwarning`` hook installed by
+    ``_doctest_warnings``, covering edge cases that are hard to reach from a
+    doctest."""
+
+    @pytest.fixture
+    def recorded(self, monkeypatch: pytest.MonkeyPatch) -> list[tuple[object, ...]]:
+        calls: list[tuple[object, ...]] = []
+
+        def fake_showwarning(message, category, filename, lineno, file=None, line=None):
+            calls.append((str(message), category, file))
+
+        monkeypatch.setattr(warnings, "showwarning", fake_showwarning)
+        return calls
+
+    @staticmethod
+    def _runner(show_warnings: bool) -> doctest.DocTestRunner:
+        flags = _get_show_warnings_flag() if show_warnings else 0
+        return doctest.DocTestRunner(optionflags=flags)
+
+    def test_explicit_file_is_delegated(
+        self, recorded: list[tuple[object, ...]], capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        target = io.StringIO()
+        with _doctest_warnings(self._runner(True), warnings_captured=True):
+            warnings.showwarning("msg", UserWarning, "f.py", 1, file=target)
+        assert recorded == [("msg", UserWarning, target)]
+        assert capsys.readouterr().out == ""
+
+    def test_show_warnings_without_stdout(
+        self, recorded: list[tuple[object, ...]], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with _doctest_warnings(self._runner(True), warnings_captured=True):
+            monkeypatch.setattr(sys, "stdout", None)
+            warnings.showwarning("msg", UserWarning, "f.py", 1)
+        assert recorded == [("msg", UserWarning, None)]
+
+    def test_show_warnings_stderr_is_stdout_not_captured(
+        self, recorded: list[tuple[object, ...]], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        out = io.StringIO()
+        with _doctest_warnings(self._runner(True), warnings_captured=False):
+            monkeypatch.setattr(sys, "stdout", out)
+            monkeypatch.setattr(sys, "stderr", out)
+            warnings.showwarning("msg", UserWarning, "f.py", 1)
+        # Written once to stdout; not forwarded again to the same stream.
+        assert out.getvalue() == "UserWarning: msg\n"
+        assert recorded == []
+
+    def test_redirected_stderr_write_error_is_ignored(
+        self, recorded: list[tuple[object, ...]], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        class BrokenStream(io.StringIO):
+            def write(self, s: str) -> int:
+                raise OSError("closed")
+
+        with _doctest_warnings(self._runner(False), warnings_captured=True):
+            monkeypatch.setattr(sys, "stderr", BrokenStream())
+            warnings.showwarning("msg", UserWarning, "f.py", 1)
+        assert recorded == [("msg", UserWarning, None)]
