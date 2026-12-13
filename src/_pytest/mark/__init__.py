@@ -188,9 +188,8 @@ class KeywordMatcher:
         # Add the names of the current item and any parent items,
         # except the Session and root Directory's which are not
         # interesting for matching.
-        import pytest
-
         from _pytest.nodes import FSCollector
+        import pytest
 
         for node in item.listchain():
             if isinstance(node, pytest.Session):
