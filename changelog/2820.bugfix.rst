@@ -1,0 +1,1 @@
+:option:`--pyargs` arguments that resolve to Python modules or packages are no longer treated as filesystem paths during ``rootdir`` and configuration file discovery, avoiding accidentally loading configuration files from local directories that share a name with the target package.

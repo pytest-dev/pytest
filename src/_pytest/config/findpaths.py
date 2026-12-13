@@ -352,19 +352,59 @@ def get_common_ancestor(
     return common_ancestor
 
 
-def get_dirs_from_args(args: Iterable[str]) -> list[Path]:
+def _is_pyarg(name: str) -> bool:
+    """Return True if *name* resolves to a Python module or regular package on
+    ``sys.path``, without importing any parent packages.
+
+    Used by :func:`get_dirs_from_args` when ``--pyargs`` is active so that
+    module/package arguments are not mistakenly treated as filesystem paths
+    for ``rootdir``/config-file discovery (#2820).
+    """
+    parts = name.split(".")
+    if not all(part.isidentifier() for part in parts):
+        return False
+
+    import importlib.machinery
+    import importlib.util
+
+    try:
+        spec = importlib.util.find_spec(parts[0])
+    except (AttributeError, ImportError, ValueError):
+        return False
+    if spec is None:
+        return False
+
+    for part in parts[1:]:
+        if not spec.submodule_search_locations:
+            return False
+        spec = importlib.machinery.PathFinder.find_spec(
+            part, list(spec.submodule_search_locations)
+        )
+        if spec is None:
+            return False
+
+    return spec.origin is not None
+
+
+def get_dirs_from_args(args: Iterable[str], *, pyargs: bool = False) -> list[Path]:
     def is_option(x: str) -> bool:
         return x.startswith("-")
 
     def get_dir_from_path(path: Path) -> Path:
         return path if path.is_dir() else path.parent
 
-    # These look like paths but may not exist
-    possible_paths = (
-        absolutepath(NodeId.parse(arg).path) for arg in args if not is_option(arg)
-    )
-
-    return [get_dir_from_path(path) for path in possible_paths if safe_exists(path)]
+    dirs: list[Path] = []
+    for arg in args:
+        if is_option(arg):
+            continue
+        arg_path = NodeId.parse(arg).path
+        path = absolutepath(arg_path)
+        if not safe_exists(path):
+            continue
+        if pyargs and _is_pyarg(arg_path):
+            continue
+        dirs.append(get_dir_from_path(path))
+    return dirs
 
 
 def parse_override_ini(override_ini: Sequence[str] | None) -> ConfigDict:
@@ -399,6 +439,7 @@ def determine_setup(
     args: Sequence[str],
     rootdir_cmd_arg: str | None,
     invocation_dir: Path,
+    pyargs: bool = False,
 ) -> tuple[Path, Path | None, ConfigDict, Sequence[str]]:
     """Determine the rootdir, inifile and ini configuration values from the
     command line arguments.
@@ -413,11 +454,13 @@ def determine_setup(
         The `--rootdir` command line argument, if given.
     :param invocation_dir:
         The working directory when pytest was invoked.
+    :param pyargs:
+        Whether ``--pyargs`` was passed on the command line.
 
     :raises UsageError:
     """
     rootdir = None
-    dirs = get_dirs_from_args(args)
+    dirs = get_dirs_from_args(args, pyargs=pyargs)
     ignored_config_files: Sequence[str] = []
 
     if inifile:

@@ -2603,6 +2603,179 @@ class TestRootdir:
         assert rootpath == tmp_path / "myproject"
         assert inipath == tmp_path / "myproject" / "setup.cfg"
 
+    def test_pyargs_ignores_matching_local_dir_config(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
+        """Regression test for #2820: when --pyargs is passed and an arg
+        resolves as a Python package, a local directory with the same name must
+        not be used for rootdir/inifile discovery.
+        """
+        site_packages = tmp_path / "site_packages"
+        pkg = site_packages / "mypkg"
+        pkg.mkdir(parents=True)
+        (pkg / "__init__.py").touch()
+        monkeypatch.syspath_prepend(str(site_packages))
+
+        work = tmp_path / "work"
+        local_dir = work / "mypkg"
+        local_dir.mkdir(parents=True)
+        (local_dir / "tox.ini").write_text("[pytest]\n", encoding="utf-8")
+        monkeypatch.chdir(work)
+
+        for args in (["mypkg"], ["mypkg::test_foo"]):
+            rootpath, inipath, *_ = determine_setup(
+                inifile=None,
+                override_ini=None,
+                args=args,
+                rootdir_cmd_arg=None,
+                invocation_dir=work,
+                pyargs=True,
+            )
+            assert rootpath == work
+            assert inipath is None
+
+        # Without --pyargs, the local directory is still used.
+        rootpath, inipath, *_ = determine_setup(
+            inifile=None,
+            override_ini=None,
+            args=["mypkg"],
+            rootdir_cmd_arg=None,
+            invocation_dir=work,
+            pyargs=False,
+        )
+        assert rootpath == local_dir
+        assert inipath == local_dir / "tox.ini"
+
+    def test_pyargs_keeps_filesystem_fallback_args(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
+        """With --pyargs, arguments that do not resolve as Python modules/packages
+        still fall back to filesystem paths and participate in rootdir discovery.
+        """
+        site_packages = tmp_path / "site_packages"
+        pkg = site_packages / "mypkg"
+        pkg.mkdir(parents=True)
+        (pkg / "__init__.py").touch()
+        monkeypatch.syspath_prepend(str(site_packages))
+
+        work = tmp_path / "work"
+        (work / "mypkg").mkdir(parents=True)
+        (work / "mypkg" / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+
+        sub = work / "sub"
+        sub.mkdir()
+        (sub / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+        (sub / "test_foo.py").touch()
+
+        local_only = work / "local_only"
+        local_only.mkdir()
+        (local_only / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+
+        monkeypatch.chdir(work)
+
+        # Pure filesystem path with --pyargs still finds its inifile.
+        rootpath, inipath, *_ = determine_setup(
+            inifile=None,
+            override_ini=None,
+            args=["local_only"],
+            rootdir_cmd_arg=None,
+            invocation_dir=work,
+            pyargs=True,
+        )
+        assert rootpath == local_only
+        assert inipath == local_only / "pytest.ini"
+
+        # Mixed pyarg + filesystem path: pyarg is ignored, filesystem path is used.
+        rootpath, inipath, *_ = determine_setup(
+            inifile=None,
+            override_ini=None,
+            args=["mypkg", "sub/test_foo.py"],
+            rootdir_cmd_arg=None,
+            invocation_dir=work,
+            pyargs=True,
+        )
+        assert rootpath == sub
+        assert inipath == sub / "pytest.ini"
+
+        # Filename looking like a dotted module (t.py) is not treated as a pyarg
+        # even when cwd is on sys.path.
+        monkeypatch.syspath_prepend(str(sub))
+        (sub / "t.py").touch()
+        monkeypatch.chdir(sub)
+        rootpath, inipath, *_ = determine_setup(
+            inifile=None,
+            override_ini=None,
+            args=["t.py"],
+            rootdir_cmd_arg=None,
+            invocation_dir=sub,
+            pyargs=True,
+        )
+        assert rootpath == sub
+        assert inipath == sub / "pytest.ini"
+
+    def test_pyargs_does_not_import_parent_package(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
+        """Checking whether a dotted --pyargs argument resolves on sys.path
+        must not import parent packages before pytest is configured.
+        """
+        site_packages = tmp_path / "site_packages"
+        pkg = site_packages / "sideeffect_pkg"
+        pkg.mkdir(parents=True)
+        (pkg / "__init__.py").write_text(
+            'raise AssertionError("must not import during determine_setup")\n',
+            encoding="utf-8",
+        )
+        (pkg / "sub.py").touch()
+        monkeypatch.syspath_prepend(str(site_packages))
+
+        work = tmp_path / "work"
+        shadow = work / "sideeffect_pkg.sub"
+        shadow.mkdir(parents=True)
+        (shadow / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+        monkeypatch.chdir(work)
+
+        rootpath, inipath, *_ = determine_setup(
+            inifile=None,
+            override_ini=None,
+            args=["sideeffect_pkg.sub"],
+            rootdir_cmd_arg=None,
+            invocation_dir=work,
+            pyargs=True,
+        )
+        assert "sideeffect_pkg" not in sys.modules
+        assert rootpath == work
+        assert inipath is None
+
+    def test_pyargs_cli_does_not_load_local_dir_inifile(
+        self, pytester: Pytester, tmp_path: Path
+    ) -> None:
+        """End-to-end regression test for #2820."""
+        site_packages = tmp_path / "site_packages"
+        pkg = site_packages / "demo_pkg_2820"
+        pkg.mkdir(parents=True)
+        (pkg / "__init__.py").touch()
+        (pkg / "test_demo.py").write_text("def test_ok(): pass\n", encoding="utf-8")
+        pytester.syspathinsert(site_packages)
+
+        # Create a local directory with the same name containing a tox.ini that
+        # would break the run if loaded.
+        local_dir = pytester.mkdir("demo_pkg_2820")
+        (local_dir / "tox.ini").write_text(
+            "[pytest]\naddopts = --nonexistent-option-from-local-dir\n",
+            encoding="utf-8",
+        )
+
+        result = pytester.runpytest("--pyargs", "demo_pkg_2820")
+        assert result.ret == ExitCode.OK
+        result.stdout.fnmatch_lines(
+            [
+                f"rootdir: {pytester.path}",
+                "*1 passed*",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*configfile:*")
+
 
 class TestOverrideIniArgs:
     @pytest.mark.parametrize("name", ["setup.cfg", "tox.ini", "pytest.ini"])

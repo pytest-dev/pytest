@@ -211,6 +211,10 @@ Here is the algorithm which finds the rootdir from ``args``:
 If no ``args`` are given, pytest collects tests below the current working
 directory and also starts determining the ``rootdir`` from there.
 
+When :option:`--pyargs` is passed, arguments that resolve as Python modules or
+packages are excluded from ``rootdir`` and configfile discovery; arguments that
+fall back to filesystem paths are still considered.
+
 Files will only be matched for configuration if:
 
 * ``pytest.toml``: will always match and take highest precedence, even if empty.
