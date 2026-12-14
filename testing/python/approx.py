@@ -1839,3 +1839,69 @@ class TestLargeIntApprox:
         approx_obj = approx(n)
         assert n + 1 == approx_obj
         assert repr(approx_obj).endswith("± 1.0e+394")
+
+    def test_non_int_overflow_reraises(self) -> None:
+        from numbers import Complex
+
+        class _OverflowScalar(Complex):
+            def __abs__(self):
+                return self
+
+            def __rmul__(self, other):
+                raise OverflowError("boom")
+
+            def __eq__(self, other):
+                return False
+
+            def __add__(self, other):
+                return self
+
+            def __radd__(self, other):
+                return self
+
+            def __neg__(self):
+                return self
+
+            def __pos__(self):
+                return self
+
+            def __sub__(self, other):
+                return self
+
+            def __rsub__(self, other):
+                return self
+
+            def __mul__(self, other):
+                return self
+
+            def __truediv__(self, other):
+                return self
+
+            def __rtruediv__(self, other):
+                return self
+
+            def __pow__(self, other):
+                return self
+
+            def __rpow__(self, other):
+                return self
+
+            def __complex__(self):
+                return 0j
+
+            def __float__(self):
+                return 1.0
+
+            @property
+            def real(self):
+                return 0
+
+            @property
+            def imag(self):
+                return 0
+
+            def conjugate(self):
+                return self
+
+        with pytest.raises(OverflowError, match="boom"):
+            _ = 1 == approx(_OverflowScalar())
