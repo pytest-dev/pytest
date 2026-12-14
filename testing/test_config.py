@@ -2713,6 +2713,59 @@ class TestRootdir:
         assert rootpath == sub
         assert inipath == sub / "pytest.ini"
 
+    def test_pyargs_missing_submodule_and_find_spec_error_fallback(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
+        """Dotted args under an existing package whose submodule does not exist,
+        or where find_spec raises ValueError, fall back to filesystem discovery.
+        """
+        import importlib.util
+
+        site_packages = tmp_path / "site_packages"
+        pkg = site_packages / "existing_pkg"
+        pkg.mkdir(parents=True)
+        (pkg / "__init__.py").touch()
+        monkeypatch.syspath_prepend(str(site_packages))
+
+        work = tmp_path / "work"
+        missing_sub = work / "existing_pkg.nonexistent_sub"
+        missing_sub.mkdir(parents=True)
+        (missing_sub / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+
+        broken_dir = work / "broken_mod"
+        broken_dir.mkdir(parents=True)
+        (broken_dir / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+
+        monkeypatch.chdir(work)
+
+        # Dotted name resolves parent package but not submodule -> filesystem fallback.
+        rootpath, inipath, *_ = determine_setup(
+            inifile=None,
+            override_ini=None,
+            args=["existing_pkg.nonexistent_sub"],
+            rootdir_cmd_arg=None,
+            invocation_dir=work,
+            pyargs=True,
+        )
+        assert rootpath == missing_sub
+        assert inipath == missing_sub / "pytest.ini"
+
+        # find_spec raising ValueError (e.g. broken __spec__) -> filesystem fallback.
+        def _raise_value_error(name: str, package: str | None = None) -> object:
+            raise ValueError("broken __spec__")
+
+        monkeypatch.setattr(importlib.util, "find_spec", _raise_value_error)
+        rootpath, inipath, *_ = determine_setup(
+            inifile=None,
+            override_ini=None,
+            args=["broken_mod"],
+            rootdir_cmd_arg=None,
+            invocation_dir=work,
+            pyargs=True,
+        )
+        assert rootpath == broken_dir
+        assert inipath == broken_dir / "pytest.ini"
+
     def test_pyargs_does_not_import_parent_package(
         self, tmp_path: Path, monkeypatch: MonkeyPatch
     ) -> None:
