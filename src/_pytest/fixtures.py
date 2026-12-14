@@ -314,12 +314,23 @@ def get_param_argkeys(item: nodes.Item, scope: Scope) -> Iterator[ParamArgKey]:
 
 
 def reorder_items(items: Sequence[nodes.Item]) -> list[nodes.Item]:
+    # Only parametrized items can contribute keys. Keep their collection
+    # order and visit each item once per distinct high scope.
+    items_by_scope: dict[Scope, list[nodes.Item]] = {scope: [] for scope in HIGH_SCOPES}
+    for item in items:
+        callspec = getattr(item, "callspec", None)
+        if callspec is None:
+            continue
+        for scope in set(callspec._arg2scope.values()):
+            if scope is not Scope.Function:
+                items_by_scope[scope].append(item)
+
     argkeys_by_item: dict[Scope, dict[nodes.Item, OrderedSet[ParamArgKey]]] = {}
     items_by_argkey: dict[Scope, dict[ParamArgKey, OrderedDict[nodes.Item, None]]] = {}
     for scope in HIGH_SCOPES:
         scoped_argkeys_by_item = argkeys_by_item[scope] = {}
         scoped_items_by_argkey = items_by_argkey[scope] = defaultdict(OrderedDict)
-        for item in items:
+        for item in items_by_scope[scope]:
             argkeys = dict.fromkeys(get_param_argkeys(item, scope))
             if argkeys:
                 scoped_argkeys_by_item[item] = argkeys
@@ -347,6 +358,11 @@ def reorder_items_atscope(
 
     scoped_items_by_argkey = items_by_argkey[scope]
     scoped_argkeys_by_item = argkeys_by_item[scope]
+
+    if not scoped_argkeys_by_item:
+        return reorder_items_atscope(
+            items, argkeys_by_item, items_by_argkey, scope.next_lower()
+        )
 
     ignore: set[ParamArgKey] = set()
     items_deque = deque(items)
