@@ -1811,3 +1811,31 @@ class TestRecursiveSequenceMap:
 
     def test_map_over_sequence_like(self):
         assert _recursive_sequence_map(int, MyVec3(1, 2, 3)) == [1, 2, 3]
+
+
+class TestLargeIntApprox:
+    def test_large_int_default_relative_tolerance(self) -> None:
+        n = 10**400
+        assert n + 1 == approx(n)
+        assert 2 * n != approx(n)
+        assert n + 1 == approx(n, rel=1e-6)
+        assert 2 * n != approx(n, rel=1e-6)
+
+    def test_large_int_abs_and_zero_rel(self) -> None:
+        n = 10**400
+        assert n + 1 == approx(n, abs=2)
+        assert 2 * n != approx(n, abs=2)
+        assert n == approx(n, rel=0.0)
+        assert n + 1 != approx(n, rel=0.0)
+
+    def test_large_int_invalid_rel_and_repr(self, monkeypatch) -> None:
+        n = 10**400
+        with pytest.raises(ValueError, match="relative tolerance can't be negative"):
+            _ = n == approx(n + 1, rel=-1e-6)
+        with pytest.raises(ValueError, match="relative tolerance can't be NaN"):
+            _ = n == approx(n + 1, rel=float("nan"))
+
+        monkeypatch.setitem(decimal.getcontext().traps, decimal.FloatOperation, True)
+        approx_obj = approx(n)
+        assert n + 1 == approx_obj
+        assert repr(approx_obj).endswith("± 1.0e+394")
