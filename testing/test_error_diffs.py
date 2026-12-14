@@ -577,3 +577,55 @@ def test_structural_diff_aligns_items_by_equality() -> None:
         "+         'k': 99,",
         "+     },",
     ]
+
+
+def test_structural_diff_unhashable_items_match_by_text() -> None:
+    """Unhashable items without structure are matched by their text, so an
+    insertion and a removal stay local (#3638)."""
+
+    class Obj:
+        def __init__(self, v: object) -> None:
+            self.v = v
+
+        def __eq__(self, other: object) -> bool:
+            return isinstance(other, Obj) and (self.v == other.v) is True
+
+        def __repr__(self) -> str:
+            return f"Obj({self.v})"
+
+    from unittest.mock import ANY
+
+    right = [Obj(i) for i in range(40)]
+    left = [Obj(i) for i in range(40)]
+    del left[5]  # removed
+    left.insert(20, Obj(99))  # inserted
+    right[30] = Obj(-30)  # changed in place
+    right[32] = Obj(ANY)  # equal, but its text differs
+    right.append(Obj(100))  # removed at the end, next to a change
+    left.append(Obj(101))
+    left.append(Obj(102))  # extra at the end
+    right.append(Obj(200))  # common suffix
+    left.append(Obj(200))
+    out = _structural_diff(left, right)
+    changed = [line for line in out if line[:1] in "-+"]
+    assert changed == [
+        "-     Obj(5),",
+        "+     Obj(99),",
+        "-     Obj(-30),",
+        "+     Obj(30),",
+        "-     Obj(100),",
+        "+     Obj(101),",
+        "+     Obj(102),",
+    ]
+    assert "      Obj(32)," in out
+    assert out[-2:] == ["      Obj(200),", "  ]"]
+
+
+def test_structural_diff_dict_moved_and_renamed_keys() -> None:
+    """Keys present on both sides are diffed by value even when moved;
+    renamed keys are diffed as text (#3638)."""
+    right = {"a": 1, "b": 2, "c": 3, "d": 4}
+    left = {"a": 1, "c": 3, "x": 2, "b": 5, "d": 4}
+    out = _structural_diff(left, right)
+    changed = [line for line in out if line[:1] in "-+"]
+    assert changed == ["+     'x': 2,", "-     'b': 2,", "+     'b': 5,"]
