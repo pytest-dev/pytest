@@ -217,7 +217,7 @@ class KeywordMatcher:
         # Add the markers to the keywords as we no longer handle them correctly.
         mapped_names.update(mark.name for mark in item.iter_markers())
 
-        collector = item.getparent(FSCollector)
+        collector = item.getparent(FSCollector)  # type: ignore[type-abstract]
         if collector is not None and collector.id.path:
             mapped_names.add(collector.id.path)
 
