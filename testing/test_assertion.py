@@ -1,12 +1,15 @@
 # mypy: allow-untyped-defs
 from __future__ import annotations
 
+from collections import ChainMap
+from collections import UserDict
 from collections.abc import Iterator
 from collections.abc import Mapping
 from collections.abc import MutableSequence
 import dataclasses
 import sys
 import textwrap
+from types import MappingProxyType
 from typing import Any
 from typing import Literal
 from typing import NamedTuple
@@ -498,6 +501,39 @@ class TestAssert_reprcompare:
             "- eggs",
             "+ spam",
         ]
+
+    @pytest.mark.parametrize(
+        "left, right",
+        [("cat", pytest.approx(3)), (pytest.approx(3), "cat")],
+        ids=["str-on-the-left", "str-on-the-right"],
+    )
+    def test_approx_wins_over_text(self, left: Any, right: Any) -> None:
+        """``approx`` explains itself even when the other operand is a string.
+
+        The ``approx`` cases are matched before the ``str`` ones, which stop
+        the dispatch; swapping that order silently drops this explanation.
+        """
+        lines = callequal(left, right)
+        assert lines is not None
+        assert lines[1:] == [
+            "",
+            "comparison failed",
+            "Obtained: cat",
+            "Expected: 3 ± 3.0e-06",
+        ]
+
+    @pytest.mark.parametrize(
+        "left, right",
+        [("cat", ["c", "a", "t"]), (["c", "a", "t"], "cat")],
+        ids=["str-on-the-left", "str-on-the-right"],
+    )
+    def test_no_sequence_diff_against_text(self, left: Any, right: Any) -> None:
+        """A string compared to another sequence gets no explanation.
+
+        ``str`` is a ``Sequence``, so the ``str`` cases have to stop the
+        dispatch before the sequence one describes the string per character.
+        """
+        assert callequal(left, right) is None
 
     def test_text_diff_ndiff_style(self) -> None:
         assert list(
@@ -1051,6 +1087,68 @@ class TestAssert_reprcompare:
             "Use -v to get more diff",
         ]
 
+    @pytest.mark.parametrize(
+        "wrap",
+        [
+            pytest.param(MappingProxyType, id="mappingproxy"),
+            pytest.param(ChainMap, id="chainmap"),
+            pytest.param(UserDict, id="userdict"),
+        ],
+    )
+    def test_stdlib_mapping_types(self, wrap) -> None:
+        """Non-dict stdlib mappings get the structured mapping diff."""
+        lines = callequal(wrap({"a": 0, "b": 1}), wrap({"a": 1, "b": 1, "c": 2}))
+
+        assert lines is not None
+        assert lines[2:] == [
+            "Omitting 1 identical items, use -vv to show",
+            "Differing items:",
+            "{'a': 0} != {'a': 1}",
+            "Right contains 1 more item:",
+            "{'c': 2}",
+            "Use -v to get more diff",
+        ]
+
+    def test_mapping_with_own_key_equivalence(self) -> None:
+        """Keys are matched up the way the mapping itself matches them.
+
+        A mapping is free to consider keys equivalent that do not compare
+        equal on their own, so the comparison goes through the key views
+        rather than through ``set()`` of the plain keys.
+        """
+
+        class CaseInsensitiveMapping(Mapping[str, int]):
+            """Keys are looked up case-insensitively but kept as given.
+
+            This is how ``requests.structures.CaseInsensitiveDict`` and
+            similar header mappings behave.
+            """
+
+            def __init__(self, values: dict[str, int]) -> None:
+                self._values = {k.lower(): (k, v) for k, v in values.items()}
+
+            def __getitem__(self, key: str) -> int:
+                return self._values[key.lower()][1]
+
+            def __iter__(self) -> Iterator[str]:
+                return (k for k, _ in self._values.values())
+
+            def __len__(self) -> int:  # pragma: no cover
+                return len(self._values)
+
+        lines = callequal(
+            CaseInsensitiveMapping({"content-type": 0, "accept": 1}),
+            CaseInsensitiveMapping({"Content-Type": 1, "Accept": 1}),
+        )
+
+        assert lines is not None
+        assert lines[2:] == [
+            "Omitting 1 identical items, use -vv to show",
+            "Differing items:",
+            "{'Content-Type': 0} != {'Content-Type': 1}",
+            "Use -v to get more diff",
+        ]
+
     def test_sequence_different_items(self) -> None:
         lines = callequal((1, 2), (3, 4, 5), verbose=2)
         assert lines == [
@@ -1350,6 +1448,39 @@ class TestAssert_reprcompare_dataclass:
         result = pytester.runpytest(p, "-vv")
         result.assert_outcomes(failed=1, passed=0)
         result.stdout.no_re_match_line(".*AttributeError.*")
+
+    def test_comparing_dataclass_types(self) -> None:
+        @dataclasses.dataclass
+        class A:
+            x: int
+
+        @dataclasses.dataclass
+        class B:
+            x: int = 1
+
+        @dataclasses.dataclass
+        class C:
+            x: int = 1
+
+        @attr.s
+        class D:
+            x = attr.ib()
+
+        # Classes (not instances) have no field values to compare.
+        assert callequal(A, B) is None
+        assert callequal(B, C) is None
+        assert callequal(B, int) is None
+        assert callequal(D, A) is None
+
+        @dataclasses.dataclass
+        class Holder:
+            kind: type
+
+        # A class stored in a field of an instance.
+        lines = callequal(Holder(A), Holder(B))
+        assert lines is not None
+        assert "Differing attributes:" in lines
+        assert not any("AttributeError" in line for line in lines)
 
 
 class TestAssert_reprcompare_attrsclass:
@@ -2675,7 +2806,7 @@ def test_exit_from_assertrepr_compare(monkeypatch) -> None:
     def raise_exit(obj):
         outcomes.exit("Quitting debugger")
 
-    monkeypatch.setattr(_compare_any, "istext", raise_exit)
+    monkeypatch.setattr(_compare_any, "isdatacls", raise_exit)
 
     with pytest.raises(outcomes.Exit, match="Quitting debugger"):
         callequal(1, 1)
@@ -2762,9 +2893,9 @@ def test_exception_before_first_yield_emits_summary_and_notice(monkeypatch) -> N
     def raise_value_error(obj):
         raise ValueError("synthetic repr failure")
 
-    # ``istext`` is called before the first yield, so this triggers the
+    # ``isdatacls`` is called before the first yield, so this triggers the
     # failure path on the very first ``next()``.
-    monkeypatch.setattr(_compare_any, "istext", raise_value_error)
+    monkeypatch.setattr(_compare_any, "isdatacls", raise_value_error)
 
     expl = callequal(1, 1)
     assert expl is not None

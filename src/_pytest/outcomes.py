@@ -11,8 +11,11 @@ from typing import NoReturn
 
 
 class OutcomeException(BaseException):
-    """OutcomeException and its subclass instances indicate and contain info
-    about test and collection outcomes."""
+    """Signals a test or collection outcome (skip, fail, xfail, ...).
+
+    Derives from BaseException so ``except Exception:`` won't swallow it.
+    Catch it only to re-raise.
+    """
 
     def __init__(self, msg: str | None = None, pytrace: bool = True) -> None:
         if msg is not None and not isinstance(msg, str):
