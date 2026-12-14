@@ -513,40 +513,67 @@ def test_error_diff(code: str, expected: str, pytester: Pytester) -> None:
     assert result.ret == 1
 
 
-def test_align_equal_items_edge_cases() -> None:
-    """Raising ``__eq__`` and cycles leave the right side unchanged (#3638)."""
-    from _pytest.assertion._compare_sequence import _align_equal_items
+def _structural_diff(left: object, right: object) -> list[str]:
+    from _pytest._io.pprint import PrettyPrinter
+    from _pytest.assertion._compare_sequence import _StructuralDiff
+
+    return [
+        line.rstrip() for line in _StructuralDiff(PrettyPrinter()).diff(left, right)
+    ]
+
+
+def test_structural_diff_edge_cases() -> None:
+    """Raising ``__eq__`` and cycles fall back to a text diff (#3638)."""
 
     class BadEq:
         def __eq__(self, other: object) -> bool:
             raise RuntimeError("boom")
 
-    right = [BadEq()]
-    assert _align_equal_items([1], right) is right
+        def __repr__(self) -> str:
+            return "BadEq()"
+
+    assert _structural_diff([1], [BadEq()]) == [
+        "  [",
+        "-     BadEq(),",
+        "+     1,",
+        "  ]",
+    ]
 
     left: list[object] = [1]
     left.append(left)
     cyclic: list[object] = [2]
     cyclic.append(cyclic)
-    assert _align_equal_items(left, cyclic) is cyclic
+    out = _structural_diff(left, cyclic)
+    assert "-     2," in out
+    assert "+     1," in out
 
 
-def test_align_equal_items_depth_limit() -> None:
-    """Nesting beyond the depth limit is left as is (#3638)."""
-    from _pytest.assertion._compare_sequence import _align_equal_items
-    from _pytest.assertion._compare_sequence import _ALIGN_MAX_DEPTH
+def test_structural_diff_depth_limit() -> None:
+    """Nesting beyond the depth limit is diffed as text, without raising (#3638)."""
 
     def nest(leaf: object, depth: int) -> object:
         for _ in range(depth):
             leaf = [leaf, 0]
         return leaf
 
-    right = nest(None, _ALIGN_MAX_DEPTH + 1)
-    aligned = _align_equal_items(nest(1, _ALIGN_MAX_DEPTH + 1), right)
-    for _ in range(_ALIGN_MAX_DEPTH):
-        assert isinstance(aligned, list)
-        aligned = aligned[0]
-    assert aligned == [None, 0]
+    out = _structural_diff(nest(1, 40), nest(None, 40))
+    assert any(line.startswith("-") for line in out)
+    assert any(line.startswith("+") for line in out)
 
-    deep = nest(None, 5000)
-    _align_equal_items(nest(1, 5000), deep)  # must not raise
+
+def test_structural_diff_aligns_items_by_equality() -> None:
+    """An inserted and a removed item do not shift every item between them."""
+    right = [{"k": i} for i in range(6)]
+    left = [dict(x) for x in right]
+    del left[1]
+    left.insert(4, {"k": 99})
+    out = _structural_diff(left, right)
+    changed = [line for line in out if line[:1] in "-+?"]
+    assert changed == [
+        "-     {",
+        "-         'k': 1,",
+        "-     },",
+        "+     {",
+        "+         'k': 99,",
+        "+     },",
+    ]
