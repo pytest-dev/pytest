@@ -97,6 +97,15 @@ def _readline_workaround() -> None:
         pass
 
 
+def _is_windowsconsoleio(stream: object) -> bool:
+    if not sys.platform.startswith("win32") or hasattr(sys, "pypy_version_info"):
+        return False
+    if not hasattr(stream, "buffer"):  # type: ignore[unreachable,unused-ignore]
+        return False
+    raw = stream.buffer.raw if hasattr(stream.buffer, "raw") else stream.buffer
+    return isinstance(raw, io._WindowsConsoleIO)  # type: ignore[attr-defined,unused-ignore]
+
+
 def _windowsconsoleio_workaround(stream: TextIO) -> None:
     """Workaround for Windows Unicode console handling.
 
@@ -121,20 +130,16 @@ def _windowsconsoleio_workaround(stream: TextIO) -> None:
 
     See https://github.com/pytest-dev/py/issues/103.
     """
-    if not sys.platform.startswith("win32") or hasattr(sys, "pypy_version_info"):
+    # Bail out if ``stream`` doesn't seem like a proper ``io`` stream (#2666)
+    # or on non-Windows platforms / PyPy.
+    if not _is_windowsconsoleio(stream):
         return
 
-    # Bail out if ``stream`` doesn't seem like a proper ``io`` stream (#2666).
-    if not hasattr(stream, "buffer"):  # type: ignore[unreachable,unused-ignore]
-        return
+    def _reopen_stdio(f: TextIO, mode: str) -> TextIO:
+        if not _is_windowsconsoleio(f):
+            return f
 
-    raw_stdout = stream.buffer.raw if hasattr(stream.buffer, "raw") else stream.buffer
-
-    if not isinstance(raw_stdout, io._WindowsConsoleIO):  # type: ignore[attr-defined,unused-ignore]
-        return
-
-    def _reopen_stdio(f, mode):
-        if not hasattr(stream.buffer, "raw") and mode[0] == "w":
+        if not hasattr(f.buffer, "raw") and mode[0] == "w":  # type: ignore[attr-defined,unused-ignore]
             buffering = 0
         else:
             buffering = -1
@@ -144,12 +149,41 @@ def _windowsconsoleio_workaround(stream: TextIO) -> None:
             f.encoding,
             f.errors,
             f.newlines,
-            f.line_buffering,
+            bool(getattr(f, "line_buffering", False)),
         )
+
+    old_stdout = sys.stdout
+    old_stderr = sys.stderr
 
     sys.stdin = _reopen_stdio(sys.stdin, "rb")
     sys.stdout = _reopen_stdio(sys.stdout, "wb")
     sys.stderr = _reopen_stdio(sys.stderr, "wb")
+
+    # Update pre-existing logging StreamHandlers pointing at the original
+    # console streams before FDCapture dup2() closes their handles (#14289).
+    if (old_stdout is not sys.stdout or old_stderr is not sys.stderr) and (
+        "logging" in sys.modules
+    ):
+        import logging
+
+        root_logger = logging.getLogger()
+        loggers: list[Any] = [
+            root_logger,
+            *list(root_logger.manager.loggerDict.values()),
+        ]
+        for logger in loggers:
+            if not isinstance(logger, logging.Logger):
+                continue
+            for handler in list(logger.handlers):
+                if not isinstance(handler, logging.StreamHandler):
+                    continue
+                stream_prop = getattr(type(handler), "stream", None)
+                if isinstance(stream_prop, property) and stream_prop.fset is None:
+                    continue
+                if handler.stream is old_stderr and old_stderr is not sys.stderr:
+                    handler.setStream(sys.stderr)
+                elif handler.stream is old_stdout and old_stdout is not sys.stdout:
+                    handler.setStream(sys.stdout)
 
 
 @hookimpl(wrapper=True)
@@ -157,6 +191,8 @@ def pytest_load_initial_conftests(early_config: Config) -> Generator[None]:
     ns = early_config.known_args_namespace
     if ns.capture == "fd":
         _windowsconsoleio_workaround(sys.stdout)
+        if not _is_windowsconsoleio(sys.stdout):
+            _windowsconsoleio_workaround(sys.stderr)
     _colorama_workaround()
     _readline_workaround()
     pluginmanager = early_config.pluginmanager

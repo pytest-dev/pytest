@@ -1528,6 +1528,168 @@ def test_windowsconsoleio_workaround_non_standard_streams() -> None:
     _windowsconsoleio_workaround(stream)
 
 
+@pytest.mark.skipif(
+    not sys.platform.startswith("win"),
+    reason="only on windows",
+)
+def test_windowsconsoleio_workaround_updates_logging_handlers(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    """Ensure _windowsconsoleio_workaround re-binds pre-existing logging handlers (#14289)."""
+    import logging
+
+    from _pytest.capture import _windowsconsoleio_workaround
+
+    class FakeWindowsConsoleIO(io.FileIO):
+        pass
+
+    class ReadOnlyStreamHandler(logging.StreamHandler):  # type: ignore[type-arg]
+        def __init__(self) -> None:
+            logging.Handler.__init__(self)
+
+        @property
+        def stream(self):
+            return sys.stderr
+
+    in_r, in_w = os.pipe()
+    out_r, out_w = os.pipe()
+    err_r, err_w = os.pipe()
+    orig_stdin = io.TextIOWrapper(FakeWindowsConsoleIO(in_r, "rb", closefd=False))
+    orig_stdout = io.TextIOWrapper(FakeWindowsConsoleIO(out_w, "wb", closefd=False))
+    orig_stderr = io.TextIOWrapper(FakeWindowsConsoleIO(err_w, "wb", closefd=False))
+    new_streams: list[TextIO] = []
+
+    logger_name = "pytest_test_14289_handlers"
+    logger = logging.getLogger(logger_name)
+    err_handler = logging.StreamHandler(orig_stderr)
+    out_handler = logging.StreamHandler(orig_stdout)
+    readonly_handler = ReadOnlyStreamHandler()
+    logger.addHandler(err_handler)
+    logger.addHandler(out_handler)
+    logger.addHandler(readonly_handler)
+    logger.propagate = False
+
+    try:
+        with monkeypatch.context() as m:
+            m.setattr(io, "_WindowsConsoleIO", FakeWindowsConsoleIO, raising=False)
+            m.setattr(sys, "stdin", orig_stdin)
+            m.setattr(sys, "stdout", orig_stdout)
+            m.setattr(sys, "stderr", orig_stderr)
+
+            _windowsconsoleio_workaround(sys.stdout)
+
+            assert sys.stdin is not orig_stdin
+            assert sys.stdout is not orig_stdout
+            assert sys.stderr is not orig_stderr
+            new_streams.extend([sys.stdin, sys.stdout, sys.stderr])
+
+            assert err_handler.stream is sys.stderr
+            assert out_handler.stream is sys.stdout
+
+            # Simulate FDCapture dup2() invalidating the original console streams.
+            orig_stdout.close()
+            orig_stderr.close()
+
+            logger.warning("still alive")
+            err_handler.flush()
+            out_handler.flush()
+            os.close(err_w)
+            os.close(out_w)
+            assert b"still alive" in os.read(err_r, 4096)
+            assert b"still alive" in os.read(out_r, 4096)
+    finally:
+        logger.removeHandler(err_handler)
+        logger.removeHandler(out_handler)
+        logger.removeHandler(readonly_handler)
+        logging.Logger.manager.loggerDict.pop(logger_name, None)
+        for s in new_streams:
+            s.close()
+        for s in (orig_stdin, orig_stdout, orig_stderr):
+            if not s.closed:
+                s.close()
+        for fd in (in_r, in_w, out_r, err_r):
+            os.close(fd)
+
+
+@pytest.mark.skipif(
+    not sys.platform.startswith("win"),
+    reason="only on windows",
+)
+def test_windowsconsoleio_workaround_only_stderr_console(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    """Ensure redirected stdout does not prevent stderr workaround (#14289)."""
+    import logging
+
+    from _pytest.capture import _is_windowsconsoleio
+    from _pytest.capture import _windowsconsoleio_workaround
+
+    class FakeWindowsConsoleIO(io.FileIO):
+        pass
+
+    out_r, out_w = os.pipe()
+    err_r, err_w = os.pipe()
+    piped_stdout = io.TextIOWrapper(io.FileIO(out_w, "wb", closefd=False))
+    orig_stderr = io.TextIOWrapper(FakeWindowsConsoleIO(err_w, "wb", closefd=False))
+    piped_stdin = io.StringIO("")
+    new_streams: list[TextIO] = []
+
+    logger_name = "pytest_test_14289_stderr_only"
+    logger = logging.getLogger(logger_name)
+    err_handler = logging.StreamHandler(orig_stderr)
+    logger.addHandler(err_handler)
+    logger.propagate = False
+
+    try:
+        with monkeypatch.context() as m:
+            m.setattr(io, "_WindowsConsoleIO", FakeWindowsConsoleIO, raising=False)
+            m.setattr(sys, "stdin", piped_stdin)
+            m.setattr(sys, "stdout", piped_stdout)
+            m.setattr(sys, "stderr", orig_stderr)
+
+            _windowsconsoleio_workaround(sys.stdout)
+            assert sys.stderr is orig_stderr
+
+            if not _is_windowsconsoleio(sys.stdout):
+                _windowsconsoleio_workaround(sys.stderr)
+
+            assert sys.stdin is piped_stdin
+            assert sys.stdout is piped_stdout
+            assert sys.stderr is not orig_stderr
+            new_streams.append(sys.stderr)
+            assert err_handler.stream is sys.stderr
+
+            orig_stderr.close()
+            logger.warning("stderr ok")
+            err_handler.flush()
+            os.close(err_w)
+            assert b"stderr ok" in os.read(err_r, 4096)
+    finally:
+        logger.removeHandler(err_handler)
+        logging.Logger.manager.loggerDict.pop(logger_name, None)
+        for s in new_streams:
+            s.close()
+        for s in (piped_stdout, orig_stderr):
+            if not s.closed:
+                s.close()
+        for fd in (out_r, out_w, err_r):
+            os.close(fd)
+
+
+def test_is_windowsconsoleio_skips_attribute_lookup_on_non_windows(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    """Ensure _is_windowsconsoleio is safe when io._WindowsConsoleIO is absent."""
+    from _pytest.capture import _is_windowsconsoleio
+    from _pytest.capture import _windowsconsoleio_workaround
+
+    with monkeypatch.context() as m:
+        m.setattr(sys, "platform", "linux")
+        m.delattr(io, "_WindowsConsoleIO", raising=False)
+        assert _is_windowsconsoleio(sys.stdout) is False
+        _windowsconsoleio_workaround(sys.stdout)
+
+
 def test_dontreadfrominput_has_encoding(pytester: Pytester) -> None:
     pytester.makepyfile(
         """

@@ -1,0 +1,1 @@
+Fixed ``OSError: [WinError 6] The handle is invalid`` on Windows when ``logging.basicConfig()`` or pre-existing :class:`logging.StreamHandler` instances are configured before :func:`pytest.main()` with FD capture enabled.
