@@ -7,6 +7,8 @@ See https://github.com/pytest-dev/pytest/issues/3333 for details.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from _pytest.pytester import Pytester
 import pytest
 
@@ -547,6 +549,8 @@ def test_structural_diff_edge_cases() -> None:
     assert "-     2," in out
     assert "+     1," in out
 
+    assert _structural_diff([1], [1]) == ["  [", "      1,", "  ]"]
+
 
 def test_structural_diff_depth_limit() -> None:
     """Nesting beyond the depth limit is diffed as text, without raising (#3638)."""
@@ -629,3 +633,90 @@ def test_structural_diff_dict_moved_and_renamed_keys() -> None:
     out = _structural_diff(left, right)
     changed = [line for line in out if line[:1] in "-+"]
     assert changed == ["+     'x': 2,", "-     'b': 2,", "+     'b': 5,"]
+
+    right = {"a": 1, "b": 2, "m": 0, "c": 3}
+    left = {"a": 1, "c": 3, "b": 2, "x": 4}
+    out = _structural_diff(left, right)
+    assert [line for line in out if line[:1] in "-+"] == [
+        "-     'm': 0,",
+        "+     'x': 4,",
+    ]
+
+
+def _folded_diff(left: Iterable[object], right: Iterable[object]) -> list[str]:
+    from _pytest.assertion._compare_sequence import _compare_eq_iterable
+
+    def highlighter(source: str, lexer: str = "python") -> str:
+        return source
+
+    out = list(_compare_eq_iterable(left, right, highlighter, verbose=1))
+    return out[2:]  # drop the blank line and the "Full diff" header
+
+
+def test_full_diff_folds_equal_runs_at_verbosity_1() -> None:
+    """At -v, runs of equal items are folded to 3 items around each change;
+    -vv keeps the full dump (#3638)."""
+    left = list(range(20))
+    right = list(range(20))
+    right[10] = -10
+    assert _folded_diff(left, right) == [
+        "  [",
+        "      ...  # 7 equal items",
+        "      7,",
+        "      8,",
+        "      9,",
+        "-     -10,",
+        "?     -",
+        "+     10,",
+        "      11,",
+        "      12,",
+        "      13,",
+        "      ...  # 6 equal items",
+        "  ]",
+    ]
+
+
+def test_full_diff_folds_long_equal_items() -> None:
+    """Equal context items longer than 10 lines become one line (#3638)."""
+    big = list(range(20))
+    left = [0, 1, 2, 3, big, 5, 6, 7, 8]
+    right = [0, 1, 2, 3, big, -5, 6, 7, 8]
+    assert _folded_diff(left, right) == [
+        "  [",
+        "      ...  # 2 equal items",
+        "      2,",
+        "      3,",
+        "      [...],",
+        "-     -5,",
+        "?     -",
+        "+     5,",
+        "      6,",
+        "      7,",
+        "      8,",
+        "  ]",
+    ]
+
+
+def test_full_diff_folds_dicts() -> None:
+    """Dict entries fold like list items; removed keys flush the run (#3638)."""
+    right = {k: i for i, k in enumerate("abcdefghij")}
+    left = dict(right)
+    del left["b"]
+    left["e"] = -1
+    out = _folded_diff(left, right)
+    assert out == [
+        "  {",
+        "      'a': 0,",
+        "-     'b': 1,",
+        "      'c': 2,",
+        "      'd': 3,",
+        "-     'e': 4,",
+        "?          ^",
+        "+     'e': -1,",
+        "?          ^^",
+        "      'f': 5,",
+        "      'g': 6,",
+        "      'h': 7,",
+        "      ...  # 2 equal items",
+        "  }",
+    ]

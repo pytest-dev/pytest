@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections import deque
+from collections.abc import Callable
 from collections.abc import Iterable
 from collections.abc import Iterator
 from collections.abc import Sequence
@@ -35,6 +37,8 @@ def _compare_eq_iterable(
         PrettyPrinter(),
         max_lines=truncation_budget.max_lines or None,
         max_chars=truncation_budget.max_chars or None,
+        # -vv shows the full dump, -v folds equal runs around each change.
+        context=None if verbose >= 2 else _FOLD_CONTEXT,
     )
     for line in differ.diff(left, right):
         yield highlighter(line.rstrip(), lexer="diff")
@@ -42,6 +46,10 @@ def _compare_eq_iterable(
 
 _DIFF_MAX_DEPTH = 32
 _PLAIN_CONTAINERS: dict[type, str] = {list: "[]", tuple: "()", dict: "{}"}
+_CLOSERS = {"[": "]", "(": ")", "{": "}"}
+# Equal items shown next to a change at -v; longer ones are folded to a line.
+_FOLD_CONTEXT = 3
+_FOLD_ITEM_LINES = 10
 
 
 def _safe_eq(left: object, right: object) -> bool:
@@ -123,8 +131,12 @@ class _StructuralDiff:
         pp: PrettyPrinter,
         max_lines: int | None = None,
         max_chars: int | None = None,
+        context: int | None = None,
     ) -> None:
         self._pp = pp
+        # ``None``: show every equal item. Otherwise fold runs of equal items
+        # to ``context`` items next to each change.
+        self._context = context
         self._step = pp._indent_per_level
         self._active: set[int] = set()
         # Bound the formatting of a single subtree; the caller stops
@@ -205,6 +217,20 @@ class _StructuralDiff:
             self._lines(left, indent, head, tail),
         )
 
+    def _context_lines(self, obj: object, indent: int, head: str) -> list[str]:
+        """Lines of an equal item; folded to one line if it is long."""
+        if self._context is None:
+            return self._lines(obj, indent, head, ",")
+        parts: list[str] = []
+        n_lines = 0
+        for chunk in self._pp._format(obj, indent, 1, set(), 0):
+            parts.append(chunk)
+            n_lines += chunk.count("\n")
+            if n_lines > _FOLD_ITEM_LINES:
+                closer = _CLOSERS.get(parts[0][-1:], "")
+                return [" " * indent + head + parts[0] + "..." + closer + ","]
+        return (" " * indent + head + "".join(parts) + ",").split("\n")
+
     def _diff_seq(
         self,
         left: Sequence[object],
@@ -214,12 +240,16 @@ class _StructuralDiff:
     ) -> Iterator[str]:
         import difflib
 
+        def item(obj: object) -> Callable[[], list[str]]:
+            return lambda: self._context_lines(obj, indent, "")
+
+        run = _EqualRun(self._context, indent)
         # Stream the common prefix before doing any matching work, so a
         # truncated display stops early; trim the common suffix too.
         common = min(len(left), len(right))
         start = 0
         while start < common and _safe_eq(left[start], right[start]):
-            yield from self._emit("  ", left[start], indent, "", ",")
+            yield from run.add(item(left[start]))
             start += 1
         end = 0
         while end < common - start and _safe_eq(left[-1 - end], right[-1 - end]):
@@ -234,67 +264,45 @@ class _StructuralDiff:
             # so match by text, like ndiff.
             right_text = [self._lines(x, indent, "", ",") for x in right_mid]
             left_text = [self._lines(x, indent, "", ",") for x in left_mid]
-            yield from self._diff_seq_text(
-                left_mid, right_mid, left_text, right_text, indent, depth
-            )
-            for item in left[len(left) - end :]:
-                yield from self._emit("  ", item, indent, "", ",")
-            return
-        matcher = difflib.SequenceMatcher(None, right_keys, left_keys, autojunk=False)
+            right_seq: Sequence[object] = ["\n".join(t) for t in right_text]
+            left_seq: Sequence[object] = ["\n".join(t) for t in left_text]
+        else:
+            left_text = right_text = []
+            right_seq, left_seq = right_keys, left_keys
+
+        def equal_item(j: int) -> Callable[[], list[str]]:
+            if left_text:
+                return lambda: left_text[j]
+            return item(left_mid[j])
+
+        matcher = difflib.SequenceMatcher(None, right_seq, left_seq, autojunk=False)
         for op, i1, i2, j1, j2 in matcher.get_opcodes():
             if op == "equal":
-                for item in left_mid[j1:j2]:
-                    yield from self._emit("  ", item, indent, "", ",")
-                continue
-            n = min(i2 - i1, j2 - j1)
-            for lt, rt in zip(
-                left_mid[j1 : j1 + n], right_mid[i1 : i1 + n], strict=True
-            ):
-                yield from self._diff(lt, rt, indent, "", ",", depth + 1, False)
-            for rt in right_mid[i1 + n : i2]:
-                yield from self._emit("- ", rt, indent, "", ",")
-            for lt in left_mid[j1 + n : j2]:
-                yield from self._emit("+ ", lt, indent, "", ",")
-        for item in left[len(left) - end :]:
-            yield from self._emit("  ", item, indent, "", ",")
-
-    def _diff_seq_text(
-        self,
-        left: Sequence[object],
-        right: Sequence[object],
-        left_text: list[list[str]],
-        right_text: list[list[str]],
-        indent: int,
-        depth: int,
-    ) -> Iterator[str]:
-        import difflib
-
-        matcher = difflib.SequenceMatcher(
-            None,
-            ["\n".join(t) for t in right_text],
-            ["\n".join(t) for t in left_text],
-            autojunk=False,
-        )
-        for op, i1, i2, j1, j2 in matcher.get_opcodes():
-            if op == "equal":
-                for lines in left_text[j1:j2]:
-                    for line in lines:
-                        yield "  " + line
+                for j in range(j1, j2):
+                    yield from run.add(equal_item(j))
                 continue
             n = min(i2 - i1, j2 - j1)
             for k in range(n):
-                lt, rt = left[j1 + k], right[i1 + k]
-                if _safe_eq(lt, rt):
-                    for line in left_text[j1 + k]:
-                        yield "  " + line
+                lt, rt = left_mid[j1 + k], right_mid[i1 + k]
+                if _safe_eq(lt, rt):  # e.g. unittest.mock.ANY
+                    yield from run.add(equal_item(j1 + k))
+                    continue
+                yield from run.flush(final=False)
+                yield from self._diff(lt, rt, indent, "", ",", depth + 1, True)
+            yield from run.flush(final=False)
+            for i in range(i1 + n, i2):
+                if right_text:
+                    yield from ("- " + line for line in right_text[i])
                 else:
-                    yield from self._diff(lt, rt, indent, "", ",", depth + 1, True)
-            for lines in right_text[i1 + n : i2]:
-                for line in lines:
-                    yield "- " + line
-            for lines in left_text[j1 + n : j2]:
-                for line in lines:
-                    yield "+ " + line
+                    yield from self._emit("- ", right_mid[i], indent, "", ",")
+            for j in range(j1 + n, j2):
+                if left_text:
+                    yield from ("+ " + line for line in left_text[j])
+                else:
+                    yield from self._emit("+ ", left_mid[j], indent, "", ",")
+        for obj in left[len(left) - end :]:
+            yield from run.add(item(obj))
+        yield from run.flush(final=True)
 
     def _diff_dict(
         self,
@@ -305,9 +313,25 @@ class _StructuralDiff:
     ) -> Iterator[str]:
         import difflib
 
+        def head(key: object) -> str:
+            return self._pp._repr(key, set(), 0) + ": "
+
         def entry(d: dict[object, object], key: object) -> list[str]:
-            head = self._pp._repr(key, set(), 0) + ": "
-            return self._lines(d[key], indent, head, ",")
+            return self._lines(d[key], indent, head(key), ",")
+
+        def item(key: object) -> Callable[[], list[str]]:
+            return lambda: self._context_lines(left[key], indent, head(key))
+
+        run = _EqualRun(self._context, indent)
+
+        def common_key(key: object) -> Iterator[str]:
+            if _safe_eq(left[key], right[key]):
+                yield from run.add(item(key))
+            else:
+                yield from run.flush(final=False)
+                yield from self._diff(
+                    left[key], right[key], indent, head(key), ",", depth + 1, True
+                )
 
         right_keys = list(right)
         left_keys = list(left)
@@ -315,29 +339,80 @@ class _StructuralDiff:
         for op, i1, i2, j1, j2 in matcher.get_opcodes():
             if op == "equal":
                 for key in right_keys[i1:i2]:
-                    head = self._pp._repr(key, set(), 0) + ": "
-                    yield from self._diff(
-                        left[key], right[key], indent, head, ",", depth + 1, False
-                    )
+                    yield from common_key(key)
                 continue
             # Keys in both dicts but out of order are diffed where the right
             # side has them; the rest is diffed as text, like ndiff would.
             missing: list[str] = []
             for key in right_keys[i1:i2]:
                 if key in left:
-                    yield from difflib.ndiff(missing, [])
-                    missing = []
-                    head = self._pp._repr(key, set(), 0) + ": "
-                    yield from self._diff(
-                        left[key], right[key], indent, head, ",", depth + 1, False
-                    )
+                    if missing:
+                        yield from run.flush(final=False)
+                        yield from difflib.ndiff(missing, [])
+                        missing = []
+                    yield from common_key(key)
                 else:
                     missing += entry(right, key)
             extra: list[str] = []
             for key in left_keys[j1:j2]:
                 if key not in right:
                     extra += entry(left, key)
-            yield from difflib.ndiff(missing, extra)
+            if missing or extra:
+                yield from run.flush(final=False)
+                yield from difflib.ndiff(missing, extra)
+        yield from run.flush(final=True)
+
+
+class _EqualRun:
+    """Collects a run of equal items between changes and emits it, folded
+    to ``context`` items next to each change when ``context`` is set.
+
+    With ``context=None`` every item is emitted as soon as it is added.
+    """
+
+    def __init__(self, context: int | None, indent: int) -> None:
+        self._context = context
+        self._indent = indent
+        self._changed = False
+        self._reset()
+
+    def _reset(self) -> None:
+        self._count = 0
+        self._head: list[Callable[[], list[str]]] = []
+        self._tail: deque[Callable[[], list[str]]] = deque(maxlen=self._context)
+
+    def add(self, render: Callable[[], list[str]]) -> Iterator[str]:
+        if self._context is None:
+            for line in render():
+                yield "  " + line
+            return
+        self._count += 1
+        if len(self._head) <= 2 * self._context:
+            self._head.append(render)
+        self._tail.append(render)
+
+    def flush(self, *, final: bool) -> Iterator[str]:
+        ctx = self._context
+        if ctx is not None and self._count:
+            keep_head = ctx if self._changed else 0
+            keep_tail = 0 if final else ctx
+            if self._count <= keep_head + keep_tail + 1:
+                shown = self._head[: self._count]
+                folded = 0
+            else:
+                shown = self._head[:keep_head]
+                folded = self._count - keep_head - keep_tail
+            for render in shown:
+                for line in render():
+                    yield "  " + line
+            if folded:
+                # Always at least 2: folding one item would not save a line.
+                yield f"  {' ' * self._indent}...  # {folded} equal items"
+                for render in list(self._tail)[len(self._tail) - keep_tail :]:
+                    for line in render():
+                        yield "  " + line
+        self._changed = True
+        self._reset()
 
 
 def _compare_eq_sequence(
