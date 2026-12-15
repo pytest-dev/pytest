@@ -1,0 +1,1 @@
+Pytest now warns about always-true tuple assertions even when loading a test module from cached bytecode.

@@ -428,6 +428,19 @@ def rewrite_asserts(
     AssertionRewriter(module_path, config, source).run(mod)
 
 
+def _warn_about_tuple(lineno: int) -> None:
+    import warnings
+
+    from _pytest.warning_types import PytestAssertRewriteWarning
+
+    warnings.warn_explicit(
+        "assertion is always true, perhaps remove parentheses?",
+        PytestAssertRewriteWarning,
+        sys._getframe(1).f_code.co_filename,
+        lineno,
+    )
+
+
 def _saferepr(obj: object) -> str:
     r"""Get a safe repr of an object for assertion error messages.
 
@@ -740,10 +753,9 @@ class AssertionRewriter(ast.NodeVisitor):
                 col_offset=0,
             ),
         ]
-        imports = [
+        self._preamble: list[ast.stmt] = [
             ast.Import([alias], lineno=lineno, col_offset=0) for alias in aliases
         ]
-        mod.body[pos:pos] = imports
 
         # Collect asserts.
         # Skip rewriting asserts in class bodies since class namespaces (such as
@@ -775,6 +787,8 @@ class AssertionRewriter(ast.NodeVisitor):
                     and not isinstance(field, ast.expr)
                 ):
                     nodes.append((field, in_class))
+
+        mod.body[pos:pos] = self._preamble
 
     @staticmethod
     def is_rewrite_disabled(docstring: str) -> bool:
@@ -867,21 +881,13 @@ class AssertionRewriter(ast.NodeVisitor):
         raises an assertion error with a detailed explanation in case
         the expression is false.
         """
-        if isinstance(assert_.test, ast.Tuple) and len(assert_.test.elts) >= 1:
-            import warnings
-
-            from _pytest.warning_types import PytestAssertRewriteWarning
-
-            # TODO: This assert should not be needed.
-            assert self.module_path is not None
-            warnings.warn_explicit(
-                PytestAssertRewriteWarning(
-                    "assertion is always true, perhaps remove parentheses?"
-                ),
-                category=None,
-                filename=self.module_path,
-                lineno=assert_.lineno,
-            )
+        if isinstance(assert_.test, ast.Tuple) and assert_.test.elts:
+            # Warn on import, even when loading cached bytecode.
+            call = self.helper("_warn_about_tuple", ast.Constant(assert_.lineno))
+            warning = ast.Expr(call)
+            for part in traverse_node(warning):
+                ast.copy_location(part, self._preamble[0])
+            self._preamble.append(warning)
 
         self.statements: list[ast.stmt] = []
         self.variables: list[str] = []

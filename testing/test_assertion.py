@@ -2720,6 +2720,9 @@ def test_assert_tuple_warning(pytester: Pytester) -> None:
     )
     result = pytester.runpytest()
     result.stdout.fnmatch_lines([f"*test_assert_tuple_warning.py:2:*{msg}*"])
+    # The warning should also appear when importing cached bytecode.
+    result = pytester.runpytest("--collect-only")
+    result.stdout.fnmatch_lines([f"*test_assert_tuple_warning.py:2:*{msg}*"])
 
     # tuples with size != 2 should not trigger the warning
     pytester.makepyfile(
