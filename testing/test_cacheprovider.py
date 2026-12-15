@@ -359,32 +359,39 @@ def test_tox_env_dir_with_dotdot(pytester: Pytester, monkeypatch: MonkeyPatch) -
 
 
 def test_cache_clear_skips_untagged_dir(pytester: Pytester) -> None:
-    """``--cache-clear`` deleted ``v/`` and ``d/`` from any directory cache_dir named."""
+    """``--cache-clear`` leaves a directory without ``CACHEDIR.TAG`` alone and warns.
+
+    It used to delete ``v/`` and ``d/`` from any directory cache_dir named.
+    """
     rootdir = pytester.mkdir("sub")
     rootdir.joinpath("pytest.ini").write_text(
         "[pytest]\ncache_dir = ..\n", encoding="utf-8"
     )
     rootdir.joinpath("test_it.py").write_text("def test_pass(): pass", encoding="utf-8")
-    user_file = pytester.path.joinpath("v", "important.txt")
-    user_file.parent.mkdir()
-    user_file.write_text("keep me", encoding="utf-8")
+    user_files = [pytester.path.joinpath(d, "important.txt") for d in ("v", "d")]
+    for user_file in user_files:
+        user_file.parent.mkdir()
+        user_file.write_text("keep me", encoding="utf-8")
 
     result = pytester.runpytest(rootdir, "--cache-clear")
     result.assert_outcomes(passed=1, warnings=1)
     result.stdout.fnmatch_lines(
         [
-            "*PytestCacheWarning: --cache-clear: * was not created by pytest "
-            "(it has no CACHEDIR.TAG), not deleting anything from it"
+            "*PytestCacheWarning: --cache-clear: not clearing *, as it has no "
+            "CACHEDIR.TAG and may not be a pytest cache directory"
         ]
     )
-    assert user_file.read_text(encoding="utf-8") == "keep me"
+    for user_file in user_files:
+        assert user_file.read_text(encoding="utf-8") == "keep me"
 
 
 def test_cache_clear_clears_pytest_created_dir(pytester: Pytester) -> None:
     pytester.makepyfile("def test_pass(): pass")
     pytester.runpytest()
-    lastfailed = pytester.path.joinpath(".pytest_cache", "v", "cache", "nodeids")
-    assert lastfailed.is_file()
+    nodeids = pytester.path.joinpath(".pytest_cache", "v", "cache", "nodeids")
+    assert nodeids.is_file()
+    cache_subdir = pytester.path.joinpath(".pytest_cache", "d", "x")
+    cache_subdir.mkdir(parents=True)
     pytester.makeconftest(
         """
         def pytest_configure(config):
@@ -392,6 +399,21 @@ def test_cache_clear_clears_pytest_created_dir(pytester: Pytester) -> None:
         """
     )
     pytester.runpytest("--cache-clear").assert_outcomes(passed=1)
+    assert not cache_subdir.parent.exists()
+
+
+def test_cache_reportheader_symlinked_rootdir(
+    pytester: Pytester, tmp_path_factory: TempPathFactory
+) -> None:
+    from _pytest.pathlib import symlink_or_skip
+
+    real = tmp_path_factory.mktemp("real")
+    real.joinpath("pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+    real.joinpath("test_it.py").write_text("def test_pass(): pass", encoding="utf-8")
+    link = pytester.path / "link"
+    symlink_or_skip(real, link)
+    result = pytester.runpytest(link, "-v")
+    result.stdout.fnmatch_lines(["cachedir: .pytest_cache"])
 
 
 def test_cache_show(pytester: Pytester) -> None:
