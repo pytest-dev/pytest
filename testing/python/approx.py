@@ -444,6 +444,35 @@ class TestApprox:
         for a, x in examples:
             assert a == approx(x)
 
+    @pytest.mark.parametrize("sign", [1, -1])
+    @pytest.mark.parametrize("difference, matches", [(1, True), (3, False)])
+    def test_large_integers_with_absolute_tolerance(
+        self, sign: int, difference: int, matches: bool
+    ) -> None:
+        expected = sign * 10**400
+        assert ((expected + difference) == approx(expected, abs=2)) is matches
+
+    def test_large_integer_assertion_failure(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            import pytest
+
+            def test_outside_tolerance():
+                expected = 10**400
+                assert expected + 3 == pytest.approx(expected, abs=2)
+            """
+        )
+        result = pytester.runpytest("-vv")
+        result.assert_outcomes(failed=1)
+        result.stdout.fnmatch_lines(
+            [
+                "*comparison failed",
+                f"*Obtained: {10**400 + 3}",
+                f"*Expected: {10**400} ± 2",
+                "*: AssertionError",
+            ]
+        )
+
     def test_opposite_sign(self):
         examples = [(eq, 1e-100, -1e-100), (ne, 1e100, -1e100)]
         for op, a, x in examples:
