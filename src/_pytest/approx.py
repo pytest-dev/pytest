@@ -11,12 +11,8 @@ from collections.abc import Sequence
 from collections.abc import Sized
 from datetime import datetime
 from datetime import timedelta
-from decimal import Context
 from decimal import Decimal
 from decimal import FloatOperation
-from decimal import localcontext
-from decimal import MAX_EMAX
-from decimal import MIN_EMIN
 import math
 from numbers import Complex
 import pprint
@@ -541,6 +537,9 @@ class ApproxScalar(Approx[ExpectedT]):
                 # here, because a tolerance derived from a float carries its
                 # full exact binary expansion (dozens of digits).
                 vetted_tolerance = f"{tolerance:.1e}"
+            elif isinstance(tolerance, int) and tolerance > sys.float_info.max:
+                # Too large to format as a float; only reached for wide integers.
+                vetted_tolerance = f"{Decimal(tolerance):.1e}"
             elif 1e-3 <= tolerance < 1e3:
                 vetted_tolerance = f"{tolerance:n}"
             else:
@@ -599,7 +598,7 @@ class ApproxScalar(Approx[ExpectedT]):
 
         # Return true if the two numbers are within the tolerance.
         result: bool = abs(self.expected - actual) <= self._get_tolerance(
-            allow_wide_integer=type(actual) is int
+            allow_wide_integer=isinstance(actual, int)
         )
         return result
 
@@ -647,26 +646,20 @@ class ApproxScalar(Approx[ExpectedT]):
         try:
             relative_tolerance: float | Decimal = rel * abs_expected  # type: ignore[operator]
         except OverflowError:
+            expected: object = self.expected
             if not (
                 allow_wide_integer
-                and type(self.expected) is int
+                and type(expected) is int
                 and type(rel) is float
                 and math.isfinite(rel)
                 and rel >= 0
             ):
                 raise
-            factor = Decimal.from_float(rel)
-            magnitude = abs(self.expected)
-            # The integer's bit length bounds its decimal digit count without
-            # converting it to a string. Add the factor's digits for an exact product.
-            precision = magnitude.bit_length() + len(factor.as_tuple().digits)
-            with localcontext(Context(prec=precision, Emin=MIN_EMIN, Emax=MAX_EMAX)):
-                relative_tolerance = factor * Decimal(magnitude)
-            # Compare like types, including under Decimal's FloatOperation trap.
-            if isinstance(absolute_tolerance, float):
-                absolute_tolerance = Decimal.from_float(absolute_tolerance)
-            elif isinstance(absolute_tolerance, int):
-                absolute_tolerance = Decimal(absolute_tolerance)
+            # Only integer differences are compared against this, and an integer is
+            # <= x exactly when it is <= floor(x). Flooring the exact product avoids
+            # float and Decimal, whose pure-Python version caps digits at 4300.
+            numerator, denominator = rel.as_integer_ratio()
+            relative_tolerance = abs(expected) * numerator // denominator
 
         if _is_nan(relative_tolerance):
             raise ValueError("relative tolerance can't be NaN.")

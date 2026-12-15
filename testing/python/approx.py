@@ -606,6 +606,13 @@ class TestApprox:
         assert expected + 2 == reference
         assert expected + 3 != reference
 
+    def test_large_integer_with_unusable_relative_tolerance(self) -> None:
+        # An infinite relative tolerance has no exact integer form to fall back on.
+        with pytest.raises(OverflowError):
+            assert 10**400 + 1 == approx(10**400, rel=float("inf"))
+        with pytest.raises(OverflowError):
+            assert 10**400 + 1 == approx(10**400, rel=-1.0)
+
     def test_absolute_tolerance(self):
         within_1e8_abs = [(1e8 + 9e-9, 1e8), (1e0 + 9e-9, 1e0), (1e-8 + 9e-9, 1e-8)]
         for a, x in within_1e8_abs:
