@@ -40,6 +40,7 @@ from _pytest._io import TerminalWriter
 from _pytest._io.wcwidth import wcswidth
 import _pytest._version
 from _pytest.capture import get_terminal_stdout
+from _pytest.capture import terminal_stdout_key
 from _pytest.compat import running_on_ci
 from _pytest.config import _PluggyPlugin
 from _pytest.config import Config
@@ -409,6 +410,9 @@ class TerminalReporter:
             # construct a reporter of their own (pytest-sugar does, despite
             # the @final above).
             file = get_terminal_stdout(config)
+        #: Whether output goes to the capture-immune stdout duplicate, so
+        #: callers need not suspend capture around writes (#5908).
+        self._bypasses_capture = file is config.stash.get(terminal_stdout_key, None)
         self._tw = _pytest.config.create_terminal_writer(config, file)
         self._screen_width = self._tw.fullwidth
         self.currentfspath: Path | str | int | None = None
