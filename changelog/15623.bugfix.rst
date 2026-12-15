@@ -1,0 +1,1 @@
+Fixed :func:`pytest.approx` incorrectly reporting unequal durations when subtracting them would underflow but their absolute difference fits in a :class:`datetime.timedelta`.
