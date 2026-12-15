@@ -1626,3 +1626,39 @@ def test_log_file_cli_fallback_options(pytester: Pytester) -> None:
         assert "info text going to logger" not in contents
         assert "warning text going to logger" not in contents
         assert "error text going to logger" in contents
+
+
+@pytest.mark.parametrize("capture", ["fd", "sys", "tee-sys"])
+def test_live_logging_keeps_streams_installed_by_the_test(
+    pytester: Pytester, capture: str
+) -> None:
+    """Live logging must not replace streams a test installed over capture (#5908).
+
+    Runs in a subprocess: in-process runs have no real stdout to duplicate, so
+    the reporter falls back to sys.stdout and capture is still suspended.
+    """
+    pytester.makepyfile(
+        '''
+        """
+        >>> import logging
+        >>> logging.getLogger("issue5908").warning("warning")
+        >>> print("after")
+        after
+        """
+        import contextlib
+        import io
+        import logging
+
+        def test_redirect():
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                logging.getLogger("x").warning("w")
+                print("hello")
+            assert buf.getvalue() == "hello\\n"
+        '''
+    )
+    result = pytester.runpytest_subprocess(
+        "--doctest-modules", "--log-cli-level=WARNING", f"--capture={capture}"
+    )
+    result.stdout.fnmatch_lines(["*WARNING*issue5908*warning*", "*WARNING*x*w*"])
+    result.assert_outcomes(passed=2)
