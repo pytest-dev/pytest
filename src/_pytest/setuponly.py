@@ -33,24 +33,20 @@ def pytest_fixture_setup(
     fixturedef: FixtureDef[object], request: SubRequest
 ) -> Generator[None, object, object]:
     if request.config.option.setupshow:
-        # Report this fixture before entering user code, including if it hangs.
-        _show_fixture_action(fixturedef, request.config, "SETUP START", end_line=True)
-    try:
-        return (yield)
-    finally:
-        if request.config.option.setupshow:
-            if hasattr(request, "param"):
-                # Save the fixture parameter so ._show_fixture_action() can
-                # display it now and during the teardown (in .finish()).
-                if fixturedef.ids:
-                    if callable(fixturedef.ids):
-                        param = fixturedef.ids(request.param)
-                    else:
-                        param = fixturedef.ids[request.param_index]
+        if hasattr(request, "param"):
+            # Save the fixture parameter so ._show_fixture_action() can
+            # display it now and during the teardown (in .finish()).
+            if fixturedef.ids:
+                if callable(fixturedef.ids):
+                    param = fixturedef.ids(request.param)
                 else:
-                    param = request.param
-                fixturedef.cached_param = param  # type: ignore[attr-defined]
-            _show_fixture_action(fixturedef, request.config, "SETUP")
+                    param = fixturedef.ids[request.param_index]
+            else:
+                param = request.param
+            fixturedef.cached_param = param  # type: ignore[attr-defined]
+        _show_fixture_action(fixturedef, request.config, "SETUP")
+
+    return (yield)
 
 
 def pytest_fixture_post_finalizer(
@@ -65,7 +61,7 @@ def pytest_fixture_post_finalizer(
 
 
 def _show_fixture_action(
-    fixturedef: FixtureDef[object], config: Config, msg: str, *, end_line: bool = False
+    fixturedef: FixtureDef[object], config: Config, msg: str
 ) -> None:
     capman = config.pluginmanager.getplugin("capturemanager")
     if capman:
@@ -88,11 +84,7 @@ def _show_fixture_action(
     if hasattr(fixturedef, "cached_param"):
         tw.write(f"[{saferepr(fixturedef.cached_param, maxsize=42)}]")
 
-    # End the early marker before any output from the fixture body.
-    if end_line:
-        tw.line()
-    else:
-        tw.flush()
+    tw.flush()
 
     if capman:
         capman.resume_global_capture()
