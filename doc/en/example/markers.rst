@@ -227,7 +227,9 @@ You can use ``and``, ``or``, ``not`` and parentheses.
 
 Keywords are matched case-insensitively as substrings.
 For example, ``pytest -k 'common/'`` can select tests from both ``common/`` and
-``uncommon/``. File path keywords use the path portion of the node ID.
+``uncommon/``. The file path keyword excludes the ``::`` suffix of the node ID.
+For example, use ``-k 'test_server.py and TestClass'`` to match the file and
+class names as separate keywords.
 
 A test's own name is only one of its keywords.  The others are:
 
