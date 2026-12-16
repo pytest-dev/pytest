@@ -498,6 +498,9 @@ filterwarnings = [
     # Cython-compiled numpy.random warns on import under PyPy 3.11.16 (PyPy 8.0);
     # hypothesis imports it whenever numpy is loaded, failing any @given test.
     'ignore:cython.collection_type only works on PyPy:RuntimeWarning',
+    # elementpath (via xmlschema) warns on import when the running Python's
+    # Unicode version is newer than its bundled tables (Python 3.16 alphas).
+    'ignore:unexpected Unicode version:UnicodeWarning',
 ]
 pytester_example_dir = "testing/example_scripts"
 markers = [
