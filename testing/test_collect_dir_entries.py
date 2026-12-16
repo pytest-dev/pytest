@@ -19,15 +19,16 @@ class FakeEntry:
     kind: str | None = None
     error: OSError | None = None
 
-    def is_dir(self) -> bool:
+    def _is(self, kind: str) -> bool:
         if self.error:
             raise self.error
-        return self.kind == "dir"
+        return self.kind == kind
+
+    def is_dir(self) -> bool:
+        return self._is("dir")
 
     def is_file(self) -> bool:
-        if self.error:
-            raise self.error
-        return self.kind == "file"
+        return self._is("file")
 
 
 @pytest.mark.parametrize(
