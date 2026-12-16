@@ -494,8 +494,11 @@ def _should_repr_global_name(obj: object) -> bool:
         return True
 
 
-def _format_boolop(explanations: Iterable[str], is_or: bool) -> str:
-    explanation = "(" + ((is_or and " or ") or " and ").join(explanations) + ")"
+def _format_boolop(explanations: Iterable[str], op: bool | str) -> str:
+    # ``op`` was a bool (is_or) before ``??`` support; keep accepting it.
+    if not isinstance(op, str):
+        op = "or" if op else "and"
+    explanation = "(" + f" {op} ".join(explanations) + ")"
     return explanation.replace("%", "%%")
 
 
@@ -1028,7 +1031,11 @@ class AssertionRewriter(ast.NodeVisitor):
         res_var = self.variable()
         expl_list = self.assign(ast.List([], ast.Load()))
         app = ast.Attribute(expl_list, "append", ast.Load())
-        is_or = int(isinstance(boolop.op, ast.Or))
+        is_or = isinstance(boolop.op, ast.Or)
+        # ast.Coalesce (``??``, PEP 824) only exists on Python 3.16+.
+        coalesce_cls = getattr(ast, "Coalesce", None)
+        is_coalesce = coalesce_cls is not None and isinstance(boolop.op, coalesce_cls)
+        op_sym = "??" if is_coalesce else "or" if is_or else "and"
         body = save = self.statements
         fail_save = self.expl_stmts
         levels = len(boolop.values) - 1
@@ -1070,14 +1077,17 @@ class AssertionRewriter(ast.NodeVisitor):
                 # snapshotted when a later walrus would corrupt them;
                 # calls/compares return @py_assert vars from assign()).
                 cond: ast.expr = res
-                if is_or:
+                if is_coalesce:
+                    # ``??`` evaluates the next operand only if this one is None.
+                    cond = ast.Compare(res, [ast.Is()], [ast.Constant(None)])
+                elif is_or:
                     cond = ast.UnaryOp(ast.Not(), cond)
                 inner: list[ast.stmt] = []
                 self.statements.append(ast.If(cond, inner, []))
                 self.statements = body = inner
         self.statements = save
         self.expl_stmts = fail_save
-        expl_template = self.helper("_format_boolop", expl_list, ast.Constant(is_or))
+        expl_template = self.helper("_format_boolop", expl_list, ast.Constant(op_sym))
         expl = self.pop_format_context(expl_template)
         return ast.Name(res_var, ast.Load()), self.explanation_param(expl)
 

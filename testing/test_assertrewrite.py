@@ -735,6 +735,32 @@ class TestAssertionRewrite:
 
         assert getmsg(f2) == "assert (False or (4 % 2))"
 
+    @pytest.mark.skipif(
+        not hasattr(ast, "Coalesce"), reason="?? operator requires Python 3.16+"
+    )
+    def test_coalesce_operator(self, pytester: Pytester) -> None:
+        """``??`` (PEP 824) only evaluates the next operand when the left one is None (#15642)."""
+        pytester.makepyfile(
+            """
+            def test_fallback():
+                assert None ?? True
+
+            def test_short_circuit():
+                assert True ?? (1 / 0)
+
+            def test_falsy_left():
+                assert (0 ?? 5) == 0
+
+            def test_fail():
+                x = None
+                y = 0
+                assert x ?? y
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=3, failed=1)
+        result.stdout.fnmatch_lines(["*assert (None ?? 0)"])
+
     def test_at_operator_issue1290(self, pytester: Pytester) -> None:
         pytester.makepyfile(
             """
