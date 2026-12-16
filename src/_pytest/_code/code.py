@@ -1483,7 +1483,6 @@ class ReprEntry(TerminalRepr):
                 self.reprlocals.toterminal(tw, indent=" " * 8)
             return
 
-        # Locals already include the arguments; skip the separate block.
         if self.reprfuncargs and self.reprlocals is None:
             self.reprfuncargs.toterminal(tw)
 
