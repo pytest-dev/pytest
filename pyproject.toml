@@ -502,6 +502,9 @@ filterwarnings = [
     # elementpath (via xmlschema) warns on import when the running Python's
     # Unicode version is newer than its bundled tables (Python 3.16 alphas).
     'ignore:unexpected Unicode version:UnicodeWarning',
+    # xmlschema and elementpath still import typing.AnyStr (deprecated in 3.16).
+    'ignore:.typing\.AnyStr. is deprecated:DeprecationWarning:xmlschema.*',
+    'ignore:.typing\.AnyStr. is deprecated:DeprecationWarning:elementpath.*',
 ]
 pytester_example_dir = "testing/example_scripts"
 markers = [
