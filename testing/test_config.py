@@ -3668,8 +3668,7 @@ class TestNativeTomlOptionTypes:
     def test_get_verbosity_ini_numeric_string(self, pytester: Pytester) -> None:
         pytester.makeini("[pytest]\nverbosity_assertions = 2\n")
         config = pytester.parseconfig()
-        with warnings.catch_warnings():
-            warnings.simplefilter("error")
+        with warnings.catch_warnings(action="error"):
             assert config.get_verbosity(Config.VERBOSITY_ASSERTIONS) == 2
 
     @pytest.mark.parametrize("toml_value", ['"loud"', "true", "2.5"])
