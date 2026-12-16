@@ -742,16 +742,16 @@ class TestAssertionRewrite:
         The rewritten code never emits the BoolOp node itself, so this runs on
         every Python version by swapping the operator of a parsed ``and``.
         """
-        if not hasattr(ast, "Coalesce"):
 
-            class Coalesce(ast.boolop):
-                pass
+        class FakeCoalesce(ast.boolop):
+            pass
 
-            monkeypatch.setattr(ast, "Coalesce", Coalesce, raising=False)
+        coalesce = getattr(ast, "Coalesce", FakeCoalesce)
+        monkeypatch.setattr(ast, "Coalesce", coalesce, raising=False)
         src = "def f(a, b):\n    assert a() and b()\n"
         tree = ast.parse(src)
         assert_stmt = tree.body[0].body[0]  # type: ignore[attr-defined]
-        assert_stmt.test.op = ast.Coalesce()  # type: ignore[attr-defined]
+        assert_stmt.test.op = coalesce()
         rewrite_asserts(tree, src.encode())
         ns: dict[str, object] = {}
         exec(compile(tree, "<test>", "exec"), ns)
