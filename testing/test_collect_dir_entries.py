@@ -77,16 +77,15 @@ def test_unreadable_entry_is_ignorable_and_does_not_break_siblings() -> None:
         FakeEntry("/p/test_x.py", "file"),
     ]
     collector = make_collector(ignored={Path("/p/denied")})
-    assert list(_collect_dir_entries(collector, entries)) == [  # type: ignore[arg-type]
-        "dir:ok",
-        "file:test_x.py",
-    ]
+    collected: list[object] = list(_collect_dir_entries(collector, entries))  # type: ignore[arg-type]
+    assert collected == ["dir:ok", "file:test_x.py"]
 
 
 def test_unreadable_entry_not_ignored_is_collected_as_directory() -> None:
     entries = [FakeEntry("/p/denied", error=PermissionError(13, "denied"))]
     collector = make_collector(ignored=set())
-    assert list(_collect_dir_entries(collector, entries)) == ["dir:denied"]  # type: ignore[arg-type]
+    collected: list[object] = list(_collect_dir_entries(collector, entries))  # type: ignore[arg-type]
+    assert collected == ["dir:denied"]
 
 
 @pytest.mark.skipif(
