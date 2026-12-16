@@ -82,8 +82,9 @@ def pytest_addoption(parser: Parser) -> None:
 
 
 def pytest_configure(config: Config) -> None:
-    # Eagerly validate the value; it is only read lazily when an assertion fails.
+    # Eagerly validate the values; they are only read lazily when an assertion fails.
     config.getini("assertion_text_diff_style")
+    truncate._budget_from_config(config)
 
 
 def register_assert_rewrite(*names: str) -> None:
