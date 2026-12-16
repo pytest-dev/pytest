@@ -45,6 +45,7 @@ from _pytest.config import Config
 from _pytest.config import ExitCode
 from _pytest.config import hookimpl
 from _pytest.config.argparsing import Parser
+from _pytest.deprecated import TERMINAL_WRITE_LINE_BYTES
 from _pytest.nodeid import NodeId
 from _pytest.nodes import Item
 from _pytest.nodes import Node
@@ -545,6 +546,7 @@ class TerminalReporter:
 
     def write_line(self, line: str | bytes, **markup: bool) -> None:
         if not isinstance(line, str):
+            warnings.warn(TERMINAL_WRITE_LINE_BYTES.format(), stacklevel=2)
             line = str(line, errors="replace")
         self.ensure_newline()
         self._tw.line(line, **markup)
@@ -1184,24 +1186,22 @@ class TerminalReporter:
                 if not reports:
                     return
                 self.write_sep("=", sep_title)
+                teardown_reports = self._get_teardown_reports()
                 for rep in reports:
                     if rep.sections:
                         msg = self._getfailureheadline(rep)
                         self.write_sep("_", msg, green=True, bold=True)
                         self._outrep_summary(rep)
-                    self._handle_teardown_sections(rep.id)
+                    for report in teardown_reports.get(rep.id, ()):
+                        self.print_teardown_sections(report)
 
-    def _get_teardown_reports(self, node_id: NodeId) -> list[TestReport]:
-        reports = self.getreports("")
-        return [
-            report
-            for report in reports
-            if report.when == "teardown" and report.id == node_id
-        ]
-
-    def _handle_teardown_sections(self, node_id: NodeId) -> None:
-        for report in self._get_teardown_reports(node_id):
-            self.print_teardown_sections(report)
+    def _get_teardown_reports(self) -> dict[NodeId, list[TestReport]]:
+        """Passed teardown reports, grouped by node id."""
+        by_id: dict[NodeId, list[TestReport]] = {}
+        for report in self.getreports(""):
+            if report.when == "teardown":
+                by_id.setdefault(report.id, []).append(report)
+        return by_id
 
     def print_teardown_sections(self, rep: TestReport) -> None:
         showcapture = self.config.option.showcapture
@@ -1245,11 +1245,13 @@ class TerminalReporter:
                         self._outrep_summary(rep)
                         self.write_line(line)
                 else:
+                    teardown_reports = self._get_teardown_reports()
                     for rep in reports:
                         msg = self._getfailureheadline(rep)
                         self.write_sep("_", msg, red=True, bold=True)
                         self._outrep_summary(rep)
-                        self._handle_teardown_sections(rep.id)
+                        for report in teardown_reports.get(rep.id, ()):
+                            self.print_teardown_sections(report)
 
     def summary_errors(self) -> None:
         if self.config.option.tbstyle != "no":
@@ -1688,23 +1690,24 @@ def format_node_duration(seconds: float) -> str:
     """Format the given seconds in a human readable manner to show in the test progress."""
     # The formatting is designed to be compact and readable, with at most 7 characters
     # for durations below 100 hours.
-    if seconds < 0.00001:
-        return f" {seconds * 1000000:.3f}us"
-    if seconds < 0.0001:
-        return f" {seconds * 1000000:.2f}us"
-    if seconds < 0.001:
-        return f" {seconds * 1000000:.1f}us"
-    if seconds < 0.01:
-        return f" {seconds * 1000:.3f}ms"
-    if seconds < 0.1:
-        return f" {seconds * 1000:.2f}ms"
-    if seconds < 1:
-        return f" {seconds * 1000:.1f}ms"
-    if seconds < 60:
-        return f" {seconds:.3f}s"
-    if seconds < 3600:
-        return f" {seconds // 60:.0f}m {seconds % 60:.0f}s"
-    return f" {seconds // 3600:.0f}h {(seconds % 3600) // 60:.0f}m"
+    # Pick the unit based on the rounded value, so that e.g. 999.96us is shown
+    # as "1.000ms" instead of "1000.0us".
+    for scale, unit, precision, limit in (
+        (1000000, "us", 3, 10),
+        (1000000, "us", 2, 100),
+        (1000000, "us", 1, 1000),
+        (1000, "ms", 3, 10),
+        (1000, "ms", 2, 100),
+        (1000, "ms", 1, 1000),
+        (1, "s", 3, 60),
+    ):
+        text = f"{seconds * scale:.{precision}f}"
+        if float(text) < limit:
+            return f" {text}{unit}"
+    whole_seconds = round(seconds)
+    if whole_seconds < 3600:
+        return f" {whole_seconds // 60}m {whole_seconds % 60}s"
+    return f" {whole_seconds // 3600}h {(whole_seconds % 3600) // 60}m"
 
 
 def _get_raw_skip_reason(report: TestReport) -> str:
