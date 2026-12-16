@@ -19,6 +19,7 @@ import sys
 from typing import final
 from typing import Literal
 from typing import overload
+from typing import Protocol
 from typing import TYPE_CHECKING
 import warnings
 
@@ -467,7 +468,11 @@ def pytest_ignore_collect(collection_path: Path, config: Config) -> bool | None:
     if not allow_in_venv and _in_venv(collection_path):
         return True
 
-    if collection_path.is_dir():
+    try:
+        is_dir = collection_path.is_dir()
+    except PermissionError:
+        is_dir = True
+    if is_dir:
         norecursepatterns = config.getini("norecursedirs")
         if any(fnmatch_ex(pat, collection_path) for pat in norecursepatterns):
             return True
@@ -536,6 +541,54 @@ class _bestrelpath_cache(dict[Path, str]):
         return r
 
 
+class _DirEntryLike(Protocol):
+    @property
+    def path(self) -> str: ...
+    def is_dir(self) -> bool: ...
+    def is_file(self) -> bool: ...
+
+
+def _classify_dir_entry(entry: _DirEntryLike) -> Literal["dir", "file"] | None:
+    """Classify a directory entry without raising for unreadable entries.
+
+    An entry that exists but cannot be inspected (e.g. a symlink into a
+    directory we may not search) is classified as a directory: if it is
+    ignored nothing happens, otherwise collecting it fails on its own node.
+    """
+    try:
+        if entry.is_dir():
+            return "dir"
+        if entry.is_file():
+            return "file"
+    except PermissionError:
+        return "dir"
+    return None
+
+
+def _collect_dir_entries(
+    collector: nodes.Directory, entries: Iterable[_DirEntryLike]
+) -> Iterator[nodes.Item | nodes.Collector]:
+    """The shared loop of :class:`Dir` and :class:`~pytest.Package`."""
+    session = collector.session
+    config = collector.config
+    ihook = collector.ihook
+    for entry in entries:
+        kind = _classify_dir_entry(entry)
+        if kind is None:
+            continue
+        path = Path(entry.path)
+        is_dir = kind == "dir"
+        if not session.isinitpath(path, with_parents=is_dir):
+            if ihook.pytest_ignore_collect(collection_path=path, config=config):
+                continue
+        if is_dir:
+            col = ihook.pytest_collect_directory(path=path, parent=collector)
+            if col is not None:
+                yield col
+        else:
+            yield from ihook.pytest_collect_file(file_path=path, parent=collector)
+
+
 @final
 class Dir(nodes.Directory):
     """Collector of files in a file system directory.
@@ -565,27 +618,7 @@ class Dir(nodes.Directory):
         return super().from_parent(parent=parent, path=path)
 
     def collect(self) -> Iterable[nodes.Item | nodes.Collector]:
-        config = self.config
-        col: nodes.Collector | None
-        cols: Sequence[nodes.Collector]
-        ihook = self.ihook
-        for direntry in scandir(self.path):
-            if direntry.is_dir():
-                path = Path(direntry.path)
-                if not self.session.isinitpath(path, with_parents=True):
-                    if ihook.pytest_ignore_collect(collection_path=path, config=config):
-                        continue
-                col = ihook.pytest_collect_directory(path=path, parent=self)
-                if col is not None:
-                    yield col
-
-            elif direntry.is_file():
-                path = Path(direntry.path)
-                if not self.session.isinitpath(path):
-                    if ihook.pytest_ignore_collect(collection_path=path, config=config):
-                        continue
-                cols = ihook.pytest_collect_file(file_path=path, parent=self)
-                yield from cols
+        yield from _collect_dir_entries(self, scandir(self.path))
 
 
 @final
