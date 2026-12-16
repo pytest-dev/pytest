@@ -223,13 +223,11 @@ jobs:
             tox_env: "py315"
             use_coverage: true
 
-          # 3.16 is in alpha and the suite is not clean on it yet.
           - name: "ubuntu-py316"
             python: "3.16"
             os: ubuntu-latest
             tox_env: "py316"
             use_coverage: true
-            xfail: true
 
           - name: "ubuntu-pypy3-xdist"
             python: "pypy-3.11"

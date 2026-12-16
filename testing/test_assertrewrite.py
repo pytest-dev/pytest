@@ -783,9 +783,8 @@ class TestAssertionRewrite:
     @pytest.mark.skipif(
         not hasattr(ast, "Coalesce"), reason="?? operator requires Python 3.16+"
     )
-    def test_coalesce_operator(self, pytester: Pytester) -> None:  # pragma: no cover
+    def test_coalesce_operator(self, pytester: Pytester) -> None:
         """``??`` (PEP 824) only evaluates the next operand when the left one is None (#15642)."""
-        # Only runs on 3.16+, whose CI job does not upload coverage yet.
         pytester.makepyfile(
             """
             def test_fallback():
