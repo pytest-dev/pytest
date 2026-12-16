@@ -249,6 +249,19 @@ class TestConfigTmpPath:
             ["*PytestRemovedIn10Warning: tmp_path_retention_count = '2' in TOML*"]
         )
 
+    def test_retention_count_invalid(self, pytester: Pytester) -> None:
+        """An invalid count is a usage error, not an internal error."""
+        pytester.makeini("[pytest]\ntmp_path_retention_count = abc\n")
+        pytester.makepyfile("def test(): pass")
+
+        result = pytester.runpytest()
+
+        assert result.ret == pytest.ExitCode.USAGE_ERROR
+        result.stderr.fnmatch_lines(
+            ["*config option 'tmp_path_retention_count' expects an int, got 'abc'"]
+        )
+        result.stdout.no_fnmatch_line("*INTERNALERROR*")
+
     @pytest.mark.parametrize("policy", ['"failed"', '"all"'])
     @pytest.mark.parametrize("count", [0, 1, 3])
     def test_retention_count(self, pytester: Pytester, policy, count) -> None:
