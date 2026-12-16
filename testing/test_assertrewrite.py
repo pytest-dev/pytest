@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+from collections.abc import Callable
 from collections.abc import Generator
 from collections.abc import Mapping
 import dis
@@ -734,6 +735,50 @@ class TestAssertionRewrite:
             assert False or 4 % 2
 
         assert getmsg(f2) == "assert (False or (4 % 2))"
+
+    def test_coalesce_short_circuit(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """``??`` only evaluates the next operand when the left one is None (#15642).
+
+        The rewritten code never emits the BoolOp node itself, so this runs on
+        every Python version by swapping the operator of a parsed ``and``.
+        """
+        if not hasattr(ast, "Coalesce"):
+
+            class Coalesce(ast.boolop):
+                pass
+
+            monkeypatch.setattr(ast, "Coalesce", Coalesce, raising=False)
+        src = "def f(a, b):\n    assert a() and b()\n"
+        tree = ast.parse(src)
+        assert_stmt = tree.body[0].body[0]  # type: ignore[attr-defined]
+        assert_stmt.test.op = ast.Coalesce()  # type: ignore[attr-defined]
+        rewrite_asserts(tree, src.encode())
+        ns: dict[str, object] = {}
+        exec(compile(tree, "<test>", "exec"), ns)
+        f = cast("Callable[..., None]", ns["f"])
+
+        calls: list[str] = []
+
+        def left(value: object) -> Callable[[], object]:
+            def inner() -> object:
+                calls.append("a")
+                return value
+
+            return inner
+
+        def right() -> object:
+            calls.append("b")
+            return 0
+
+        f(left(True), right)
+        assert calls == ["a"]
+        # A falsy left operand that is not None still short-circuits.
+        with pytest.raises(AssertionError, match=r"^assert \(0\)"):
+            f(left(0), right)
+        assert calls == ["a", "a"]
+        with pytest.raises(AssertionError, match=r"^assert \(None \?\? 0\)"):
+            f(left(None), right)
+        assert calls == ["a", "a", "a", "b"]
 
     @pytest.mark.skipif(
         not hasattr(ast, "Coalesce"), reason="?? operator requires Python 3.16+"

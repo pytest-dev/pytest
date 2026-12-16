@@ -494,10 +494,7 @@ def _should_repr_global_name(obj: object) -> bool:
         return True
 
 
-def _format_boolop(explanations: Iterable[str], op: bool | str) -> str:
-    # ``op`` was a bool (is_or) before ``??`` support; keep accepting it.
-    if not isinstance(op, str):
-        op = "or" if op else "and"
+def _format_boolop(explanations: Iterable[str], op: str) -> str:
     explanation = "(" + f" {op} ".join(explanations) + ")"
     return explanation.replace("%", "%%")
 
