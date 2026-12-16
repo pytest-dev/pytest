@@ -73,6 +73,7 @@ def make_collector(ignored: set[Path]) -> SimpleNamespace:
 def test_unreadable_entry_is_ignorable_and_does_not_break_siblings() -> None:
     entries = [
         FakeEntry("/p/denied", error=PermissionError(13, "denied")),
+        FakeEntry("/p/fifo", None),
         FakeEntry("/p/ok", "dir"),
         FakeEntry("/p/test_x.py", "file"),
     ]
