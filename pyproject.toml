@@ -66,7 +66,8 @@ optional-dependencies.dev = [
     # Test execution and coverage
     "coverage>=7.5",
     "hypothesis>=6.75",
-    "mock",
+    # mock 5.2.0 imports asyncio.set_event_loop_policy, removed in Python 3.16.
+    "mock; python_version<'3.16'",
     "numpy>=1.26",
     "pexpect>=4.9",
     "pytest-xdist>=3.5",
