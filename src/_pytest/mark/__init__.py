@@ -217,9 +217,14 @@ class KeywordMatcher:
         # Add the markers to the keywords as we no longer handle them correctly.
         mapped_names.update(mark.name for mark in item.iter_markers())
 
+        # The node id path can be deeper than the nearest filesystem
+        # collector's path: an item collected by a custom collector below a
+        # directory carries the file it came from in its node id, while the
+        # nearest filesystem collector is that directory. Add both.
         collector = item.getparent(FSCollector)  # type: ignore[type-abstract]
-        if collector is not None and collector.id.path:
-            mapped_names.add(collector.id.path)
+        for path in (collector.id.path if collector is not None else "", item.id.path):
+            if path:
+                mapped_names.add(path)
 
         return cls(mapped_names)
 

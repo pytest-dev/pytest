@@ -1092,6 +1092,32 @@ class TestKeywordSelection:
         result.assert_outcomes(passed=1, deselected=1)
         result.stdout.fnmatch_lines([f"*::{expected} PASSED*"])
 
+    def test_keyword_matcher_includes_the_item_path_below_a_custom_collector(self) -> None:
+        """An item collected by a custom collector keeps its file path keyword.
+
+        The nearest filesystem collector of such an item is the directory the
+        custom collector lives in, so its path alone does not cover the file
+        the item came from.
+        """
+        from _pytest.mark import KeywordMatcher
+
+        directory = mock.Mock()
+        directory.id = NodeId.parse("subdir")
+
+        item = mock.Mock()
+        item.listchain.return_value = []
+        item.listextrakeywords.return_value = set()
+        item.iter_markers.return_value = []
+        item.function = None
+        item.id = NodeId.parse("subdir/synthetic.data::synthetic_case")
+        item.getparent.return_value = directory
+
+        matcher = KeywordMatcher.from_item(item)
+
+        assert matcher("subdir/synthetic.data")
+        assert matcher("subdir/")
+        assert not matcher("other/")
+
     def test_select_simple(self, pytester: Pytester) -> None:
         file_test = pytester.makepyfile(
             """
