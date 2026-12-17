@@ -1279,6 +1279,7 @@ class TerminalRepr:
         # information.
         io = StringIO()
         tw = TerminalWriter(file=io)
+        tw.hasmarkup = False
         self.toterminal(tw)
         return io.getvalue().strip()
 
