@@ -62,12 +62,15 @@ DEVELOPMENT_STATUS_CLASSIFIERS = (
     "Development Status :: 7 - Inactive",
 )
 ADDITIONAL_PROJECTS = {  # set of additional projects to consider as plugins
+    "agentprobe-toolkit",
+    "agentverify",
     "logassert",
     "logot",
     "nuts",
     "flask_fixture",
     "databricks-labs-pytester",
     "tursu",
+    "syrupy",
 }
 
 

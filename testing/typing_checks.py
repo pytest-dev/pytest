@@ -8,10 +8,12 @@ none of the code triggers any mypy errors.
 from __future__ import annotations
 
 import contextlib
+from pathlib import Path
 from typing import Literal
 
 from typing_extensions import assert_type
 
+from _pytest._py.path import LocalPath
 import pytest
 from pytest import MonkeyPatch
 from pytest import ScopeName
@@ -78,3 +80,7 @@ def check_scope_typing() -> None:
 @pytest.mark.parametrize("x", [ImportError, AttributeError])
 def check_mypy_bug_with_argvalues(x) -> None:
     pass
+
+
+def check_local_path_join(tmpdir: LocalPath) -> None:
+    tmpdir.join("subdir", Path("example.txt"))
