@@ -58,6 +58,23 @@ together with the ``dev`` group, by running from the same directory:
         pip install -e . --group dev
         pytest
 
+    On Windows, use PowerShell and run instead:
+
+    .. code-block:: powershell
+
+        python -m venv .venv
+        .venv\Scripts\Activate.ps1
+        pip install -e . --group dev
+        pytest
+
+    If PowerShell reports that running scripts is disabled, allow local
+    scripts for your user first, then activate again
+    (see the :mod:`venv` documentation for details):
+
+    .. code-block:: powershell
+
+        Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+
 .. tab:: uv
 
     `uv <https://docs.astral.sh/uv/>`__ creates ``.venv``, installs your
