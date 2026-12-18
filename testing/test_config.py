@@ -13,6 +13,7 @@ import textwrap
 from typing import Any
 from typing import cast
 from typing import Literal
+import traceback
 import warnings
 
 import _pytest._code
@@ -1181,6 +1182,38 @@ class TestConfigAPI:
         ):
             result = config.getini("myname")
         assert result == ["value1", "value2"]
+
+    def test_addini_string_non_str_warning_traceback(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makeconftest(
+            """
+            def pytest_addoption(parser):
+                parser.addini("myname", "", type="string")
+            """
+        )
+        pytester.makepyprojecttoml(
+            """
+            [tool.pytest.ini_options]
+            myname = ["value1", "value2"]
+            """
+        )
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", pytest.PytestRemovedIn10Warning)
+
+            with pytest.raises(pytest.PytestRemovedIn10Warning) as first:
+                pytester.parseconfig().getini("myname")
+
+            with pytest.raises(pytest.PytestRemovedIn10Warning) as second:
+                pytester.parseconfig().getini("myname")
+
+        assert first.value is not second.value
+
+        first_depth = len(list(traceback.walk_tb(first.value.__traceback__)))
+        second_depth = len(list(traceback.walk_tb(second.value.__traceback__)))
+
+        assert second_depth == first_depth
 
     UNION_CONFTEST = """
         def pytest_addoption(parser):
