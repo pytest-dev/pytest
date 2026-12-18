@@ -112,7 +112,7 @@ INI_STRING_TYPE_NON_STR_VALUE = UnformattedWarning(
     "In a future version this will raise a TypeError, matching the behavior of the "
     "corresponding TOML config path.\n"
     "If your plugin intentionally accepts non-string values, declare an explicit type "
-    '(e.g. type="args") instead of relying on the implicit string default.'
+    '(e.g. type="args") instead of relying on the implicit string default.',
 )
 
 TOML_NUMERIC_STRING = UnformattedWarning(

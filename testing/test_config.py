@@ -10,10 +10,10 @@ from pathlib import Path
 import re
 import sys
 import textwrap
+import traceback
 from typing import Any
 from typing import cast
 from typing import Literal
-import traceback
 import warnings
 
 import _pytest._code
@@ -1183,9 +1183,7 @@ class TestConfigAPI:
             result = config.getini("myname")
         assert result == ["value1", "value2"]
 
-    def test_addini_string_non_str_warning_traceback(
-        self, pytester: Pytester
-    ) -> None:
+    def test_addini_string_non_str_warning_traceback(self, pytester: Pytester) -> None:
         pytester.makeconftest(
             """
             def pytest_addoption(parser):
