@@ -1120,6 +1120,33 @@ class TestKeywordSelection:
         assert matcher("subdir/")
         assert not matcher("other/")
 
+    def test_keyword_matcher_ignores_an_item_without_a_path(self) -> None:
+        """An item with no path adds no path keyword.
+
+        A plugin can create an item outside any file, with a node id such as
+        ``::synthetic_case``. Such an item has no filesystem collector above it
+        and an empty node id path, so neither of them adds a keyword.
+        """
+        from _pytest.mark import KeywordMatcher
+
+        node = mock.Mock()
+        node.name = "synthetic_case"
+
+        item = mock.Mock()
+        item.listchain.return_value = [node]
+        item.listextrakeywords.return_value = set()
+        item.iter_markers.return_value = []
+        item.function = None
+        item.id = NodeId.parse("::synthetic_case")
+        item.getparent.return_value = None
+
+        matcher = KeywordMatcher.from_item(item)
+
+        assert matcher("synthetic_case")
+        assert not matcher("subdir/")
+        # The empty path is not added as a keyword of its own.
+        assert matcher._names == {"synthetic_case"}
+
     def test_select_simple(self, pytester: Pytester) -> None:
         file_test = pytester.makepyfile(
             """
