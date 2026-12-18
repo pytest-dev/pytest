@@ -1092,7 +1092,9 @@ class TestKeywordSelection:
         result.assert_outcomes(passed=1, deselected=1)
         result.stdout.fnmatch_lines([f"*::{expected} PASSED*"])
 
-    def test_keyword_matcher_includes_the_item_path_below_a_custom_collector(self) -> None:
+    def test_keyword_matcher_includes_the_item_path_below_a_custom_collector(
+        self,
+    ) -> None:
         """An item collected by a custom collector keeps its file path keyword.
 
         The nearest filesystem collector of such an item is the directory the
