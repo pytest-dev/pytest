@@ -46,13 +46,19 @@ def _max_diff(current: Any, candidate: Any) -> Any:
 
 
 def _vetted_diffs(
-    max_abs_diff: Any, max_rel_diff: Any, rel_diff_is_infinite: bool
+    max_abs_diff: Any,
+    max_rel_diff: Any,
+    rel_diff_is_infinite: bool,
+    diff_is_nan: bool,
 ) -> tuple[Any, Any]:
     """Turn the accumulators into the values shown in the failure message.
 
     ``-math.inf`` means "no difference could be computed at all", which happens
-    when every mismatched element is a non-number (#13012).
+    when every mismatched element is a non-number (#13012). A NaN difference
+    makes both maxima undefined, even if other differences were computed.
     """
+    if diff_is_nan:
+        return math.nan, math.nan
     if rel_diff_is_infinite:
         max_rel_diff = math.inf
     return (
@@ -216,11 +222,18 @@ class ApproxNumpy(Approx[ndarray]):
         max_abs_diff: Any = None
         max_rel_diff: Any = None
         rel_diff_is_infinite = False
+        diff_is_nan = False
         different_ids = []
         for index in itertools.product(*(range(i) for i in np_array_shape)):
             approx_value = get_value_from_nested_list(approx_side_as_seq, index)
             other_value = get_value_from_nested_list(other_side_as_array, index)
             if approx_value != other_value:
+                if _is_quiet_decimal_nan(
+                    approx_value.expected
+                ) or _is_quiet_decimal_nan(other_value):
+                    diff_is_nan = True
+                    different_ids.append(index)
+                    continue
                 abs_diff = abs(approx_value.expected - other_value)
                 max_abs_diff = _max_diff(max_abs_diff, abs_diff)
                 if other_value == 0:
@@ -230,7 +243,7 @@ class ApproxNumpy(Approx[ndarray]):
                 different_ids.append(index)
 
         max_abs_diff, max_rel_diff = _vetted_diffs(
-            max_abs_diff, max_rel_diff, rel_diff_is_infinite
+            max_abs_diff, max_rel_diff, rel_diff_is_infinite, diff_is_nan
         )
 
         message_data = [
@@ -329,10 +342,17 @@ class ApproxMapping(Approx[Mapping[Any, Any]]):
         max_abs_diff: Any = None
         max_rel_diff: Any = None
         rel_diff_is_infinite = False
+        diff_is_nan = False
         different_ids = []
         for approx_key, approx_value in approx_side_as_map.items():
             other_value = other_side[approx_key]
             if approx_value != other_value:
+                if _is_quiet_decimal_nan(
+                    approx_value.expected
+                ) or _is_quiet_decimal_nan(other_value):
+                    diff_is_nan = True
+                    different_ids.append(approx_key)
+                    continue
                 if approx_value.expected is not None and other_value is not None:
                     try:
                         max_abs_diff = _max_diff(
@@ -356,7 +376,7 @@ class ApproxMapping(Approx[Mapping[Any, Any]]):
                 different_ids.append(approx_key)
 
         max_abs_diff, max_rel_diff = _vetted_diffs(
-            max_abs_diff, max_rel_diff, rel_diff_is_infinite
+            max_abs_diff, max_rel_diff, rel_diff_is_infinite, diff_is_nan
         )
 
         message_data = [
@@ -426,11 +446,18 @@ class ApproxSequenceLike(Approx[Sequence[Any]]):
         max_abs_diff: Any = None
         max_rel_diff: Any = None
         rel_diff_is_infinite = False
+        diff_is_nan = False
         different_ids = []
         for i, (approx_value, other_value) in enumerate(
             zip(approx_side_as_map, other_side, strict=True)
         ):
             if approx_value != other_value:
+                if _is_quiet_decimal_nan(
+                    approx_value.expected
+                ) or _is_quiet_decimal_nan(other_value):
+                    diff_is_nan = True
+                    different_ids.append(i)
+                    continue
                 try:
                     abs_diff = abs(approx_value.expected - other_value)
                     max_abs_diff = _max_diff(max_abs_diff, abs_diff)
@@ -451,7 +478,7 @@ class ApproxSequenceLike(Approx[Sequence[Any]]):
                 different_ids.append(i)
 
         max_abs_diff, max_rel_diff = _vetted_diffs(
-            max_abs_diff, max_rel_diff, rel_diff_is_infinite
+            max_abs_diff, max_rel_diff, rel_diff_is_infinite, diff_is_nan
         )
         message_data = [
             (str(i), str(other_side[i]), str(approx_side_as_map[i]))
@@ -582,6 +609,12 @@ class ApproxScalar(Approx[ExpectedT]):
         # numbers.
         if _is_nan(abs(self.expected)):
             return self.nan_ok and _is_nan(abs(actual))
+
+        # Decimal quiet NaNs cannot be ordered against a tolerance, and cannot
+        # be subtracted from floats or complex numbers. Unlike float NaNs they
+        # must be handled before the tolerance comparison (#15335).
+        if _is_quiet_decimal_nan(actual):
+            return False
 
         # Infinity shouldn't be approximately equal to anything but itself, but
         # if there's a relative tolerance, it will be infinite and infinity
@@ -1124,6 +1157,10 @@ def _is_bool(val: Any) -> bool:
     if np := sys.modules.get("numpy"):
         return isinstance(val, np.bool_)
     return False
+
+
+def _is_quiet_decimal_nan(val: Any) -> bool:
+    return isinstance(val, Decimal) and val.is_qnan()
 
 
 def _is_nan(val: Any) -> bool:

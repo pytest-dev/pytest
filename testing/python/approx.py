@@ -628,6 +628,46 @@ class TestApprox:
             # If ``nan_ok=True``, then NaN is equal to NaN.
             assert op(a, approx(x, nan_ok=True))
 
+    @pytest.mark.parametrize("expected", [Decimal("1.1"), 1, 1.1, 1 + 2j, inf])
+    @pytest.mark.parametrize("actual", [Decimal("NaN"), Decimal("-NaN123")])
+    @pytest.mark.parametrize("nan_ok", [False, True])
+    @pytest.mark.parametrize("shape", ["scalar", "sequence", "mapping"])
+    @pytest.mark.parametrize("trap", [False, True])
+    def test_decimal_nan_actual_unequal(self, expected, actual, nan_ok, shape, trap):
+        # Quiet NaNs must compare unequal, independent of the decimal context.
+        with decimal.localcontext() as context:
+            context.traps[decimal.InvalidOperation] = trap
+            context.clear_flags()
+            if shape == "sequence":
+                actual, expected = [actual], [expected]
+            elif shape == "mapping":
+                actual, expected = {"a": actual}, {"a": expected}
+            comparison = approx(expected, nan_ok=nan_ok)
+            assert not (actual == comparison)
+            assert not (comparison == actual)
+            assert actual != comparison
+            assert comparison != actual
+            assert not context.flags[decimal.InvalidOperation]
+
+    @pytest.mark.parametrize("expected", [Decimal("NaN"), nan])
+    @pytest.mark.parametrize("actual", [Decimal("NaN"), nan])
+    @pytest.mark.parametrize("nan_ok", [False, True])
+    @pytest.mark.parametrize("shape", ["scalar", "sequence", "mapping"])
+    def test_decimal_and_float_nan_pairs(self, expected, actual, nan_ok, shape):
+        if shape == "sequence":
+            actual, expected = [actual], [expected]
+        elif shape == "mapping":
+            actual, expected = {"a": actual}, {"a": expected}
+        comparison = approx(expected, nan_ok=nan_ok)
+        assert (actual == comparison) is nan_ok
+        assert (comparison == actual) is nan_ok
+        assert (actual != comparison) is not nan_ok
+        assert (comparison != actual) is not nan_ok
+
+    def test_float_nan_still_validates_tolerance(self):
+        with pytest.raises(ValueError, match="absolute tolerance can't be negative"):
+            eq(nan, approx(1, abs=-1))
+
     def test_int(self):
         within_1e6 = [(1000001, 1000000), (-1000001, -1000000)]
         for a, x in within_1e6:
@@ -1332,6 +1372,72 @@ class TestApprox:
         monkeypatch.setitem(decimal.getcontext().traps, decimal.FloatOperation, True)
         explanation = approx(expected)._repr_compare(other)
         assert explanation[1:3] == wanted
+
+    def test_decimal_nan_assertion_explanations(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            from decimal import Decimal
+            import pytest
+
+            d = Decimal
+            @pytest.mark.parametrize("reverse", [False, True])
+            @pytest.mark.parametrize("expected,actual", [
+                ([d(1), d(2)], [d('NaN'), d(9)]),
+                ([d(1), d(2)], [d(9), d('NaN')]),
+                ({'a': d(1), 'b': d(2)}, {'a': d('NaN'), 'b': d(9)}),
+                ({'a': 1.0, 'b': 2.0}, {'a': d('NaN'), 'b': 9.0}),
+                ([d('NaN'), d(2)], [d(1), d(9)]),
+                ({'a': d('NaN'), 'b': d(2)}, {'a': d(1), 'b': d(9)}),
+            ])
+            def test_mismatch(expected, actual, reverse):
+                if reverse:
+                    assert pytest.approx(expected) == actual
+                else:
+                    assert actual == pytest.approx(expected)
+            """
+        )
+        result = pytester.runpytest("-v")
+        result.assert_outcomes(failed=12)
+        output = result.stdout.str()
+        assert output.count("Mismatched elements: 2 / 2") == 12
+        assert output.count("Max absolute difference: nan") == 12
+        assert output.count("Max relative difference: nan") == 12
+        assert "representation of details failed" not in output
+
+    @pytest.mark.parametrize("shape", ["sequence", "mapping"])
+    def test_matched_decimal_nan_does_not_affect_diffs(self, shape):
+        expected = [Decimal("NaN"), Decimal(2)]
+        actual = [Decimal("NaN"), Decimal(9)]
+        if shape == "mapping":
+            expected = dict(zip(("a", "b"), expected, strict=True))
+            actual = dict(zip(("a", "b"), actual, strict=True))
+        explanation = approx(expected, nan_ok=True)._repr_compare(actual)
+        assert explanation[0] == "comparison failed. Mismatched elements: 1 / 2:"
+        assert explanation[1] == "Max absolute difference: 7"
+        assert "nan" not in explanation[2]
+
+    @pytest.mark.parametrize("reverse", [False, True])
+    @pytest.mark.parametrize("case", ["actual", "expected", "mixed"])
+    def test_numpy_decimal_nan_assertion_explanation(self, reverse, case):
+        np = pytest.importorskip("numpy")
+        if case == "expected":
+            expected, actual = [Decimal("NaN"), Decimal(2)], [Decimal(1), Decimal(9)]
+        elif case == "mixed":
+            expected, actual = [1.0, 2.0], [Decimal("NaN"), 9.0]
+        else:
+            expected, actual = [Decimal(1), Decimal(2)], [Decimal("NaN"), Decimal(9)]
+        expected = np.array(expected, dtype=object)
+        actual = np.array(actual, dtype=object)
+        with pytest.raises(AssertionError) as exc:
+            if reverse:
+                assert approx(expected) == actual
+            else:
+                assert actual == approx(expected)
+        message = str(exc.value)
+        assert "Mismatched elements: 2 / 2" in message
+        assert "Max absolute difference: nan" in message
+        assert "Max relative difference: nan" in message
+        assert "representation of details failed" not in message
 
     def test_mapping_relative_diff_undefined(self) -> None:
         """A zero expected value that does not compare equal to 0.

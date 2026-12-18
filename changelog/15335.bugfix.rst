@@ -1,0 +1,1 @@
+Fixed comparisons of quiet ``Decimal`` NaN values with finite values using :func:`pytest.approx`, and fixed failure explanations for containers containing such NaNs.
