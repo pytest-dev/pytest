@@ -562,7 +562,7 @@ class ApproxScalar(Approx[ExpectedT]):
             return all(self.__eq__(a) for a in asarray.flat)
 
         # Short-circuit exact equality, except for bool and np.bool_
-        if _is_bool(self.expected) and not _is_bool(actual):
+        if _is_bool(self.expected) != _is_bool(actual):
             return False
         elif actual == self.expected:
             return True
@@ -571,9 +571,13 @@ class ApproxScalar(Approx[ExpectedT]):
         # NB: we need Complex, rather than just Number, to ensure that __abs__,
         # __sub__, and __float__ are defined. Also, consider bool to be
         # non-numeric, even though it has the required arithmetic.
-        if _is_bool(self.expected) or not (
-            isinstance(self.expected, Complex | Decimal)
-            and isinstance(actual, Complex | Decimal)
+        if (
+            _is_bool(self.expected)
+            or _is_bool(actual)
+            or not (
+                isinstance(self.expected, Complex | Decimal)
+                and isinstance(actual, Complex | Decimal)
+            )
         ):
             return False
 
