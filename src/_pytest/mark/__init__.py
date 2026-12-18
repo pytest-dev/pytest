@@ -188,7 +188,6 @@ class KeywordMatcher:
         # Add the names of the current item and any parent items,
         # except the Session and root Directory's which are not
         # interesting for matching.
-        from _pytest.nodes import FSCollector
         import pytest
 
         for node in item.listchain():
@@ -217,9 +216,8 @@ class KeywordMatcher:
         # Add the markers to the keywords as we no longer handle them correctly.
         mapped_names.update(mark.name for mark in item.iter_markers())
 
-        collector = item.getparent(FSCollector)  # type: ignore[type-abstract]
-        if collector is not None and collector.id.path:
-            mapped_names.add(collector.id.path)
+        if item.id.path:
+            mapped_names.add(item.id.path)
 
         return cls(mapped_names)
 
