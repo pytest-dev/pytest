@@ -1,0 +1,4 @@
+:option:`-k` matches the file path of a test again when the test comes from a
+custom collector, such as one that collects cases from a non-Python file. The
+path of the nearest filesystem collector alone did not include the file, so a
+fragment like ``-k 'subdir/'`` deselected those tests.
