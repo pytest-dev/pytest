@@ -1406,12 +1406,14 @@ class TestApprox:
 
     @pytest.mark.parametrize("shape", ["sequence", "mapping"])
     def test_matched_decimal_nan_does_not_affect_diffs(self, shape):
-        expected = [Decimal("NaN"), Decimal(2)]
-        actual = [Decimal("NaN"), Decimal(9)]
         if shape == "mapping":
-            expected = dict(zip(("a", "b"), expected, strict=True))
-            actual = dict(zip(("a", "b"), actual, strict=True))
-        explanation = approx(expected, nan_ok=True)._repr_compare(actual)
+            explanation = approx(
+                {"a": Decimal("NaN"), "b": Decimal(2)}, nan_ok=True
+            )._repr_compare({"a": Decimal("NaN"), "b": Decimal(9)})
+        else:
+            explanation = approx(
+                [Decimal("NaN"), Decimal(2)], nan_ok=True
+            )._repr_compare([Decimal("NaN"), Decimal(9)])
         assert explanation[0] == "comparison failed. Mismatched elements: 1 / 2:"
         assert explanation[1] == "Max absolute difference: 7"
         assert "nan" not in explanation[2]
@@ -1420,6 +1422,8 @@ class TestApprox:
     @pytest.mark.parametrize("case", ["actual", "expected", "mixed"])
     def test_numpy_decimal_nan_assertion_explanation(self, reverse, case):
         np = pytest.importorskip("numpy")
+        expected: list[Decimal | float]
+        actual: list[Decimal | float]
         if case == "expected":
             expected, actual = [Decimal("NaN"), Decimal(2)], [Decimal(1), Decimal(9)]
         elif case == "mixed":
