@@ -1,0 +1,1 @@
+Fixed an internal error (``assert line is not None``) when a doctest in a fixture's docstring was skipped on Python 3.13.0 to 3.13.6 and 3.14.0.

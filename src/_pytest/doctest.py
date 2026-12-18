@@ -535,8 +535,10 @@ class DoctestModule(Module):
                         obj,
                         source_lines,
                     )
-            elif py_ver_info_minor == (3, 12):
-
+            else:
+                # Doctest only handles FixtureFunctionDefinition itself from
+                # 3.13.7 and 3.14.1 (python/cpython#136914), so unwrap on all
+                # newer Pythons: it is a no-op where doctest already does it.
                 def _find_lineno(self, obj, source_lines):
                     if isinstance(obj, FixtureFunctionDefinition):
                         obj = inspect.unwrap(obj)
