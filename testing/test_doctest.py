@@ -15,6 +15,8 @@ from _pytest.doctest import _patch_unwrap_mock_aware
 from _pytest.doctest import DoctestItem
 from _pytest.doctest import DoctestModule
 from _pytest.doctest import DoctestTextfile
+from _pytest.fixtures import FixtureFunctionDefinition
+from _pytest.monkeypatch import MonkeyPatch
 from _pytest.pytester import Pytester
 import pytest
 
@@ -979,6 +981,38 @@ class TestDoctests:
         result = pytester.runpytest(p, "--doctest-modules")
         assert "INTERNALERROR" not in result.stdout.str()
         result.assert_outcomes(skipped=1)
+
+    def test_fixture_doctest_line_number_without_doctest_unwrap(
+        self, pytester: Pytester, monkeypatch: MonkeyPatch
+    ) -> None:
+        """Line number of a fixture doctest does not rely on doctest unwrapping
+        it, which it only does from 3.13.7 and 3.14.1 (#15650)."""
+        import doctest
+
+        original = doctest.DocTestFinder._find_lineno  # type: ignore[attr-defined]
+
+        def find_lineno_without_unwrap(self, obj, source_lines):
+            if isinstance(obj, FixtureFunctionDefinition):
+                return None
+            return original(self, obj, source_lines)
+
+        monkeypatch.setattr(
+            doctest.DocTestFinder, "_find_lineno", find_lineno_without_unwrap
+        )
+        p = pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture
+            def unavailable():
+                '''
+                >>> getfixture("unavailable")
+                '''
+                pytest.skip("unavailable")
+            """
+        )
+        items, _reprec = pytester.inline_genitems(p, "--doctest-modules")
+        assert items[0].reportinfo()[1] == 4
 
     def test_valid_setup_py(self, pytester: Pytester):
         """
