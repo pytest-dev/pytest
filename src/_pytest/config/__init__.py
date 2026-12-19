@@ -2080,7 +2080,7 @@ class Config:
         elif type == "string":
             if not isinstance(value, str):
                 warnings.warn(
-                    _pytest.deprecated.INI_STRING_TYPE_NON_STR_VALUE,
+                    _pytest.deprecated.INI_STRING_TYPE_NON_STR_VALUE.format(),
                     stacklevel=2,
                 )
             return value

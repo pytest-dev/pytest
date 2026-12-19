@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import sys
 import textwrap
+from types import TracebackType
 from typing import Any
 from typing import cast
 from typing import Literal
@@ -1181,6 +1182,43 @@ class TestConfigAPI:
         ):
             result = config.getini("myname")
         assert result == ["value1", "value2"]
+
+    def test_addini_string_non_str_warning_not_shared_across_raises(
+        self, pytester: Pytester
+    ) -> None:
+        """Each raise must use a fresh warning instance (#15565)."""
+        pytester.makeconftest(
+            """
+            def pytest_addoption(parser):
+                parser.addini("myname", "", type="string")
+            """
+        )
+        pytester.makepyprojecttoml(
+            """
+            [tool.pytest.ini_options]
+            myname = ["value1", "value2"]
+            """
+        )
+        config = pytester.parseconfig()
+
+        def count_frames(tb: TracebackType | None) -> int:
+            n = 0
+            while tb is not None:
+                n += 1
+                tb = tb.tb_next
+            return n
+
+        def raise_and_capture() -> pytest.PytestRemovedIn10Warning:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", pytest.PytestRemovedIn10Warning)
+                with pytest.raises(pytest.PytestRemovedIn10Warning) as excinfo:
+                    config.getini("myname")
+            return excinfo.value
+
+        exc1 = raise_and_capture()
+        exc2 = raise_and_capture()
+        assert exc1 is not exc2
+        assert count_frames(exc2.__traceback__) <= count_frames(exc1.__traceback__)
 
     UNION_CONFTEST = """
         def pytest_addoption(parser):
