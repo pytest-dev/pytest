@@ -33,6 +33,11 @@ else:
     ndarray = object
 
 
+def _is_decimal_qnan(value: Any) -> bool:
+    """Recognize quiet Decimal NaNs without changing signalling NaN behavior."""
+    return isinstance(value, Decimal) and value.is_qnan()
+
+
 def _max_diff(current: Any, candidate: Any) -> Any:
     """Track a running maximum without seeding it with a value of another type.
 
@@ -221,13 +226,19 @@ class ApproxNumpy(Approx[ndarray]):
             approx_value = get_value_from_nested_list(approx_side_as_seq, index)
             other_value = get_value_from_nested_list(other_side_as_array, index)
             if approx_value != other_value:
+                different_ids.append(index)
+                # A Decimal NaN cannot contribute a meaningful maximum, and
+                # ordering it against another Decimal may signal InvalidOperation.
+                if _is_decimal_qnan(approx_value.expected) or _is_decimal_qnan(
+                    other_value
+                ):
+                    continue
                 abs_diff = abs(approx_value.expected - other_value)
                 max_abs_diff = _max_diff(max_abs_diff, abs_diff)
                 if other_value == 0:
                     rel_diff_is_infinite = True
                 else:
                     max_rel_diff = _max_diff(max_rel_diff, abs_diff / abs(other_value))
-                different_ids.append(index)
 
         max_abs_diff, max_rel_diff = _vetted_diffs(
             max_abs_diff, max_rel_diff, rel_diff_is_infinite
@@ -333,6 +344,11 @@ class ApproxMapping(Approx[Mapping[Any, Any]]):
         for approx_key, approx_value in approx_side_as_map.items():
             other_value = other_side[approx_key]
             if approx_value != other_value:
+                different_ids.append(approx_key)
+                if _is_decimal_qnan(approx_value.expected) or _is_decimal_qnan(
+                    other_value
+                ):
+                    continue
                 if approx_value.expected is not None and other_value is not None:
                     try:
                         max_abs_diff = _max_diff(
@@ -353,7 +369,6 @@ class ApproxMapping(Approx[Mapping[Any, Any]]):
                             )
                     except ZeroDivisionError:
                         pass
-                different_ids.append(approx_key)
 
         max_abs_diff, max_rel_diff = _vetted_diffs(
             max_abs_diff, max_rel_diff, rel_diff_is_infinite
@@ -431,6 +446,11 @@ class ApproxSequenceLike(Approx[Sequence[Any]]):
             zip(approx_side_as_map, other_side, strict=True)
         ):
             if approx_value != other_value:
+                different_ids.append(i)
+                if _is_decimal_qnan(approx_value.expected) or _is_decimal_qnan(
+                    other_value
+                ):
+                    continue
                 try:
                     abs_diff = abs(approx_value.expected - other_value)
                     max_abs_diff = _max_diff(max_abs_diff, abs_diff)
@@ -448,7 +468,6 @@ class ApproxSequenceLike(Approx[Sequence[Any]]):
                         max_rel_diff = _max_diff(
                             max_rel_diff, abs_diff / abs(other_value)
                         )
-                different_ids.append(i)
 
         max_abs_diff, max_rel_diff = _vetted_diffs(
             max_abs_diff, max_rel_diff, rel_diff_is_infinite
@@ -582,6 +601,12 @@ class ApproxScalar(Approx[ExpectedT]):
         # numbers.
         if _is_nan(abs(self.expected)):
             return self.nan_ok and _is_nan(abs(actual))
+        # Unlike float NaN, ordering a Decimal NaN signals InvalidOperation.
+        # Access the tolerance first so invalid user-supplied tolerances are
+        # still rejected for this otherwise short-circuited comparison.
+        if _is_decimal_qnan(actual):
+            _ = self.tolerance
+            return False
 
         # Infinity shouldn't be approximately equal to anything but itself, but
         # if there's a relative tolerance, it will be infinite and infinity

@@ -1,0 +1,1 @@
+Comparing a quiet ``Decimal`` NaN to a finite value with :func:`pytest.approx` now returns unequal instead of raising ``decimal.InvalidOperation``.

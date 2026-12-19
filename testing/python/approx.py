@@ -13,6 +13,7 @@ import operator
 from operator import eq
 from operator import ne
 import re
+from typing import Any
 
 from _pytest.approx import _recursive_sequence_map
 from _pytest.approx import ApproxScalar
@@ -1840,3 +1841,144 @@ class TestRecursiveSequenceMap:
 
     def test_map_over_sequence_like(self):
         assert _recursive_sequence_map(int, MyVec3(1, 2, 3)) == [1, 2, 3]
+
+
+@pytest.mark.parametrize("expected", [1, 1.0, Decimal(1), Decimal("Infinity")])
+@pytest.mark.parametrize("nan_ok", [False, True])
+def test_decimal_actual_nan_scalar(expected, nan_ok) -> None:
+    actual = Decimal("NaN")
+    approximation = approx(expected, nan_ok=nan_ok)
+    assert not (actual == approximation)
+    assert not (approximation == actual)
+    assert actual != approximation
+    assert approximation != actual
+
+
+@pytest.mark.parametrize("nan_ok", [False, True])
+@pytest.mark.parametrize("expected", [Decimal("NaN"), float("nan")])
+def test_decimal_nan_matches_nan_only_when_enabled(expected, nan_ok) -> None:
+    actual = Decimal("NaN")
+    assert (actual == approx(expected, nan_ok=nan_ok)) is nan_ok
+    assert (Decimal(1) == approx(expected, nan_ok=nan_ok)) is False
+    assert eq(nan, approx(Decimal("NaN"), nan_ok=nan_ok)) is nan_ok
+
+
+@pytest.mark.parametrize("nan_ok", [False, True])
+def test_decimal_signaling_nan_still_signals(nan_ok) -> None:
+    with decimal.localcontext() as context:
+        context.traps[decimal.InvalidOperation] = True
+        with pytest.raises(decimal.InvalidOperation):
+            _ = Decimal("sNaN") == approx(Decimal(1), nan_ok=nan_ok)
+        with pytest.raises(decimal.InvalidOperation):
+            _ = Decimal(1) == approx(Decimal("sNaN"), nan_ok=nan_ok)
+
+
+@pytest.mark.parametrize("kind", ["sequence", "mapping", "numpy"])
+@pytest.mark.parametrize("nan_ok", [False, True])
+def test_decimal_nan_containers_and_explanation(kind, nan_ok) -> None:
+    actual_values = [Decimal("NaN"), Decimal(2), Decimal(1)]
+    expected_values = [Decimal(1), Decimal(3), Decimal("NaN")]
+    actual: Any
+    expected: Any
+    if kind == "sequence":
+        actual, expected = actual_values, expected_values
+    elif kind == "mapping":
+        actual = dict(enumerate(actual_values))
+        expected = dict(enumerate(expected_values))
+    else:
+        np = pytest.importorskip("numpy")
+        actual = np.array(actual_values, dtype=object)
+        expected = np.array(expected_values, dtype=object)
+
+    approximation = approx(expected, nan_ok=nan_ok)
+    assert not (actual == approximation)
+    assert not (approximation == actual)
+    explanation = approximation._repr_compare(actual)
+    assert explanation[0] == "comparison failed. Mismatched elements: 3 / 3:"
+    assert explanation[1] == "Max absolute difference: 1"
+    assert "NaN" in "\n".join(explanation)
+
+
+@pytest.mark.parametrize("kind", ["sequence", "mapping", "numpy"])
+def test_decimal_nan_assertion_explanation(pytester, kind) -> None:
+    pytester.makepyfile(
+        f"""
+        from decimal import Decimal
+        import pytest
+
+        def test_failure():
+            values = [Decimal("NaN"), Decimal("2")]
+            expected = [Decimal("1"), Decimal("3")]
+            if {kind!r} == "mapping":
+                values, expected = dict(enumerate(values)), dict(enumerate(expected))
+            elif {kind!r} == "numpy":
+                np = pytest.importorskip("numpy")
+                values, expected = np.array(values, dtype=object), np.array(expected, dtype=object)
+            assert values == pytest.approx(expected)
+        """
+    )
+    result = pytester.runpytest("-q")
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(
+        [
+            "*comparison failed. Mismatched elements: 2 / 2:*",
+            "*Max absolute difference: 1*",
+        ]
+    )
+    assert "Error in pytest_assertrepr_compare" not in result.stdout.str()
+    assert "InvalidOperation" not in result.stdout.str()
+
+
+@pytest.mark.parametrize("kind", ["sequence", "mapping", "numpy"])
+@pytest.mark.parametrize("nan_first", [False, True])
+def test_decimal_nan_only_explanation(kind, nan_first) -> None:
+    actual_values, expected_values = [Decimal("NaN")], [Decimal(0)]
+    if not nan_first:
+        actual_values, expected_values = expected_values, actual_values
+    actual: Any
+    expected: Any
+    if kind == "mapping":
+        actual, expected = {"value": actual_values[0]}, {"value": expected_values[0]}
+    elif kind == "numpy":
+        np = pytest.importorskip("numpy")
+        actual, expected = np.array(actual_values), np.array(expected_values)
+    else:
+        actual, expected = actual_values, expected_values
+    with decimal.localcontext() as context:
+        context.traps[decimal.InvalidOperation] = True
+        context.traps[decimal.FloatOperation] = True
+        explanation = approx(expected)._repr_compare(actual)
+    assert explanation[:3] == [
+        "comparison failed. Mismatched elements: 1 / 1:",
+        "Max absolute difference: -inf",
+        "Max relative difference: -inf",
+    ]
+    assert "NaN" in "\n".join(explanation)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [{"abs": -1}, {"abs": Decimal("NaN")}, {"rel": -1}, {"rel": Decimal("NaN")}],
+)
+def test_decimal_nan_still_validates_tolerance(kwargs) -> None:
+    with pytest.raises(ValueError):
+        Decimal("NaN") == approx(Decimal(1), **kwargs)
+
+
+@pytest.mark.parametrize("kind", ["sequence", "mapping"])
+def test_decimal_nan_does_not_hide_non_numeric_mismatch(kind) -> None:
+    actual: Any = [Decimal("NaN"), 9]
+    expected: Any = [None, 1]
+    if kind == "mapping":
+        actual, expected = dict(enumerate(actual)), dict(enumerate(expected))
+
+    explanation = approx(expected)._repr_compare(actual)
+    assert explanation[0] == "comparison failed. Mismatched elements: 2 / 2:"
+    assert explanation[1] == "Max absolute difference: 8"
+
+
+def test_decimal_nan_does_not_depend_on_invalid_operation_trap() -> None:
+    with decimal.localcontext() as context:
+        context.traps[decimal.InvalidOperation] = False
+        assert Decimal("NaN") != approx(Decimal(1), nan_ok=True)
+        assert not context.flags[decimal.InvalidOperation]
