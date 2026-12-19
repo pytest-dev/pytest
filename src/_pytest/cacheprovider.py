@@ -337,7 +337,12 @@ class LFPlugin:
         self._report_status: str | None = None
         self._skipped_files = 0  # count skipped files during collection due to --lf
 
-        if config.getoption("lf"):
+        # A -k or -m expression can exclude every previous failure. The default
+        # fallback then needs items that early collection pruning would discard.
+        if config.getoption("lf") and not (
+            (config.option.keyword or config.option.markexpr)
+            and config.getoption("last_failed_no_failures") == "all"
+        ):
             self._last_failed_paths = self.get_last_failed_paths()
             config.pluginmanager.register(
                 LFPluginCollWrapper(self), "lfplugin-collwrapper"

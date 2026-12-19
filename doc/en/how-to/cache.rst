@@ -185,6 +185,9 @@ There are two options:
 * ``all``:  when there are no known test failures, runs all tests (the full test suite). This is the default.
 * ``none``: when there are no known test failures, just emits a message stating this and exit successfully.
 
+With the default ``all`` policy, if a :option:`-k` or :option:`-m` expression
+excludes all previously failed tests, pytest runs the tests that match the expression.
+
 Example:
 
 .. code-block:: bash
