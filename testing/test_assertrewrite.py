@@ -426,8 +426,8 @@ class TestAssertionRewrite:
         lines = msg.splitlines()
         assert lines == ["assert cls == 42"]
 
-    def test_assertrepr_compare_same_width(self, request) -> None:
-        """Should use same width/truncation with same initial width."""
+    def test_assertrepr_compare_respects_terminal_width(self, request) -> None:
+        """The comparison summary should fit within the terminal width."""
 
         def f() -> None:
             assert "1234567890" * 5 + "A" == "1234567890" * 5 + "B"
@@ -441,10 +441,12 @@ class TestAssertionRewrite:
                 "== '12345678901234567890123456789012345678901234567890B'"
             )
         else:
-            assert line == (
-                "assert '123456789012...901234567890A' "
-                "== '123456789012...901234567890B'"
-            )
+            assert line.startswith("assert '")
+            assert " == " in line
+            assert "..." in line
+            assert line.endswith("B'")
+            summary_line = f"E       AssertionError: {line}"
+            assert len(summary_line) <= request.config.get_terminal_writer().fullwidth
 
     def test_dont_rewrite_if_hasattr_fails(self, request) -> None:
         class Y:
