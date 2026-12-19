@@ -32,6 +32,13 @@ allows one to drop into the :doc:`pdb <python:library/pdb>` prompt via a command
     pytest --pdb
 
 This will invoke the Python debugger on every failure (or KeyboardInterrupt).
+For an exception group, the default debugger starts at the first non-group exception
+with a traceback, searching nested groups in their displayed order. If no member
+has a traceback, it starts at the group itself. The failure report and
+``sys.last_value`` still contain the complete group.
+A custom debugger selected with :option:`--pdbcls` receives the original group
+or its traceback, as it may provide its own group navigation.
+
 Often you might only want to do this for the first failing test to understand
 a certain failure situation:
 
