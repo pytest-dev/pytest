@@ -429,6 +429,11 @@ def rewrite_asserts(
 
 
 def _warn_about_tuple(lineno: int) -> None:
+    """Warn that the assert at *lineno* of the calling module is always true.
+
+    Called from the rewritten module's preamble, so the warning also fires when the
+    module is loaded from cached bytecode.
+    """
     import warnings
 
     from _pytest.warning_types import PytestAssertRewriteWarning
@@ -743,7 +748,8 @@ class AssertionRewriter(ast.NodeVisitor):
             lineno = item.decorator_list[0].lineno
         else:
             lineno = item.lineno
-        # Now actually insert the special imports.
+        # Build the special imports; they are inserted with the rest of the
+        # preamble once the asserts are rewritten.
         aliases = [
             ast.alias("builtins", "@py_builtins", lineno=lineno, col_offset=0),
             ast.alias(
