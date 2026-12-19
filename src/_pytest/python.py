@@ -1733,6 +1733,72 @@ def _ascii_escaped_by_config(val: str | bytes, config: Config | None) -> str:
     return val if escape_option else ascii_escaped(val)  # type: ignore
 
 
+@dataclasses.dataclass(frozen=True)
+class _ParametrizedExceptionSnapshot:
+    """Links of one parametrized exception, taken before the test runs.
+
+    The snapshot restores itself. ``__suppress_context__`` is assigned last
+    because assigning ``__cause__`` forces that flag on, including when the
+    cause is set back to ``None``.
+    """
+
+    exception: BaseException
+    traceback: types.TracebackType | None
+    context: BaseException | None
+    cause: BaseException | None
+    suppress_context: bool
+
+    @classmethod
+    def capture(cls, exception: BaseException) -> _ParametrizedExceptionSnapshot:
+        return cls(
+            exception,
+            exception.__traceback__,
+            exception.__context__,
+            exception.__cause__,
+            exception.__suppress_context__,
+        )
+
+    def restore(self) -> None:
+        self.exception.__traceback__ = self.traceback
+        self.exception.__context__ = self.context
+        self.exception.__cause__ = self.cause
+        self.exception.__suppress_context__ = self.suppress_context
+
+
+@dataclasses.dataclass(frozen=True)
+class _ParametrizedExceptionSnapshots:
+    """Every exception parameter of one item, restored together (#15483)."""
+
+    snapshots: tuple[_ParametrizedExceptionSnapshot, ...]
+
+    @classmethod
+    def from_item(cls, item: nodes.Item) -> _ParametrizedExceptionSnapshots | None:
+        """Snapshot ``BaseException`` values stored on ``item.callspec``.
+
+        ``@pytest.mark.parametrize`` keeps those instances for the whole
+        session. Raising one writes the test traceback onto that object.
+        The same instance used for two arguments is snapshotted once.
+        """
+        callspec = getattr(item, "callspec", None)
+        params = getattr(callspec, "params", None)
+        if not isinstance(params, dict):
+            return None
+        snapshots: list[_ParametrizedExceptionSnapshot] = []
+        seen: set[int] = set()
+        for value in params.values():
+            if not isinstance(value, BaseException) or id(value) in seen:
+                continue
+            seen.add(id(value))
+            snapshots.append(_ParametrizedExceptionSnapshot.capture(value))
+        if not snapshots:
+            return None
+        return cls(tuple(snapshots))
+
+    def restore(self) -> None:
+        for snapshot in self.snapshots:
+            snapshot.restore()
+
+
 class Function(PyobjMixin, nodes.Item):
     """Item responsible for setting up and executing a Python test function.
 
@@ -1878,6 +1944,13 @@ class Function(PyobjMixin, nodes.Item):
         self.ihook.pytest_pyfunc_call(pyfuncitem=self)
 
     def setup(self) -> None:
+        # Registered before fixture setup so it runs after those finalizers
+        # (LIFO). The failure report has already copied the exception chain
+        # by then. The parametrize pseudo-fixture is the wrong place: its
+        # scope can cover many tests, and an indirect parameter has none.
+        snapshots = _ParametrizedExceptionSnapshots.from_item(self)
+        if snapshots is not None:
+            self.addfinalizer(snapshots.restore)
         self._request._fillfixtures()
 
     def _traceback_filter(self, excinfo: ExceptionInfo[BaseException]) -> Traceback:

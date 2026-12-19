@@ -19,6 +19,8 @@ from _pytest.config import ExitCode
 from _pytest.monkeypatch import MonkeyPatch
 from _pytest.outcomes import OutcomeException
 from _pytest.pytester import Pytester
+from _pytest.python import _ParametrizedExceptionSnapshot
+from _pytest.python import _ParametrizedExceptionSnapshots
 import pytest
 
 
@@ -1285,6 +1287,265 @@ def test_teardown_session_failed(pytester: Pytester) -> None:
     )
     result = pytester.runpytest("--maxfail=1")
     result.assert_outcomes(failed=1, errors=1)
+
+
+def test_parametrized_exception_does_not_keep_test_frame(pytester: Pytester) -> None:
+    """Raising a shared exception instance must not pin the test frame (#15483).
+
+    The follow-up test drops ``sys.last_traceback``, which pytest keeps for the
+    last failure until the next test call. The parametrize mark holds the
+    exception for the whole session, so that reference is not enough.
+    """
+    pytester.makepyfile(
+        """
+        import gc
+        import weakref
+
+        import pytest
+
+        class Big:
+            pass
+
+        error = ValueError("Boom!")
+        refs = []
+
+        @pytest.mark.parametrize("error", [error, error], ids=["first", "second"])
+        def test_it(error):
+            big = Big()
+            refs.append(weakref.ref(big))
+            raise error
+
+        def test_frames_released():
+            gc.collect()
+            assert [ref() for ref in refs] == [None, None]
+        """
+    )
+    # In-process pytester records hook calls, including the CallInfo that owns
+    # the traceback. A subprocess run is the session a user actually gets.
+    result = pytester.runpytest_subprocess()
+    result.assert_outcomes(failed=2, passed=1)
+    # The same instance is raised twice. Without a restore, the second failure
+    # still carries the first call and shows pytest's own frames.
+    assert "runner.py" not in result.stdout.str()
+
+
+def test_parametrized_exception_caught_by_raises_does_not_keep_test_frame(
+    pytester: Pytester,
+) -> None:
+    """A passing ``pytest.raises`` still leaves ``__traceback__`` on the instance.
+
+    The link lives on the exception the parametrize mark retains, so nothing
+    stored by the context manager can drop the test frame (#15483).
+    """
+    pytester.makepyfile(
+        """
+        import gc
+        import weakref
+
+        import pytest
+
+        class Big:
+            pass
+
+        error = ValueError("Boom!")
+        refs = []
+
+        @pytest.mark.parametrize("error", [error, error], ids=["first", "second"])
+        def test_it(error):
+            big = Big()
+            refs.append(weakref.ref(big))
+            with pytest.raises(ValueError):
+                raise error
+
+        def test_frames_released():
+            gc.collect()
+            assert [ref() for ref in refs] == [None, None]
+        """
+    )
+    result = pytester.runpytest_subprocess()
+    result.assert_outcomes(passed=3)
+
+
+def test_parametrized_exception_chain_is_reported_then_restored(
+    pytester: Pytester,
+) -> None:
+    """The failure shows the chain, then the shared instance is put back.
+
+    ``test_from_none`` sets ``__suppress_context__``. ``test_restored`` checks
+    that flag and the other links are what they were before either test.
+    """
+    pytester.makepyfile(
+        """
+        import pytest
+
+        error = ValueError("Boom!")
+
+        @pytest.mark.parametrize("error", [error], ids=["ctx"])
+        def test_context(error):
+            try:
+                raise RuntimeError("ctx")
+            except RuntimeError:
+                raise error
+
+        @pytest.mark.parametrize("error", [error], ids=["from-none"])
+        def test_from_none(error):
+            raise error from None
+
+        def test_restored():
+            assert error.__traceback__ is None
+            assert error.__context__ is None
+            assert error.__cause__ is None
+            assert error.__suppress_context__ is False
+        """
+    )
+    result = pytester.runpytest()
+    result.assert_outcomes(failed=2, passed=1)
+    result.stdout.fnmatch_lines(
+        [
+            "*RuntimeError: ctx*",
+            "*During handling of the above exception, another exception occurred:*",
+            "*ValueError: Boom!*",
+        ]
+    )
+
+
+def test_preexisting_parametrized_exception_cause_is_restored(
+    pytester: Pytester,
+) -> None:
+    """A cause set before the test is put back after the temporary chain is reported."""
+    pytester.makepyfile(
+        """
+        import pytest
+
+        cause = KeyError("original")
+        error = ValueError("Boom!")
+        error.__cause__ = cause
+
+        @pytest.mark.parametrize("error", [error], ids=["cause"])
+        def test_it(error):
+            raise error from TypeError("temporary")
+
+        def test_restored():
+            assert error.__cause__ is cause
+            assert error.__suppress_context__ is True
+            assert error.__traceback__ is None
+            assert error.__context__ is None
+        """
+    )
+    result = pytester.runpytest()
+    result.assert_outcomes(failed=1, passed=1)
+    result.stdout.fnmatch_lines(
+        [
+            "*TypeError: temporary*",
+            "*The above exception was the direct cause of the following exception:*",
+            "*ValueError: Boom!*",
+        ]
+    )
+
+
+def test_parametrized_exception_raised_in_fixture_does_not_keep_test_frame(
+    pytester: Pytester,
+) -> None:
+    """A fixture that raises the shared instance must not pin its frame either.
+
+    The setup report is built before the item's finalizers run, so the failure
+    text is still there after the traceback has been taken off the instance.
+    """
+    pytester.makepyfile(
+        """
+        import gc
+        import weakref
+
+        import pytest
+
+        class Big:
+            pass
+
+        error = ValueError("Boom!")
+        refs = []
+
+        @pytest.fixture
+        def boom(error):
+            big = Big()
+            refs.append(weakref.ref(big))
+            raise error
+
+        @pytest.mark.parametrize("error", [error])
+        def test_it(boom):
+            pass
+
+        def test_frames_released():
+            gc.collect()
+            assert refs[0]() is None
+        """
+    )
+    result = pytester.runpytest_subprocess()
+    result.assert_outcomes(errors=1, passed=1)
+    result.stdout.fnmatch_lines(["*ValueError: Boom!*"])
+
+
+def test_parametrized_exception_snapshot_owns_restore() -> None:
+    """The snapshot puts the links back, with ``__suppress_context__`` last.
+
+    Assigning ``__cause__`` forces ``__suppress_context__`` on, including when
+    the saved cause is ``None``, so restoring that flag first would lose it.
+    """
+    original_context = RuntimeError("before")
+    error = ValueError("boom")
+    error.__context__ = original_context
+    other = TypeError("other")
+    saved = _ParametrizedExceptionSnapshots(
+        (
+            _ParametrizedExceptionSnapshot.capture(error),
+            _ParametrizedExceptionSnapshot.capture(other),
+        )
+    )
+
+    # Set the links directly. ``raise`` does not replace an existing
+    # ``__context__`` on every interpreter, so this does not depend on that.
+    try:
+        raise error
+    except ValueError:
+        pass
+    error.__context__ = RuntimeError("during")
+    error.__cause__ = KeyError("temp")
+    other.__cause__ = KeyError("temp")
+    assert getattr(error, "__traceback__") is not None
+    assert getattr(error, "__context__") is not original_context
+    assert getattr(error, "__suppress_context__") is True
+    assert getattr(other, "__suppress_context__") is True
+
+    saved.restore()
+
+    assert getattr(error, "__traceback__") is None
+    assert getattr(error, "__context__") is original_context
+    assert getattr(error, "__cause__") is None
+    assert getattr(error, "__suppress_context__") is False
+    assert getattr(other, "__cause__") is None
+    assert getattr(other, "__suppress_context__") is False
+
+
+def test_parametrized_exception_snapshots_from_item() -> None:
+    error = ValueError("boom")
+    cause = KeyError("original")
+    error.__cause__ = cause
+    item = types.SimpleNamespace(
+        callspec=types.SimpleNamespace(params={"error": error, "again": error, "n": 1})
+    )
+    snapshots = _ParametrizedExceptionSnapshots.from_item(item)  # type: ignore[arg-type]
+    assert snapshots is not None
+    assert len(snapshots.snapshots) == 1
+    assert snapshots.snapshots[0].exception is error
+    assert snapshots.snapshots[0].cause is cause
+    assert snapshots.snapshots[0].suppress_context is True
+
+    error.__cause__ = TypeError("temporary")
+    snapshots.restore()
+    assert getattr(error, "__cause__") is cause
+    assert getattr(error, "__suppress_context__") is True
+    assert (
+        _ParametrizedExceptionSnapshots.from_item(types.SimpleNamespace()) is None  # type: ignore[arg-type]
+    )
 
 
 def test_teardown_session_stopped(pytester: Pytester) -> None:
