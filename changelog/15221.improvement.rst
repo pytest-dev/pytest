@@ -1,0 +1,1 @@
+Reuse cached parent directory collection when multiple file arguments are passed on the command line, avoiding redundant directory scans and ``samefile`` syscalls.
