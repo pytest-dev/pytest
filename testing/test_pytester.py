@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import site
 import subprocess
 import sys
 from types import ModuleType
@@ -754,6 +755,62 @@ def test_spawn_uses_tmphome(pytester: Pytester) -> None:
     child = pytester.spawn_pytest(str(p1))
     out = child.read()
     assert child.wait() == 0, out.decode("utf8")
+
+
+def test_pytester_pins_user_site_when_enabled(
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("PYTHONUSERBASE", raising=False)
+    monkeypatch.setattr(site, "ENABLE_USER_SITE", True)
+    monkeypatch.setattr(sys, "path", [*sys.path, site.getusersitepackages()])
+    pytester = Pytester(request, tmp_path_factory, monkeypatch, _ispytest=True)
+
+    assert os.environ["PYTHONUSERBASE"] == site.getuserbase()
+    result = pytester.runpython_c("import site; print(site.getusersitepackages())")
+    assert result.ret == 0
+    assert result.stdout.lines == [site.getusersitepackages()]
+
+
+@pytest.mark.parametrize(
+    ("user_site_enabled", "user_site_on_path"),
+    [
+        (True, False),
+        (False, True),
+        (False, False),
+        (None, True),
+    ],
+)
+def test_pytester_does_not_pin_inactive_user_site(
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    user_site_enabled: bool | None,
+    user_site_on_path: bool,
+) -> None:
+    user_site = site.getusersitepackages()
+    monkeypatch.delenv("PYTHONUSERBASE", raising=False)
+    monkeypatch.setattr(site, "ENABLE_USER_SITE", user_site_enabled)
+    if user_site_on_path:
+        monkeypatch.setattr(sys, "path", [*sys.path, user_site])
+    else:
+        monkeypatch.setattr(sys, "path", [p for p in sys.path if p != user_site])
+    Pytester(request, tmp_path_factory, monkeypatch, _ispytest=True)
+
+    assert "PYTHONUSERBASE" not in os.environ
+
+
+def test_pytester_keeps_explicit_pythonuserbase(
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(site, "ENABLE_USER_SITE", True)
+    monkeypatch.setattr(sys, "path", [*sys.path, site.getusersitepackages()])
+    monkeypatch.setenv("PYTHONUSERBASE", "/explicit/userbase")
+    Pytester(request, tmp_path_factory, monkeypatch, _ispytest=True)
+    assert os.environ["PYTHONUSERBASE"] == "/explicit/userbase"
 
 
 def test_run_result_repr() -> None:
