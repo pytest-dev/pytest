@@ -2498,6 +2498,14 @@ def _show_fixtures_per_test(config: Config, session: Session) -> None:
         else:
             tw.line("    no docstring available", red=True)
 
+    def get_item_location(item: nodes.Item) -> str:
+        func = getattr(item, "function", None)
+        if func is not None:
+            return get_best_relpath(func)
+        fspath, lineno, _ = item.reportinfo()
+        relpath = bestrelpath(invocation_dir, Path(fspath))
+        return f"{relpath}:{lineno + 1}" if lineno is not None else relpath
+
     def write_item(item: nodes.Item) -> None:
         fixturedefs = list(_get_fixtures_per_test(item))
         if not fixturedefs:
@@ -2506,8 +2514,7 @@ def _show_fixtures_per_test(config: Config, session: Session) -> None:
 
         tw.line()
         tw.sep("-", f"fixtures used by {item.name}")
-        # TODO: Fix this type ignore.
-        tw.sep("-", f"({get_best_relpath(item.function)})")  # type: ignore[attr-defined]
+        tw.sep("-", f"({get_item_location(item)})")
 
         for fixturedef in fixturedefs:
             write_fixture(fixturedef)
