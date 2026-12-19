@@ -65,6 +65,21 @@ class TestLoadConfigDictFromFile:
         with pytest.raises(pytest.fail.Exception):
             load_config_dict_from_file(fn)
 
+    def test_unparsable_cfg_file_without_pytest_section(self, tmp_path: Path) -> None:
+        """https://github.com/pytest-dev/pytest/issues/8923"""
+        fn = tmp_path / "setup.cfg"
+        fn.write_text(
+            "[options.extras_require]\n    tests =\n        pytest\n", encoding="utf-8"
+        )
+        assert load_config_dict_from_file(fn) is None
+
+    def test_unparsable_cfg_file_with_pytest_section(self, tmp_path: Path) -> None:
+        """Parse errors are still reported for .cfg files with a [tool:pytest] section (#8923)."""
+        fn = tmp_path / "setup.cfg"
+        fn.write_text("[tool:pytest]\n    x = 1\n", encoding="utf-8")
+        with pytest.raises(UsageError):
+            load_config_dict_from_file(fn)
+
     def test_invalid_toml_file(self, tmp_path: Path) -> None:
         """Invalid .toml files should raise `UsageError`."""
         fn = tmp_path / "myconfig.toml"
