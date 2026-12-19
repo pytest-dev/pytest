@@ -2654,8 +2654,14 @@ def test_assert_tuple_warning(pytester: Pytester) -> None:
     )
     result = pytester.runpytest()
     result.stdout.fnmatch_lines([f"*test_assert_tuple_warning.py:2:*{msg}*"])
+    result.assert_outcomes(passed=1, warnings=1)
+    # The warning should also appear when importing cached bytecode.
+    assert list(pytester.path.joinpath("__pycache__").glob("*-pytest-*.pyc"))
+    result = pytester.runpytest()
+    result.stdout.fnmatch_lines([f"*test_assert_tuple_warning.py:2:*{msg}*"])
+    result.assert_outcomes(passed=1, warnings=1)
 
-    # tuples with size != 2 should not trigger the warning
+    # An empty tuple is falsy, so it fails instead of triggering the warning.
     pytester.makepyfile(
         """
         def test_tuple():
@@ -2664,6 +2670,25 @@ def test_assert_tuple_warning(pytester: Pytester) -> None:
     )
     result = pytester.runpytest()
     assert msg not in result.stdout.str()
+
+
+@pytest.mark.filterwarnings("default")
+def test_assert_tuple_warning_as_error(pytester: Pytester) -> None:
+    """The warning also errors at collection when loading cached bytecode."""
+    pytester.makepyfile(
+        """
+        def test_tuple():
+            assert(False, 'you shall not pass')
+    """
+    )
+    # An erroring rewrite writes no bytecode, so cache the module with a plain run.
+    pytester.runpytest().assert_outcomes(passed=1, warnings=1)
+    assert list(pytester.path.joinpath("__pycache__").glob("*-pytest-*.pyc"))
+    result = pytester.runpytest("-W", "error::pytest.PytestAssertRewriteWarning")
+    result.assert_outcomes(errors=1)
+    result.stdout.fnmatch_lines(
+        ["*PytestAssertRewriteWarning: assertion is always true*"]
+    )
 
 
 def test_assert_indirect_tuple_no_warning(pytester: Pytester) -> None:
