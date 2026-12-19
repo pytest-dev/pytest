@@ -1227,6 +1227,32 @@ class TestTerminalFunctional:
             ]
         )
 
+    def test_showlocals_no_duplicate_funcargs(self, pytester: Pytester) -> None:
+        """Helper params must not render twice with --showlocals."""
+        p1 = pytester.makepyfile(
+            """
+            class LargeRepr:
+                def __repr__(self):
+                    return "X" * 10000
+
+            def helper(data, flag):
+                assert flag is False
+
+            def test_failure():
+                helper(LargeRepr(), True)
+            """
+        )
+        result = pytester.runpytest(p1)
+        result.stdout.fnmatch_lines(["data = X*"])
+
+        result = pytester.runpytest(p1, "--showlocals")
+        result.stdout.no_fnmatch_line("data = X*")
+        result.stdout.fnmatch_lines(["data  *= X*"])
+
+        result = pytester.runpytest(p1, "--showlocals", "-vv")
+        result.stdout.no_fnmatch_line("data = X*")
+        result.stdout.fnmatch_lines(["data  *= X*"])
+
     @pytest.fixture
     def verbose_testfile(self, pytester: Pytester) -> Path:
         return pytester.makepyfile(
