@@ -70,6 +70,10 @@ def assert_approx_raises_regex(pytestconfig):
 
         nl = "\n"
         obtained_message = str(e.value).splitlines()[1:]
+        expected_message = [
+            r" \+  where .+ = approx\(.+\)$",
+            *expected_message,
+        ]
         assert len(obtained_message) == len(expected_message), (
             "Regex message length doesn't match obtained.\n"
             "Obtained:\n"
@@ -261,28 +265,53 @@ class TestApprox:
 
     def test_error_messages_invalid_args(self, assert_approx_raises_regex):
         np = pytest.importorskip("numpy")
+        array_repr = re.escape(repr(np.array))
+
+        def check_message(error, explanation_patterns, details):
+            lines = str(error).splitlines()[1:]
+            assert len(lines) == len(explanation_patterns) + len(details)
+            for line, pattern in zip(
+                lines[: len(explanation_patterns)],
+                explanation_patterns,
+                strict=True,
+            ):
+                assert re.fullmatch(pattern, line), line
+            assert lines[len(explanation_patterns) :] == details
+
         with pytest.raises(AssertionError) as e:
             assert np.array([[1.2, 3.4], [4.0, 5.0]]) == pytest.approx(
                 np.array([[4.0], [5.0]])
             )
-        message = "\n".join(str(e.value).split("\n")[1:])
-        assert message == "\n".join(
+        check_message(
+            e.value,
+            [
+                rf" \+  where array\(.+\) = {array_repr}\(.+\)",
+                rf" \+    where {array_repr} = <module 'numpy' from .+>\.array",
+                r" \+  and   approx\(.+\) = <function approx at 0x[0-9a-fA-F]+>\(.+\)",
+                r" \+    where <function approx at 0x[0-9a-fA-F]+> = pytest\.approx",
+                rf" \+    and   array\(.+\) = {array_repr}\(.+\)",
+                rf" \+      where {array_repr} = <module 'numpy' from .+>\.array",
+            ],
             [
                 "  ",
                 "  Impossible to compare arrays with different shapes.",
                 "  Shapes: (2, 1) and (2, 2)",
-            ]
+            ],
         )
 
         with pytest.raises(AssertionError) as e:
             assert [1.0, 2.0, 3.0] == pytest.approx([4.0, 5.0])
-        message = "\n".join(str(e.value).split("\n")[1:])
-        assert message == "\n".join(
+        check_message(
+            e.value,
+            [
+                r" \+  where approx\(.+\) = <function approx at 0x[0-9a-fA-F]+>\(\[4\.0, 5\.0\]\)",
+                r" \+    where <function approx at 0x[0-9a-fA-F]+> = pytest\.approx",
+            ],
             [
                 "  ",
                 "  Impossible to compare lists with different sizes.",
                 "  Lengths: 2 and 3",
-            ]
+            ],
         )
 
     def test_error_messages_with_different_verbosity(self, assert_approx_raises_regex):
