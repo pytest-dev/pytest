@@ -31,6 +31,7 @@ from _pytest.assertion.rewrite import _get_assertion_exprs
 from _pytest.assertion.rewrite import _get_maxsize_for_saferepr
 from _pytest.assertion.rewrite import _saferepr
 from _pytest.assertion.rewrite import AssertionRewritingHook
+from _pytest.assertion.rewrite import BOOLOP_MAP
 from _pytest.assertion.rewrite import get_cache_dir
 from _pytest.assertion.rewrite import PYC_TAIL
 from _pytest.assertion.rewrite import PYTEST_TAG
@@ -747,7 +748,7 @@ class TestAssertionRewrite:
             pass
 
         coalesce = getattr(ast, "Coalesce", FakeCoalesce)
-        monkeypatch.setattr(ast, "Coalesce", coalesce, raising=False)
+        monkeypatch.setitem(BOOLOP_MAP, coalesce, "??")
         src = "def f(a, b):\n    assert a() and b()\n"
         tree = ast.parse(src)
         assert_stmt = tree.body[0].body[0]  # type: ignore[attr-defined]
