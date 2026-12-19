@@ -662,16 +662,15 @@ def import_path(
         except CouldNotResolvePathError:
             pass
         else:
-            # If the given module name is already in sys.modules, do not import it again.
-            with contextlib.suppress(KeyError):
-                return sys.modules[module_name]
-
-            mod = _import_module_using_spec(module_name, path, insert_modules=False)
-            if mod is not None:
+            mod = sys.modules.get(module_name)
+            if mod is None:
+                mod = _import_module_using_spec(module_name, path, insert_modules=False)
+                if mod is not None:
+                    return mod
+            elif spec_matches_module_path(mod.__spec__, path):
                 return mod
 
-        # Could not import the module with the current sys.path, so we fall back
-        # to importing the file as a single module, not being a part of a package.
+        # The canonical name could not be imported or belongs to another file.
         module_name = module_name_from_path(path, root)
         with contextlib.suppress(KeyError):
             return sys.modules[module_name]
