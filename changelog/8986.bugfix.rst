@@ -1,0 +1,1 @@
+Emit a :class:`~pytest.PytestConfigWarning` when a plugin raises ``SystemExit`` in :hook:`pytest_cmdline_main`.
