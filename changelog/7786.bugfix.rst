@@ -1,0 +1,1 @@
+``PYTEST_CURRENT_TEST`` now falls back to ASCII-escaped text when the test node ID cannot be encoded in the active locale encoding.
