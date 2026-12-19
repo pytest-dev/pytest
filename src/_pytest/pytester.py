@@ -512,7 +512,8 @@ def _config_for_test() -> Generator[Config]:
 # Regex to match the session duration string in the summary: "74.34s".
 rex_session_duration = re.compile(r"\d+\.\d\ds")
 # Regex to match all the counts and phrases in the summary line: "34 passed, 111 skipped".
-rex_outcome = re.compile(r"(\d+) (\w+)")
+# Subtest counts span two words: "2 subtests passed, 1 subtests failed".
+rex_outcome = re.compile(r"(\d+) ((?:subtests )?\w+)")
 
 
 @final
