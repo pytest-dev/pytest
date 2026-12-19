@@ -32,6 +32,7 @@ from _pytest.main import Session
 from _pytest.nodeid import NodeId
 from _pytest.nodes import Directory
 from _pytest.nodes import File
+from _pytest.python import Class
 from _pytest.reports import TestReport
 
 
@@ -301,6 +302,17 @@ class LFPluginCollWrapper:
                     # Keep all sub-collectors.
                     or isinstance(x, nodes.Collector)
                 ]
+
+        elif isinstance(collector, Class):
+            # Keep class results intact so pytest_collectreport can recover
+            # tests from a previously failed class collection.
+            if not self._collected_at_least_one_failure and any(
+                x.id in self.lfplugin.lastfailed for x in res.result
+            ):
+                self.lfplugin.config.pluginmanager.register(
+                    LFPluginCollSkipfiles(self.lfplugin), "lfplugin-collskip"
+                )
+                self._collected_at_least_one_failure = True
 
         return res
 
