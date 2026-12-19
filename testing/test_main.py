@@ -8,11 +8,33 @@ import re
 
 from _pytest.config import ExitCode
 from _pytest.config import UsageError
+from _pytest.main import _path_case_hint
 from _pytest.main import CollectionArgument
 from _pytest.main import resolve_collection_argument
 from _pytest.main import validate_basetemp
+from _pytest.monkeypatch import MonkeyPatch
 from _pytest.pytester import Pytester
 import pytest
+
+
+@pytest.mark.parametrize("same_file", [True, False])
+def test_path_case_hint_checks_file_identity(
+    tmp_path: Path, monkeypatch: MonkeyPatch, same_file: bool
+) -> None:
+    (tmp_path / "suite").mkdir()
+
+    # Model the requested spelling resolving to the entry, or to a distinct file.
+    def samefile(requested: Path, candidate: Path) -> bool:
+        assert (requested.name, candidate.name) == ("Suite", "suite")
+        return same_file
+
+    monkeypatch.setattr("_pytest.main.samefile_nofollow", samefile)
+    hint = _path_case_hint(tmp_path / "Suite")
+    assert hint == (" (use 'suite' instead of 'Suite')" if same_file else "")
+
+
+def test_path_case_hint_missing_directory(tmp_path: Path) -> None:
+    assert _path_case_hint(tmp_path / "missing" / "Suite") == ""
 
 
 @pytest.mark.parametrize(
