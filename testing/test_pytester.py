@@ -674,6 +674,36 @@ def test_popen_stdin_bytes(pytester: Pytester) -> None:
     assert proc.returncode == 0
 
 
+def test_popen_honors_explicit_env(pytester: Pytester) -> None:
+    proc = pytester.popen(
+        [
+            sys.executable,
+            "-c",
+            "import os; print(os.environ.get('PYTESTER_POPEN_ENV', 'missing'))",
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        stdin=subprocess.DEVNULL,
+        env={**os.environ, "PYTESTER_POPEN_ENV": "explicit"},
+    )
+    stdout, stderr = proc.communicate()
+    assert proc.returncode == 0, stderr
+    assert stdout.decode("utf8").strip() == "explicit"
+
+
+def test_popen_default_env_adds_cwd_to_pythonpath(pytester: Pytester) -> None:
+    proc = pytester.popen(
+        [sys.executable, "-c", "import os; print(os.environ['PYTHONPATH'])"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        stdin=subprocess.DEVNULL,
+    )
+    stdout, stderr = proc.communicate()
+    assert proc.returncode == 0, stderr
+    pythonpath = stdout.decode("utf8").strip()
+    assert os.getcwd() in pythonpath.split(os.pathsep)
+
+
 def test_popen_default_stdin_stderr_and_stdin_None(pytester: Pytester) -> None:
     # stdout, stderr default to pipes,
     # stdin can be None to not close the pipe, avoiding
