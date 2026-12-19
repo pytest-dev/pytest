@@ -1947,6 +1947,43 @@ def test_setuptools_importerror_issue1479(
     with pytest.raises(PluginImportFailure) as excinfo:
         pytester.parseconfig()
     assert "Don't hide me!" in str(excinfo.value.__cause__)
+    # The failing entry point is named, not its group (#15504).
+    assert excinfo.value.args == ("mytestplugin",)
+
+
+def test_setuptools_nested_plugin_failure_not_rewrapped(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    """A failing ``pytest_plugins`` import of an entry-point plugin is
+    reported with its own name and cause (#15504)."""
+    monkeypatch.delenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", raising=False)
+    pytester.syspathinsert()
+    pytester.makepyfile(
+        outer_plugin='pytest_plugins = ["inner_plugin"]',
+        inner_plugin='raise ValueError("inner plugin failed")',
+    )
+
+    class DummyEntryPoint:
+        name = "demo"
+        group = "pytest11"
+
+        def load(self):
+            return importlib.import_module("outer_plugin")
+
+    class Distribution:
+        version = "1.0"
+        files = ("foo.txt",)
+        metadata = {"name": "foo"}
+        entry_points = (DummyEntryPoint(),)
+
+    def distributions():
+        return (Distribution(),)
+
+    monkeypatch.setattr(importlib.metadata, "distributions", distributions)
+    with pytest.raises(PluginImportFailure) as excinfo:
+        pytester.parseconfig()
+    assert excinfo.value.args == ("inner_plugin",)
+    assert isinstance(excinfo.value.__cause__, ValueError)
 
 
 def test_setuptools_usage_error_passes_through(
