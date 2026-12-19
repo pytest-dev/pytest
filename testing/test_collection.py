@@ -1459,6 +1459,50 @@ def test_collect_symlink_out_of_tree(pytester: Pytester) -> None:
     assert result.ret == 0
 
 
+def test_collect_symlinked_rootdir_nodeid(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    """Node IDs remain rootdir-relative when rootdir is behind a symlink (#9008)."""
+    real = pytester.mkdir("real")
+    tests = real / "tests"
+    tests.mkdir()
+    tests.joinpath("test_dummy.py").write_text(
+        "def test_plus(): pass", encoding="utf-8"
+    )
+    link = pytester.path / "link"
+    symlink_or_skip(real, link, target_is_directory=True)
+
+    monkeypatch.chdir(link / "tests")
+    result = pytester.runpytest("--collect-only", "-q", f"--rootdir={link}")
+
+    result.stdout.fnmatch_lines(["tests/test_dummy.py::test_plus"])
+    assert result.ret == ExitCode.OK
+
+
+def test_collect_symlinked_rootdir_retargeted(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    link = pytester.path / "link"
+    for name in ("first", "second"):
+        target = pytester.mkdir(name)
+        tests = target / "tests"
+        tests.mkdir()
+        tests.joinpath("test_example.py").write_text(
+            "def test_example(): pass", encoding="utf-8"
+        )
+        symlink_or_skip(target, link, target_is_directory=True)
+
+        with monkeypatch.context() as context:
+            context.chdir(link / "tests")
+            result = pytester.runpytest_inprocess(
+                "--collect-only", "-q", f"--rootdir={link}"
+            )
+
+        result.stdout.fnmatch_lines(["tests/test_example.py::test_example"])
+        assert result.ret == ExitCode.OK
+        link.unlink()
+
+
 def test_collect_symlink_dir(pytester: Pytester) -> None:
     """A symlinked directory is collected."""
     dir = pytester.mkdir("dir")
