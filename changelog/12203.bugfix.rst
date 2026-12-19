@@ -1,0 +1,1 @@
+When test setup fails, pytest now shows captured stdout, stderr, and logs from the teardown of fixtures that completed setup.
