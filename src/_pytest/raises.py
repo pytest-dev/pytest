@@ -19,6 +19,7 @@ import warnings
 
 from _pytest._code import ExceptionInfo
 from _pytest._code.code import stringify_exception
+from _pytest._final import runtime_final
 from _pytest.outcomes import fail
 from _pytest.warning_types import PytestWarning
 
@@ -529,6 +530,7 @@ class AbstractRaises(ABC, Generic[BaseExcT_co]):
 
 
 @final
+@runtime_final
 class RaisesExc(AbstractRaises[BaseExcT_co_default]):
     """
     .. versionadded:: 8.4
@@ -721,6 +723,7 @@ class RaisesExc(AbstractRaises[BaseExcT_co_default]):
 
 
 @final
+@runtime_final
 class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
     """
     .. versionadded:: 8.4

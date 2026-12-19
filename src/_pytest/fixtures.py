@@ -38,6 +38,7 @@ from _pytest._code import getfslineno
 from _pytest._code import Source
 from _pytest._code.code import ExceptionInfoFormatter
 from _pytest._code.code import TerminalRepr
+from _pytest._final import runtime_final
 from _pytest._io import TerminalWriter
 from _pytest.compat import assert_never
 from _pytest.compat import deprecated
@@ -968,6 +969,7 @@ class SubRequest(FixtureRequest):
 
 
 @final
+@runtime_final
 class FixtureLookupError(LookupError):
     """Could not return a requested fixture (missing or invalid)."""
 

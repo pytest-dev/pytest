@@ -1,10 +1,16 @@
 # mypy: allow-untyped-defs
 from __future__ import annotations
 
+from abc import ABCMeta
+from abc import abstractmethod
+import inspect
 import io
+import sys
 from types import TracebackType
+import warnings
 
 from _pytest import deprecated
+from _pytest._final import runtime_final
 from _pytest.pytester import Pytester
 from _pytest.scope import Scope
 from _pytest.terminal import TerminalReporter
@@ -414,3 +420,163 @@ def test_terminal_write_line_bytes_deprecated(pytester: Pytester) -> None:
         reporter.write_line(b"hello")
 
     assert "hello" in output.getvalue()
+
+
+# Public classes marked with @final, which are not meant to be subclassed.
+RUNTIME_FINAL_CLASSES = [
+    pytest.Cache,
+    pytest.CallInfo,
+    pytest.CollectReport,
+    pytest.Config,
+    pytest.Dir,
+    pytest.ExceptionInfo,
+    pytest.FixtureLookupError,
+    pytest.HookRecorder,
+    pytest.LogCaptureFixture,
+    pytest.Mark,
+    pytest.MarkGenerator,
+    pytest.Metafunc,
+    pytest.MonkeyPatch,
+    pytest.Parser,
+    pytest.PytestApproxDecimalToleranceWarning,
+    pytest.PytestAssertRewriteWarning,
+    pytest.PytestCacheWarning,
+    pytest.PytestCollectionWarning,
+    pytest.PytestConfigWarning,
+    pytest.PytestExperimentalApiWarning,
+    pytest.PytestFDWarning,
+    pytest.PytestPluginManager,
+    pytest.PytestReturnNotNoneWarning,
+    pytest.PytestUnhandledThreadExceptionWarning,
+    pytest.PytestUnknownMarkWarning,
+    pytest.PytestUnraisableExceptionWarning,
+    pytest.Pytester,
+    pytest.RaisesExc,
+    pytest.RaisesGroup,
+    pytest.RecordedHookCall,
+    pytest.RunResult,
+    pytest.Session,
+    pytest.TempPathFactory,
+    pytest.TempdirFactory,
+    pytest.TerminalReporter,
+    pytest.Testdir,
+    pytest.UsageError,
+]
+
+
+@pytest.mark.parametrize("cls", RUNTIME_FINAL_CLASSES, ids=lambda cls: cls.__name__)
+def test_subclassing_final_class_is_deprecated(cls) -> None:
+    with pytest.warns(
+        PytestRemovedIn10Warning,
+        match=rf"Subclassing {cls.__name__} is deprecated",
+    ) as recorder:
+        type(f"Subclass{cls.__name__}", (cls,), {})
+    (record,) = recorder
+    # stacklevel=2 should point at the subclass definition, not at pytest.
+    assert record.filename == __file__
+
+
+def test_subclassing_abc_class_warns_at_user_code() -> None:
+    @runtime_final
+    class Base(metaclass=ABCMeta):
+        @abstractmethod
+        def method(self) -> None: ...
+
+    with pytest.warns(PytestRemovedIn10Warning) as recorder:
+
+        class Sub(Base):
+            pass
+
+    (record,) = recorder
+    assert record.filename == __file__
+    assert record.lineno == inspect.getsourcelines(Sub)[1]
+
+
+def test_subclassing_non_final_class_is_not_deprecated() -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", PytestRemovedIn10Warning)
+        type("SubclassApprox", (pytest.Approx,), {})
+
+
+def test_runtime_final_forwards_init_subclass_kwargs() -> None:
+    @runtime_final
+    class Base:
+        pass
+
+    class Mixin:
+        tag: str
+
+        def __init_subclass__(cls, *, tag: str, **kwargs: object) -> None:
+            super().__init_subclass__(**kwargs)
+            cls.tag = tag
+
+    with pytest.warns(PytestRemovedIn10Warning, match="Subclassing Base is deprecated"):
+
+        class Sub(Base, Mixin, tag="value"):
+            pass
+
+    assert Sub.tag == "value"
+
+
+def test_runtime_final_preserves_existing_init_subclass() -> None:
+    calls: list[str] = []
+
+    @runtime_final
+    class Base:
+        tag: str
+
+        def __init_subclass__(cls, *, tag: str, **kwargs: object) -> None:
+            super().__init_subclass__(**kwargs)
+            calls.append(f"base:{tag}")
+            cls.tag = tag
+
+    class Mixin:
+        def __init_subclass__(cls, **kwargs: object) -> None:
+            super().__init_subclass__(**kwargs)
+            calls.append("mixin")
+
+    with pytest.warns(PytestRemovedIn10Warning, match="Subclassing Base is deprecated"):
+
+        class Sub(Base, Mixin, tag="value"):
+            pass
+
+    assert calls == ["mixin", "base:value"]
+    assert Sub.tag == "value"
+
+
+def test_runtime_final_preserves_inherited_init_subclass() -> None:
+    calls: list[str] = []
+
+    class Parent:
+        def __init_subclass__(cls, **kwargs: object) -> None:
+            super().__init_subclass__(**kwargs)
+            calls.append(cls.__name__)
+
+    @runtime_final
+    class Base(Parent):
+        pass
+
+    calls.clear()
+
+    with pytest.warns(PytestRemovedIn10Warning):
+
+        class Sub(Base):
+            pass
+
+    assert calls == ["Sub"]
+
+
+@pytest.mark.skipif(
+    sys.version_info < (3, 11),
+    reason="typing.final sets __final__ starting with Python 3.11",
+)
+def test_all_exported_final_classes_have_runtime_check() -> None:
+    exported_final = {
+        getattr(pytest, name)
+        for name in pytest.__all__
+        if isinstance(getattr(pytest, name), type)
+        and getattr(getattr(pytest, name), "__final__", False)
+    }
+    # ExitCode is an Enum, so Python already rejects subclassing it.
+    exported_final.remove(pytest.ExitCode)
+    assert exported_final == set(RUNTIME_FINAL_CLASSES)

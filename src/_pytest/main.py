@@ -26,6 +26,7 @@ import pluggy
 
 from _pytest import nodes
 import _pytest._code
+from _pytest._final import runtime_final
 from _pytest.config import Config
 from _pytest.config import directory_arg
 from _pytest.config import ExitCode
@@ -537,6 +538,7 @@ class _bestrelpath_cache(dict[Path, str]):
 
 
 @final
+@runtime_final
 class Dir(nodes.Directory):
     """Collector of files in a file system directory.
 
@@ -589,6 +591,7 @@ class Dir(nodes.Directory):
 
 
 @final
+@runtime_final
 class Session(nodes.Collector):
     """The root of the collection tree.
 
