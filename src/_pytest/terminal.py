@@ -1259,12 +1259,24 @@ class TerminalReporter:
             if not reports:
                 return
             self.write_sep("=", "ERRORS")
-            for rep in self.stats["error"]:
-                msg = self._getfailureheadline(rep)
-                if rep.when == "collect":
-                    msg = "ERROR collecting " + msg
-                else:
-                    msg = f"ERROR at {rep.when} of {msg}"
+            error_reports = list(self.stats["error"])
+            headlines = [
+                "ERROR collecting " + self._getfailureheadline(rep)
+                if rep.when == "collect"
+                else f"ERROR at {rep.when} of {self._getfailureheadline(rep)}"
+                for rep in error_reports
+            ]
+            for rep, msg in zip(error_reports, headlines):
+                if (
+                    not msg.startswith("ERROR collecting")
+                    and headlines.count(msg) > 1
+                    and rep.location is not None
+                ):
+                    # Include the test's location only when the heading alone
+                    # is ambiguous (errors from tests with the same name), so
+                    # the common case keeps the classic heading.
+                    location = self._locationline(rep.id, *rep.location).strip()
+                    msg = f"{msg} ({location})"
                 self.write_sep("_", msg, red=True, bold=True)
                 self._outrep_summary(rep)
 

@@ -818,6 +818,39 @@ class TestFixtureReporting:
         )
         assert result.ret != 0
 
+    def test_setup_fixture_errors_with_same_test_name(self, pytester: Pytester) -> None:
+        """Errors from same-named tests are distinguishable by their location (#14902)."""
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.fixture
+            def fixture():
+                raise Exception
+            """
+        )
+        pytester.makepyfile(
+            test_1="""
+            def test(fixture):
+                pass
+            """,
+            test_2="""
+            def test(fixture):
+                pass
+            """,
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(errors=2)
+        headings = [
+            line.strip("_ ")
+            for line in result.stdout.lines
+            if "ERROR at setup of" in line
+        ]
+        assert headings == [
+            "ERROR at setup of test (test_1.py::test)",
+            "ERROR at setup of test (test_2.py::test)",
+        ]
+
     def test_teardown_fixture_error(self, pytester: Pytester) -> None:
         pytester.makepyfile(
             """
