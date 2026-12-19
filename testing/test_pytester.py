@@ -647,6 +647,25 @@ def test_run_stdin(pytester: Pytester) -> None:
     assert result.ret == 0
 
 
+def test_popen_explicit_env(pytester: Pytester, monkeypatch: MonkeyPatch) -> None:
+    monkeypatch.setenv("PYTESTER_TEST_ENV", "parent")
+    env = {**os.environ, "PYTESTER_TEST_ENV": "child"}
+    proc = pytester.popen(
+        [sys.executable, "-c", "import os; print(os.environ['PYTESTER_TEST_ENV'])"],
+        stdin=subprocess.DEVNULL,
+        env=env,
+    )
+    try:
+        stdout, stderr = proc.communicate(timeout=10)
+    finally:
+        proc.stdout and proc.stdout.close()
+        proc.stderr and proc.stderr.close()
+
+    assert stderr == b""
+    assert proc.returncode == 0
+    assert stdout.splitlines() == [b"child"]
+
+
 def test_popen_stdin_pipe(pytester: Pytester) -> None:
     proc = pytester.popen(
         [sys.executable, "-c", "import sys; print(sys.stdin.read())"],

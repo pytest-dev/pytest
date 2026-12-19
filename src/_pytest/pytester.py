@@ -1371,16 +1371,18 @@ class Pytester:
     ):
         """Invoke :py:class:`subprocess.Popen`.
 
-        Calls :py:class:`subprocess.Popen` making sure the current working
-        directory is in ``PYTHONPATH``.
+        If ``env`` is omitted or ``None``, the subprocess inherits the current
+        environment with the working directory prepended to ``PYTHONPATH``.
+        An explicit ``env`` is passed to :py:class:`subprocess.Popen` unchanged.
 
         You probably want to use :py:meth:`run` instead.
         """
-        env = os.environ.copy()
-        env["PYTHONPATH"] = os.pathsep.join(
-            filter(None, [os.getcwd(), env.get("PYTHONPATH", "")])
-        )
-        kw["env"] = env
+        if kw.get("env") is None:
+            env = os.environ.copy()
+            env["PYTHONPATH"] = os.pathsep.join(
+                filter(None, [os.getcwd(), env.get("PYTHONPATH", "")])
+            )
+            kw["env"] = env
 
         if stdin is self.CLOSE_STDIN:
             kw["stdin"] = subprocess.PIPE

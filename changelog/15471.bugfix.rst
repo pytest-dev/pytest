@@ -1,0 +1,1 @@
+Fixed :meth:`pytest.Pytester.popen` ignoring the ``env`` argument when launching a subprocess.
