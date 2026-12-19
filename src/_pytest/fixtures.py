@@ -18,7 +18,9 @@ import functools
 import inspect
 import os
 from pathlib import Path
+import site
 import sys
+import sysconfig
 import types
 from typing import Any
 from typing import cast
@@ -2428,13 +2430,76 @@ def show_fixtures_per_test(config: Config) -> int | ExitCode:
 _PYTEST_DIR = Path(_pytest.__file__).parent
 
 
+def _split_location(loc: str) -> tuple[str, str]:
+    path_str, sep, lineno = loc.rpartition(":")
+    if sep and lineno.isdigit():
+        return path_str, f":{lineno}"
+    return loc, ""
+
+
+def _get_site_package_roots() -> list[tuple[str, Path]]:
+    candidates: list[str] = []
+    getsitepackages = getattr(site, "getsitepackages", None)
+    if getsitepackages is not None:
+        candidates.extend(getsitepackages())
+    getusersitepackages = getattr(site, "getusersitepackages", None)
+    if getusersitepackages is not None:
+        user_site = getusersitepackages()
+        if user_site:
+            candidates.append(user_site)
+    sysconfig_paths = sysconfig.get_paths()
+    for key in ("purelib", "platlib"):
+        path = sysconfig_paths.get(key)
+        if path:
+            candidates.append(path)
+
+    roots: list[tuple[str, Path]] = []
+    seen: set[Path] = set()
+    for raw_root in candidates:
+        root = Path(raw_root)
+        try:
+            if not root.is_dir():
+                continue
+            resolved = root.resolve()
+        except OSError:
+            continue
+        if resolved not in seen:
+            seen.add(resolved)
+            roots.append((root.name, resolved))
+
+    # Match the most specific package root first if roots are nested.
+    roots.sort(key=lambda item: len(item[1].parts), reverse=True)
+    return roots
+
+
 def _pretty_fixture_path(invocation_dir: Path, func) -> str:
-    loc = Path(getlocation(func, invocation_dir))
-    prefix = Path("...", "_pytest")
+    loc_str = getlocation(func, invocation_dir)
+    path_str, suffix = _split_location(loc_str)
+    raw_path = Path(path_str)
+    abs_path = raw_path if raw_path.is_absolute() else invocation_dir / raw_path
     try:
-        return str(prefix / loc.relative_to(_PYTEST_DIR))
+        resolved = abs_path.resolve()
+    except OSError:
+        resolved = abs_path
+
+    try:
+        pytest_dir = _PYTEST_DIR.resolve()
+    except OSError:
+        pytest_dir = _PYTEST_DIR
+
+    try:
+        return f"{Path('...', '_pytest') / resolved.relative_to(pytest_dir)}{suffix}"
     except ValueError:
-        return bestrelpath(invocation_dir, loc)
+        pass
+
+    for root_name, root_path in _get_site_package_roots():
+        try:
+            rel = resolved.relative_to(root_path)
+        except ValueError:
+            continue
+        return f"{Path('...', root_name) / rel}{suffix}"
+
+    return bestrelpath(invocation_dir, Path(loc_str))
 
 
 def _get_fixtures_per_test(test: nodes.Item) -> Iterator[FixtureDef[object]]:
@@ -2542,7 +2607,7 @@ def _showfixtures_main(config: Config, session: Session) -> None:
                 fixturedef,
             )
         )
-    available.sort()
+    available.sort(key=lambda item: (item[0], item[1], item[2], item[3]))
 
     currentmodule = None
     for baseid, module, prettypath, argname, fixturedef in available:

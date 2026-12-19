@@ -4,11 +4,16 @@ from __future__ import annotations
 from itertools import zip_longest
 import os
 from pathlib import Path
+import site
 import sys
+import sysconfig
 import textwrap
 
+import _pytest
 from _pytest.compat import getfuncargnames
 from _pytest.config import ExitCode
+from _pytest.fixtures import _pretty_fixture_path
+from _pytest.fixtures import _split_location
 from _pytest.fixtures import deduplicate_names
 from _pytest.fixtures import ParamValueKey
 from _pytest.fixtures import TopRequest
@@ -4195,6 +4200,265 @@ class TestShowFixtures:
             [
                 "*does_exist -- conftest.py:*",
             ]
+        )
+
+    @pytest.mark.parametrize("root_name", ["site-packages", "dist-packages"])
+    def test_show_fixtures_shortens_installed_plugin_paths(
+        self,
+        pytester: Pytester,
+        monkeypatch: MonkeyPatch,
+        tmp_path_factory: pytest.TempPathFactory,
+        root_name: str,
+    ) -> None:
+        site_root = tmp_path_factory.mktemp("env") / root_name
+        pkg_name = f"plug_{root_name.replace('-', '_')}"
+        pkg_dir = site_root / pkg_name
+        pkg_dir.mkdir(parents=True)
+        (pkg_dir / "__init__.py").write_text("", encoding="utf-8")
+        (pkg_dir / "plugin.py").write_text(
+            textwrap.dedent(
+                """\
+                import pytest
+
+                @pytest.fixture
+                def installed_plugin_fixture():
+                    \"\"\"Installed plugin fixture docstring.\"\"\"
+                    return 1
+                """
+            ),
+            encoding="utf-8",
+        )
+
+        # Include _pytest's parent to verify _PYTEST_DIR keeps precedence.
+        pytest_parent = str(Path(_pytest.__file__).resolve().parent.parent)
+        monkeypatch.setattr(
+            site, "getsitepackages", lambda: [str(site_root), pytest_parent]
+        )
+        monkeypatch.setattr(site, "getusersitepackages", lambda: "")
+        monkeypatch.setattr(sysconfig, "get_paths", lambda *a, **kw: {})
+        monkeypatch.syspath_prepend(str(site_root))
+
+        result = pytester.runpytest_inprocess("--fixtures", "-p", f"{pkg_name}.plugin")
+        assert result.ret == 0
+        expected_plugin = Path("...", root_name, pkg_name, "plugin.py")
+        expected_pytest = Path("...", "_pytest", "tmpdir.py")
+        result.stdout.fnmatch_lines(
+            [
+                f"tmp_path -- {expected_pytest}:*",
+                f"installed_plugin_fixture -- {expected_plugin}:*",
+                "    Installed plugin fixture docstring.",
+            ]
+        )
+
+    def test_show_fixtures_shortens_usersite_and_symlinked_roots(
+        self,
+        pytester: Pytester,
+        monkeypatch: MonkeyPatch,
+        tmp_path_factory: pytest.TempPathFactory,
+    ) -> None:
+        real_root = tmp_path_factory.mktemp("real") / "site-packages"
+        pkg_dir = real_root / "symlink_plug"
+        pkg_dir.mkdir(parents=True)
+        (pkg_dir / "__init__.py").write_text("", encoding="utf-8")
+        (pkg_dir / "plugin.py").write_text(
+            textwrap.dedent(
+                """\
+                import pytest
+
+                @pytest.fixture
+                def usersite_plugin_fixture():
+                    \"\"\"Usersite plugin fixture docstring.\"\"\"
+                    return 1
+                """
+            ),
+            encoding="utf-8",
+        )
+
+        link_parent = tmp_path_factory.mktemp("link")
+        link_root = link_parent / "site-packages"
+        try:
+            os.symlink(real_root, link_root)
+        except OSError:
+            link_root = real_root
+
+        missing_root = tmp_path_factory.mktemp("missing") / "nonexistent"
+        monkeypatch.setattr(site, "getsitepackages", lambda: [str(missing_root)])
+        monkeypatch.setattr(site, "getusersitepackages", lambda: str(link_root))
+        monkeypatch.setattr(sysconfig, "get_paths", lambda *a, **kw: {})
+        monkeypatch.syspath_prepend(str(link_root))
+
+        result = pytester.runpytest_inprocess("--fixtures", "-p", "symlink_plug.plugin")
+        assert result.ret == 0
+        expected_plugin = Path("...", "site-packages", "symlink_plug", "plugin.py")
+        result.stdout.fnmatch_lines(
+            [
+                f"usersite_plugin_fixture -- {expected_plugin}:*",
+            ]
+        )
+
+    def test_show_fixtures_does_not_shorten_local_or_editable_paths(
+        self,
+        pytester: Pytester,
+        monkeypatch: MonkeyPatch,
+        tmp_path_factory: pytest.TempPathFactory,
+    ) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.fixture
+            def local_conftest_fixture():
+                \"\"\"Local conftest fixture.\"\"\"
+                return 1
+            """
+        )
+        local_sp = pytester.mkdir("site-packages")
+        (local_sp / "fake_site_plug.py").write_text(
+            textwrap.dedent(
+                """\
+                import pytest
+
+                @pytest.fixture
+                def fake_site_fixture():
+                    \"\"\"Local directory named site-packages.\"\"\"
+                    return 2
+                """
+            ),
+            encoding="utf-8",
+        )
+
+        editable_parent = tmp_path_factory.mktemp("editable")
+        editable_pkg = editable_parent / "editable_plug"
+        editable_pkg.mkdir()
+        (editable_pkg / "__init__.py").write_text("", encoding="utf-8")
+        (editable_pkg / "plugin.py").write_text(
+            textwrap.dedent(
+                """\
+                import pytest
+
+                @pytest.fixture
+                def editable_plugin_fixture():
+                    \"\"\"Editable plugin fixture.\"\"\"
+                    return 3
+                """
+            ),
+            encoding="utf-8",
+        )
+
+        unrelated_root = tmp_path_factory.mktemp("empty_site") / "site-packages"
+        unrelated_root.mkdir()
+        monkeypatch.setattr(site, "getsitepackages", lambda: [str(unrelated_root)])
+        monkeypatch.setattr(site, "getusersitepackages", lambda: "")
+        monkeypatch.setattr(sysconfig, "get_paths", lambda *a, **kw: {})
+        monkeypatch.syspath_prepend(str(local_sp))
+        monkeypatch.syspath_prepend(str(editable_parent))
+
+        result = pytester.runpytest_inprocess(
+            "--fixtures", "-p", "fake_site_plug", "-p", "editable_plug.plugin"
+        )
+        assert result.ret == 0
+        expected_local_sp = Path("site-packages", "fake_site_plug.py")
+        expected_editable = Path("editable_plug", "plugin.py")
+        result.stdout.fnmatch_lines(
+            [
+                "local_conftest_fixture -- conftest.py:*",
+                f"editable_plugin_fixture -- *{expected_editable}:*",
+                f"fake_site_fixture -- {expected_local_sp}:*",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*fake_site_fixture -- ...*")
+        result.stdout.no_fnmatch_line("*editable_plugin_fixture -- ...*")
+
+    def test_show_fixtures_colliding_shortened_paths_do_not_crash_sort(
+        self,
+        pytester: Pytester,
+        monkeypatch: MonkeyPatch,
+        tmp_path_factory: pytest.TempPathFactory,
+    ) -> None:
+        site_root = tmp_path_factory.mktemp("env") / "site-packages"
+        pkg_dir = site_root / "dup_plug"
+        pkg_dir.mkdir(parents=True)
+        (pkg_dir / "__init__.py").write_text("", encoding="utf-8")
+        (pkg_dir / "plugin.py").write_text(
+            textwrap.dedent(
+                """\
+                import pytest
+
+                def make_fixture():
+                    @pytest.fixture(name="shared_name")
+                    def _fixture():
+                        \"\"\"Shared fixture docstring.\"\"\"
+                        return 1
+
+                    return _fixture
+                """
+            ),
+            encoding="utf-8",
+        )
+
+        for subdir in ("a", "b"):
+            sub = pytester.mkdir(subdir)
+            (sub / "conftest.py").write_text(
+                "from dup_plug.plugin import make_fixture\n"
+                "shared_name = make_fixture()\n",
+                encoding="utf-8",
+            )
+            (sub / f"test_{subdir}.py").write_text(
+                "def test_ok(shared_name):\n    assert shared_name == 1\n",
+                encoding="utf-8",
+            )
+
+        monkeypatch.setattr(site, "getsitepackages", lambda: [str(site_root)])
+        monkeypatch.setattr(site, "getusersitepackages", lambda: "")
+        monkeypatch.setattr(sysconfig, "get_paths", lambda *a, **kw: {})
+        monkeypatch.syspath_prepend(str(site_root))
+
+        result = pytester.runpytest_inprocess("--fixtures")
+        assert result.ret == 0
+        expected_plugin = Path("...", "site-packages", "dup_plug", "plugin.py")
+        expected_prefix = f"shared_name -- {expected_plugin}:"
+        matches = [
+            line for line in result.stdout.lines if line.startswith(expected_prefix)
+        ]
+        assert len(matches) == 2
+
+    @pytest.mark.skipif(
+        sys.platform == "win32",
+        reason="colons are not valid in directory names on Windows",
+    )
+    def test_pretty_fixture_path_preserves_colons_in_path(
+        self,
+        monkeypatch: MonkeyPatch,
+        tmp_path: Path,
+    ) -> None:
+        site_root = tmp_path / "dir:with:colon" / "site-packages"
+        site_root.mkdir(parents=True)
+        plug = site_root / "colon_plug.py"
+        plug.write_text("", encoding="utf-8")
+
+        monkeypatch.setattr(site, "getsitepackages", lambda: [str(site_root)])
+        monkeypatch.setattr(site, "getusersitepackages", lambda: "")
+        monkeypatch.setattr(sysconfig, "get_paths", lambda *a, **kw: {})
+        monkeypatch.setattr(
+            _pytest.fixtures,
+            "getlocation",
+            lambda func, curdir=None: f"{plug}:42",
+        )
+
+        invocation_dir = tmp_path / "project"
+        invocation_dir.mkdir()
+        assert _pretty_fixture_path(invocation_dir, lambda: None) == (
+            f"{Path('...', 'site-packages', 'colon_plug.py')}:42"
+        )
+
+    def test_split_location_handles_windows_drive_letters(self) -> None:
+        assert _split_location(r"C:\venv\Lib\site-packages\plug.py:42") == (
+            r"C:\venv\Lib\site-packages\plug.py",
+            ":42",
+        )
+        assert _split_location(r"C:\venv\Lib\site-packages\plug.py") == (
+            r"C:\venv\Lib\site-packages\plug.py",
+            "",
         )
 
 

@@ -1,0 +1,1 @@
+``--fixtures`` and ``--fixtures-per-test`` now shorten paths to fixtures from installed plugins under ``site-packages`` or ``dist-packages`` (for example, ``.../site-packages/...``), matching the ``.../_pytest/...`` display for built-in fixtures.
