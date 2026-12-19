@@ -1,0 +1,1 @@
+Fixed cached higher-scoped fixtures (such as session-scoped fixtures) returning stale values when a depended-on fixture is overridden in another module or scope.

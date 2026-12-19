@@ -1194,6 +1194,9 @@ class FixtureDef(Generic[FixtureValue]):
         # If the fixture was executed, the current value of the fixture.
         # Can change if the fixture is executed with different parameters.
         self.cached_result: _FixtureCachedResult[FixtureValue] | None = None
+        self._cached_dependency_fixturedefs: tuple[FixtureDef[object], ...] | None = (
+            None
+        )
         self._finalizers: Final[list[Callable[[], object]]] = []
 
         # only used to emit a deprecationwarning, can be removed in pytest9
@@ -1230,6 +1233,7 @@ class FixtureDef(Generic[FixtureValue]):
         # value and remove all finalizers because they may be bound methods
         # which will keep instances alive.
         self.cached_result = None
+        self._cached_dependency_fixturedefs = None
         self._finalizers.clear()
         if len(exceptions) == 1:
             raise exceptions[0]
@@ -1246,6 +1250,7 @@ class FixtureDef(Generic[FixtureValue]):
         # (which will likely include this fixture) setting `self.cached_result = None`.
         # See #4871
         requested_fixtures_that_should_finalize_us = []
+        dependency_fixturedefs: list[FixtureDef[object]] = []
         for argname in self.argnames:
             fixturedef = request._get_active_fixturedef(argname)
             # Saves requested fixtures in a list so we later can add our finalizer
@@ -1254,6 +1259,10 @@ class FixtureDef(Generic[FixtureValue]):
             # needed when this fixture is not parametrized but depends on a parametrized
             # fixture.
             requested_fixtures_that_should_finalize_us.append(fixturedef)
+            # RequestFixtureDef is instantiated fresh on every "request" lookup, so
+            # only track concrete dependency definitions for cache invalidation.
+            if not isinstance(fixturedef, RequestFixtureDef):
+                dependency_fixturedefs.append(fixturedef)
 
         # Check for (and return) cached value/exception.
         if self.cached_result is not None:
@@ -1267,6 +1276,20 @@ class FixtureDef(Generic[FixtureValue]):
                 # If the comparison raises, use 'is' as fallback.
                 cache_hit = request_cache_key is cache_key
 
+            if cache_hit and self._cached_dependency_fixturedefs is not None:
+                # Re-execute if any dependency resolved to a different overriding
+                # FixtureDef since the cached value was computed (#6416).
+                cache_hit = len(dependency_fixturedefs) == len(
+                    self._cached_dependency_fixturedefs
+                ) and all(
+                    current is cached
+                    for current, cached in zip(
+                        dependency_fixturedefs,
+                        self._cached_dependency_fixturedefs,
+                        strict=True,
+                    )
+                )
+
             if cache_hit:
                 if self.cached_result[2] is not None:
                     exc, exc_tb = self.cached_result[2]
@@ -1277,6 +1300,8 @@ class FixtureDef(Generic[FixtureValue]):
             # so we need to tear it down before creating a new one.
             self.finish(request)
             assert self.cached_result is None
+
+        self._cached_dependency_fixturedefs = tuple(dependency_fixturedefs)
 
         # Add finalizer to requested fixtures we saved previously.
         # We make sure to do this after checking for cached value to avoid
