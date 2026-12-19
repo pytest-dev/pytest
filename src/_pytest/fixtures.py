@@ -277,6 +277,8 @@ class ParamArgKey:
     scoped_item_path: Path | None
     #: For Class scope, the class where the item is defined.
     item_cls: type | None
+    #: Equivalence keys of parametrized fixtures that this fixture depends on (#9172).
+    dep_params: tuple[tuple[str, ParamValueKey], ...] = ()
 
 
 _V = TypeVar("_V")
@@ -306,11 +308,36 @@ def get_param_argkeys(item: nodes.Item, scope: Scope) -> Iterator[ParamArgKey]:
     else:
         assert_never(scope)
 
+    fixtureinfo: FuncFixtureInfo | None = getattr(item, "_fixtureinfo", None)
+    name2fixturedefs = fixtureinfo.name2fixturedefs if fixtureinfo is not None else None
+    param_keys: dict[str, ParamValueKey] | None = None
+
     for argname, param in callspec.params.items():
         if callspec._arg2scope[argname] != scope:
             continue
-        param_key = ParamValueKey(param, callspec.indices[argname])
-        yield ParamArgKey(argname, param_key, scoped_item_path, item_cls)
+        param_key = (
+            param_keys[argname]
+            if param_keys is not None
+            else ParamValueKey(param, callspec.indices[argname])
+        )
+        dep_params: tuple[tuple[str, ParamValueKey], ...] = ()
+        if name2fixturedefs is not None and len(callspec.params) > 1:
+            deps = [
+                dep
+                for dep in traverse_fixture_closure(
+                    (argname,), getfixturedefs=name2fixturedefs.get
+                )
+                if dep != argname and dep in callspec.params
+            ]
+            if deps:
+                deps.sort()
+                if param_keys is None:
+                    param_keys = {
+                        k: ParamValueKey(v, callspec.indices[k])
+                        for k, v in callspec.params.items()
+                    }
+                dep_params = tuple((dep, param_keys[dep]) for dep in deps)
+        yield ParamArgKey(argname, param_key, scoped_item_path, item_cls, dep_params)
 
 
 def reorder_items(items: Sequence[nodes.Item]) -> list[nodes.Item]:

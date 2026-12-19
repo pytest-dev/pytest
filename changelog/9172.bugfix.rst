@@ -1,0 +1,1 @@
+Fixed higher-scoped parametrized fixtures being set up and torn down more times than expected when another higher-scoped parametrized fixture depends on them.
