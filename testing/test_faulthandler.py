@@ -135,6 +135,20 @@ def test_timeout_toml(
     assert config.getini("faulthandler_timeout") == expected
 
 
+def test_timeout_invalid(pytester: Pytester) -> None:
+    """An invalid timeout is a usage error, not an internal error."""
+    pytester.makeini("[pytest]\nfaulthandler_timeout = abc\n")
+    pytester.makepyfile("def test(): pass")
+
+    result = pytester.runpytest()
+
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    result.stderr.fnmatch_lines(
+        ["*config option 'faulthandler_timeout' expects a number, got 'abc'"]
+    )
+    result.stdout.no_fnmatch_line("*INTERNALERROR*")
+
+
 @pytest.mark.keep_ci_var
 @pytest.mark.skipif(
     "CI" in os.environ and sys.platform == "linux" and sys.version_info >= (3, 14),

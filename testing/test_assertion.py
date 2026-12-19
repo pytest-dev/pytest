@@ -2035,6 +2035,21 @@ class TestTruncateExplanation:
         result.stdout.no_fnmatch_line("*TypeError*")
         result.stdout.fnmatch_lines(["*Full output truncated, use '-vv' to show*"])
 
+    @pytest.mark.parametrize(
+        "name", ["truncation_limit_lines", "truncation_limit_chars"]
+    )
+    def test_truncation_limit_invalid(self, pytester: Pytester, name: str) -> None:
+        """An invalid limit is a usage error, instead of an error on a failing assert."""
+        pytester.makeini(f"[pytest]\n{name} = abc\n")
+        pytester.makepyfile("def test(): assert 1 == 2")
+
+        result = pytester.runpytest()
+
+        assert result.ret == pytest.ExitCode.USAGE_ERROR
+        result.stderr.fnmatch_lines(
+            [f"*config option '{name}' expects an int, got 'abc'"]
+        )
+
 
 class TestMaterializeWithTruncation:
     """Tests for ``truncate.materialize_with_truncation``."""
