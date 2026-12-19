@@ -395,6 +395,9 @@ class TerminalReporter:
         self._showfspath: bool | None = None
 
         self.stats: dict[str, list[Any]] = {}
+        # Markup explicitly returned by pytest_report_teststatus, by category.
+        # The first markup seen for a category wins (#9961).
+        self._stats_markup: dict[str, dict[str, bool]] = {}
         self._main_color: str | None = None
         self._known_types: list[str] | None = None
         self.startpath = config.invocation_params.dir
@@ -665,6 +668,8 @@ class TerminalReporter:
                 markup = {"yellow": True}
             else:
                 markup = {}
+        elif category:
+            self._stats_markup.setdefault(category, dict(markup))
         self._progress_nodeids_reported.add(rep.id)
         if self.config.get_verbosity(Config.VERBOSITY_TEST_CASES) <= 0:
             self._tw.write(letter, **markup)
@@ -1497,8 +1502,12 @@ class TerminalReporter:
             reports = self._get_reports_to_display(key)
             if reports:
                 count = len(reports)
-                color = _color_for_type.get(key, _color_for_type_default)
-                markup = {color: True, "bold": color == main_color}
+                if key in self._stats_markup:
+                    markup = dict(self._stats_markup[key])
+                    markup.setdefault("bold", bool(markup.get(main_color)))
+                else:
+                    color = _color_for_type.get(key, _color_for_type_default)
+                    markup = {color: True, "bold": color == main_color}
                 parts.append(("%d %s" % pluralize(count, key), markup))  # noqa: UP031
 
         if not parts:
