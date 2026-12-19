@@ -149,6 +149,30 @@ def test_change_level_undoes_handler_level(pytester: Pytester) -> None:
     result.assert_outcomes(passed=3)
 
 
+def test_handler_level_mutation_does_not_leak(pytester: Pytester) -> None:
+    """Ensure directly mutating the handler level does not leak to later tests.
+
+    Issue #7904. The capture handler is reused across tests, so a level set
+    directly on it (rather than via ``caplog.set_level``) must be undone.
+    """
+    pytester.makepyfile(
+        """
+        import logging
+
+        def test1(caplog):
+            caplog.handler.setLevel(logging.ERROR)
+            logging.error("error from test1")
+
+        def test2(caplog):
+            assert caplog.handler.level == logging.NOTSET
+            logging.warning("warning from test2")
+            assert "warning from test2" in caplog.text
+        """
+    )
+    result = pytester.runpytest()
+    result.assert_outcomes(passed=2)
+
+
 def test_with_statement_at_level(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.INFO):
         logger.debug("handler DEBUG level")
