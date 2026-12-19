@@ -700,6 +700,35 @@ class TestCaptureFixture:
         else:
             result.stdout.no_fnmatch_line("*test_normal executed*")
 
+    @pytest.mark.parametrize("fixture", ["capsys", "capfd"])
+    def test_disabled_keeps_redirected_stdout(
+        self, pytester: Pytester, fixture: str
+    ) -> None:
+        """A stream installed by the test survives disabled() (#10553)."""
+        pytester.makepyfile(
+            f"""
+            import contextlib
+            import io
+            import sys
+
+            def test_redirected({fixture}):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    print("before")
+                    with {fixture}.disabled():
+                        assert sys.stdout is not out
+                        print("while disabled")
+                    assert sys.stdout is out
+                    print("after")
+                print("captured")
+                assert out.getvalue() == "before\\nafter\\n"
+                assert {fixture}.readouterr() == ("captured\\n", "")
+        """
+        )
+        result = pytester.runpytest_subprocess()
+        result.assert_outcomes(passed=1)
+        result.stdout.fnmatch_lines(["*while disabled*"])
+
     def test_disabled_capture_fixture_twice(self, pytester: Pytester) -> None:
         """Test that an inner disabled() exit doesn't undo an outer disabled().
 
@@ -1770,3 +1799,10 @@ def test_libedit_workaround(pytester: Pytester) -> None:
     match = re.search(r"^value: '(.*)'\r?$", rest, re.MULTILINE)
     assert match is not None
     assert match.group(1) == "hi"
+
+
+def test_end_of_phase_suspend_without_global_capturing() -> None:
+    """Global capturing is None before it is started or after it is stopped."""
+    capman = CaptureManager("fd")
+    assert capman._global_capturing is None
+    capman._end_of_phase_suspend()

@@ -172,7 +172,7 @@ def pytest_load_initial_conftests(early_config: Config) -> Generator[None]:
         try:
             yield
         finally:
-            capman.suspend_global_capture()
+            capman._end_of_phase_suspend()
     except BaseException:
         out, err = capman.read_global_capture()
         sys.stdout.write(out)
@@ -372,6 +372,7 @@ class SysCaptureBase(CaptureBase[AnyStr]):
             else:
                 tmpfile = CaptureIO() if not tee else TeeCaptureIO(self._old)
         self.tmpfile = tmpfile
+        self._replaced: TextIO | None = None
         self._state = "initialized"
 
     def repr(self, class_name: str) -> str:
@@ -415,6 +416,11 @@ class SysCaptureBase(CaptureBase[AnyStr]):
 
     def suspend(self) -> None:
         self._assert_state("suspend", ("started", "suspended"))
+        if self._state == "started":
+            # Remember a stream that the code under test installed in place of
+            # ours, so that resume() does not discard it.
+            current = getattr(sys, self.name)
+            self._replaced = None if current is self.tmpfile else current
         setattr(sys, self.name, self._old)
         self._state = "suspended"
 
@@ -422,7 +428,8 @@ class SysCaptureBase(CaptureBase[AnyStr]):
         self._assert_state("resume", ("started", "suspended"))
         if self._state == "started":
             return
-        setattr(sys, self.name, self.tmpfile)
+        replaced, self._replaced = self._replaced, None
+        setattr(sys, self.name, self.tmpfile if replaced is None else replaced)
         self._state = "started"
 
 
@@ -681,6 +688,14 @@ class MultiCapture(Generic[AnyStr]):
             self.in_.suspend()
             self._in_suspended = True
 
+    def forget_replaced(self) -> None:
+        """Drop streams remembered by ``suspend``, so that the next ``resume``
+        installs the capture streams again."""
+        for cap in (self.out, self.err):
+            sys_cap = cap.syscapture if isinstance(cap, FDCaptureBase) else cap
+            if isinstance(sys_cap, SysCaptureBase):
+                sys_cap._replaced = None
+
     def resume_capturing(self) -> None:
         self._state = "started"
         if self.out:
@@ -795,6 +810,13 @@ class CaptureManager:
         if self._global_capturing is not None:
             self._global_capturing.suspend_capturing(in_=in_)
 
+    def _end_of_phase_suspend(self) -> None:
+        # A stream replaced by a test must survive suspend/resume within a
+        # phase, but not leak into the next setup/call/teardown phase.
+        self.suspend_global_capture(in_=False)
+        if self._global_capturing is not None:
+            self._global_capturing.forget_replaced()
+
     def suspend(self, in_: bool = False) -> None:
         # Need to undo local capsys-et-al if it exists before disabling global capture.
         self.suspend_fixture()
@@ -868,7 +890,7 @@ class CaptureManager:
             yield
         finally:
             self.deactivate_fixture()
-            self.suspend_global_capture(in_=False)
+            self._end_of_phase_suspend()
 
             out, err = self.read_global_capture()
             item.add_report_section(when, "stdout", out)
@@ -885,7 +907,7 @@ class CaptureManager:
             try:
                 rep = yield
             finally:
-                self.suspend_global_capture()
+                self._end_of_phase_suspend()
             out, err = self.read_global_capture()
             if out:
                 rep.sections.append(("Captured stdout", out))
