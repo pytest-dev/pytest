@@ -1292,6 +1292,49 @@ class TestTerminalFunctional:
         assert "===" not in s
         assert "passed" not in s
 
+    def test_more_quiet_no_output_on_success(self, pytester: Pytester) -> None:
+        """-qq produces no output at all when all tests pass (#13224)."""
+        pytester.makepyfile(
+            """
+            def test_pass_1():
+                pass
+
+            def test_pass_2():
+                pass
+            """
+        )
+        result = pytester.runpytest("-qq")
+        assert result.ret == ExitCode.OK
+        assert result.stdout.str() == ""
+
+    def test_more_quiet_shows_only_failures(self, pytester: Pytester) -> None:
+        """-qq shows no progress characters, only failure details (#13224)."""
+        pytester.makepyfile(
+            """
+            def test_pass_1():
+                pass
+
+            def test_fail():
+                assert 0
+
+            def test_pass_2():
+                pass
+            """
+        )
+        result = pytester.runpytest("-qq")
+        assert result.ret == ExitCode.TESTS_FAILED
+        # Nothing (no progress line) is printed before the failures section.
+        assert result.stdout.lines[0].strip("= ") == "FAILURES"
+        result.stdout.fnmatch_lines(
+            [
+                "*_ test_fail _*",
+                "E       assert 0",
+                "*= short test summary info =*",
+                "FAILED test_more_quiet_shows_only_failures.py::test_fail - assert 0",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*%]")
+
     @pytest.mark.parametrize(
         "params", [(), ("--collect-only",)], ids=["no-params", "collect-only"]
     )
@@ -3295,10 +3338,9 @@ class TestFineGrainedTestCase:
             consecutive=True,
         )
 
-    @pytest.mark.parametrize("verbosity", [-1, -2])
-    def test_execute_negative(self, verbosity, pytester: Pytester) -> None:
+    def test_execute_negative_1(self, pytester: Pytester) -> None:
         # expected: single character describing result
-        p = TestFineGrainedTestCase._initialize_files(pytester, verbosity=verbosity)
+        p = TestFineGrainedTestCase._initialize_files(pytester, verbosity=-1)
         result = pytester.runpytest(p)
 
         result.stdout.fnmatch_lines(
@@ -3308,6 +3350,16 @@ class TestFineGrainedTestCase:
             ],
             consecutive=True,
         )
+
+    def test_execute_negative_2(self, pytester: Pytester) -> None:
+        # expected: no progress output at all (#13224)
+        p = TestFineGrainedTestCase._initialize_files(pytester, verbosity=-2)
+        result = pytester.runpytest(p)
+
+        result.stdout.fnmatch_lines(
+            ["collected 5 items", "*= FAILURES =*"], consecutive=True
+        )
+        result.stdout.no_fnmatch_line("*[[]100%[]]")
 
     def test_execute_skipped_positive_2(self, pytester: Pytester) -> None:
         # expected: one test case per line (with file name), word describing result, full reason
@@ -3365,12 +3417,11 @@ class TestFineGrainedTestCase:
             consecutive=True,
         )
 
-    @pytest.mark.parametrize("verbosity", [-1, -2])
-    def test_execute_skipped_negative(self, verbosity, pytester: Pytester) -> None:
+    def test_execute_skipped_negative_1(self, pytester: Pytester) -> None:
         # expected: single character describing result (no reason)
         p = TestFineGrainedTestCase._initialize_files(
             pytester,
-            verbosity=verbosity,
+            verbosity=-1,
             file_contents=TestFineGrainedTestCase.LONG_SKIP_FILE_CONTENTS,
         )
         result = pytester.runpytest(p)
@@ -3382,6 +3433,20 @@ class TestFineGrainedTestCase:
             ],
             consecutive=True,
         )
+
+    def test_execute_skipped_negative_2(self, pytester: Pytester) -> None:
+        # expected: no progress output at all (#13224)
+        p = TestFineGrainedTestCase._initialize_files(
+            pytester,
+            verbosity=-2,
+            file_contents=TestFineGrainedTestCase.LONG_SKIP_FILE_CONTENTS,
+        )
+        result = pytester.runpytest(p)
+
+        result.stdout.fnmatch_lines(
+            ["collected 1 item", "*= 1 skipped in *"], consecutive=True
+        )
+        result.stdout.no_fnmatch_line("s *")
 
     @pytest.mark.parametrize("verbosity", [1, 2])
     def test__collect_only_positive(self, verbosity, pytester: Pytester) -> None:
