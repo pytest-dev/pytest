@@ -1,0 +1,1 @@
+Fixed ``--import-mode=importlib`` collecting the same tests twice when test modules in separate packages share a Python import name.

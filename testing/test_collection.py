@@ -1654,6 +1654,24 @@ class TestImportModeImportlib:
             ]
         )
 
+    def test_collect_duplicate_package_names(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            **{
+                "pkg1/tests/__init__.py": "",
+                "pkg1/tests/test_foo.py": "def test_foo1(): pass",
+                "pkg2/tests/__init__.py": "",
+                "pkg2/tests/test_foo.py": "def test_foo2(): pass",
+            }
+        )
+        result = pytester.runpytest("-v", "--import-mode=importlib")
+        result.stdout.fnmatch_lines(
+            [
+                "pkg1/tests/test_foo.py::test_foo1 *",
+                "pkg2/tests/test_foo.py::test_foo2 *",
+                "* 2 passed in *",
+            ]
+        )
+
     def test_conftest(self, pytester: Pytester) -> None:
         """Directory containing conftest modules are not put in sys.path as a side-effect of
         importing them."""
