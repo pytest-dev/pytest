@@ -939,3 +939,29 @@ def test_runpytest_keeps_inner_tmp_path_of_earlier_tests(
     )
     result = pytester.runpytest("-p", "pytester", f"--runpytest={method}")
     result.assert_outcomes(passed=3)
+
+
+def test_run_stdin_bytes_child_exits_without_reading(pytester: Pytester) -> None:
+    result = pytester.run(
+        sys.executable, "-c", "raise SystemExit(7)", stdin=b"x" * 2**20
+    )
+    assert result.ret == 7
+
+
+def test_run_stdin_bytes_timeout_child_not_reading(pytester: Pytester) -> None:
+    with pytest.raises(pytester.TimeoutExpired):
+        pytester.run(
+            sys.executable,
+            "-c",
+            "import time; time.sleep(10)",
+            stdin=b"x" * 2**20,
+            timeout=0.5,
+        )
+
+
+def test_popen_stdin_bytes_child_exits_without_reading(pytester: Pytester) -> None:
+    proc = pytester.popen(
+        [sys.executable, "-c", "raise SystemExit(7)"], stdin=b"x" * 2**20
+    )
+    assert proc.communicate(timeout=10) == (b"", b"")
+    assert proc.returncode == 7

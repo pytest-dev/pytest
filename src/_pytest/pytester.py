@@ -25,6 +25,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import traceback
 from typing import Any
 from typing import Final
@@ -1385,7 +1386,14 @@ class Pytester:
         if stdin is self.CLOSE_STDIN:
             kw["stdin"] = subprocess.PIPE
         elif isinstance(stdin, bytes):
-            kw["stdin"] = subprocess.PIPE
+            # Feed bytes from a file, not a pipe: the child may exit early or
+            # never read, and we must neither block nor get BrokenPipeError.
+            with tempfile.TemporaryFile() as f:
+                f.write(stdin)
+                f.seek(0)
+                return subprocess.Popen(
+                    cmdargs, stdout=stdout, stderr=stderr, stdin=f, **kw
+                )
         else:
             kw["stdin"] = stdin
 
@@ -1393,9 +1401,6 @@ class Pytester:
         if stdin is self.CLOSE_STDIN:
             assert popen.stdin is not None
             popen.stdin.close()
-        elif isinstance(stdin, bytes):
-            assert popen.stdin is not None
-            popen.stdin.write(stdin)
 
         return popen
 
