@@ -407,6 +407,7 @@ def pytest_runtestloop(session: Session) -> bool:
         return True
 
     for i, item in enumerate(session.items):
+        session._setupstate.item_index = i
         nextitem = session.items[i + 1] if i + 1 < len(session.items) else None
         item.config.hook.pytest_runtest_protocol(item=item, nextitem=nextitem)
         if session.shouldfail:

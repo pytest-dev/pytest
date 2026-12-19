@@ -2182,6 +2182,213 @@ class TestFixtureManagerParseFactories:
         reprec = pytester.inline_run()
         reprec.assertoutcome(passed=2)
 
+    def test_package_fixture_defined_in_module(self, pytester: Pytester) -> None:
+        """A module-local fixture lives until its package ends (#10993)."""
+        pytester.makepyfile(
+            **{
+                "pkg/__init__.py": "",
+                "pkg/conftest.py": """
+                    import pytest
+
+                    @pytest.fixture(scope="package")
+                    def events(request):
+                        assert request.node.name == "pkg"
+                        return []
+                """,
+                "pkg/sub/__init__.py": "",
+                "pkg/sub/test_first.py": """
+                    import pytest
+
+                    @pytest.fixture(scope="package")
+                    def resource(request, events):
+                        events.append("setup")
+                        yield request.node
+                        events.append("teardown")
+
+                    def test_first(resource):
+                        assert isinstance(resource, pytest.Package)
+                        assert resource.name == "sub"
+                """,
+                "pkg/sub/test_second.py": """
+                    import pytest
+
+                    def test_second(events, request):
+                        assert events == ["setup"]
+                        with pytest.raises(pytest.FixtureLookupError):
+                            request.getfixturevalue("resource")
+                """,
+                "pkg/test_last.py": """
+                    def test_last(events):
+                        assert events == ["setup", "teardown"]
+                """,
+            }
+        )
+        result = pytester.runpytest("pkg/sub", "pkg/test_last.py")
+        result.assert_outcomes(passed=3)
+
+    @pytest.mark.parametrize("fixture_file", ["a/sub/test_a.py", "a/sub/conftest.py"])
+    def test_package_fixture_reentry(
+        self, pytester: Pytester, fixture_file: str
+    ) -> None:
+        """Session parametrization can split a package into multiple runs (#10993)."""
+        fixture = """
+                import pytest
+
+                @pytest.fixture(scope="package")
+                def resource():
+                    print("setup")
+                    yield
+                    print("teardown")
+            """
+        files = {
+            "conftest.py": """
+                import pytest
+
+                @pytest.fixture(scope="session", params=[1, 2])
+                def sess(request):
+                    return request.param
+            """,
+            "a/__init__.py": """
+                def setup_module():
+                    print("open")
+
+                def teardown_module():
+                    print("close")
+            """,
+            "a/sub/__init__.py": "",
+            "a/sub/test_a.py": """
+                def test_a(sess, resource):
+                    print(f"a{sess}")
+
+                def test_last(sess):
+                    print(f"last{sess}")
+            """,
+            "b/__init__.py": "",
+            "b/test_b.py": """
+                def test_b(sess):
+                    print(f"b{sess}")
+            """,
+        }
+        files[fixture_file] = fixture + files.get(fixture_file, "")
+        pytester.makepyfile(**files)
+        result = pytester.runpytest("-s", "-p", "no:terminal", "a", "b")
+        assert result.ret == ExitCode.OK
+        expected = [
+            "open",
+            "setup",
+            "a1",
+            "last1",
+            "b1",
+            "a2",
+            "last2",
+            "teardown",
+            "close",
+            "b2",
+        ]
+        assert result.stdout.lines == expected
+
+    def test_package_fixture_reentry_stop(
+        self, pytester: Pytester, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Stopping outside the package must still release its pending fixtures."""
+        pytester.makepyfile(
+            **{
+                "a/__init__.py": "",
+                "a/test_first.py": """
+                    import pytest
+
+                    @pytest.fixture(scope="package")
+                    def resource(request):
+                        request.addfinalizer(lambda: print("release"))
+                        yield
+                        print("teardown")
+
+                    def test_first(resource):
+                        print("first")
+                """,
+                "test_stop.py": """
+                    def test_stop():
+                        print("stop")
+                        raise RuntimeError("stop now")
+                """,
+                "a/test_last.py": "def test_last(): print('last')",
+            }
+        )
+        paths = ("a/test_first.py", "test_stop.py", "a/test_last.py")
+        reprec = pytester.inline_run("-x", "-s", "-p", "no:terminal", *paths)
+        reprec.assertoutcome(passed=1, failed=1)
+        failure = reprec.matchreport("test_stop")
+        assert "RuntimeError: stop now" in failure.longreprtext
+        events = capsys.readouterr().out.splitlines()
+        assert events == ["first", "stop", "teardown", "release"]
+
+    def test_package_fixture_custom_loop(self, pytester: Pytester) -> None:
+        """Follow the plugin's nextitem when it runs tests in reverse order."""
+        pytester.makeconftest(
+            """
+            def pytest_runtestloop(session):
+                pending = list(session.items)
+                while pending:
+                    item = pending.pop()
+                    nextitem = pending[-1] if pending else None
+                    item.config.hook.pytest_runtest_protocol(item=item, nextitem=nextitem)
+                return True
+            """
+        )
+        pytester.makepyfile(
+            **{
+                "a/__init__.py": "",
+                "a/test_a.py": """
+                    import pytest
+
+                    @pytest.fixture(scope="package")
+                    def resource():
+                        print("open")
+                        yield
+                        print("close")
+
+                    def test_first(resource):
+                        print("first")
+
+                    def test_second(resource):
+                        print("second")
+                """,
+                "test_other.py": "def test_other(): print('outside')",
+            }
+        )
+        result = pytester.runpytest("-s", "-p", "no:terminal", "test_other.py", "a")
+        assert result.ret == ExitCode.OK
+        assert result.stdout.lines == ["open", "second", "first", "close", "outside"]
+
+    def test_package_fixture_registered_by_nodeid(self, pytester: Pytester) -> None:
+        """Legacy registrations still match the package by its exact node ID."""
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.hookimpl(trylast=True)
+            def pytest_sessionstart(session):
+                for name, nodeid in [("outer", "pkg"), ("root", "")]:
+                    with pytest.warns(pytest.PytestRemovedIn10Warning):
+                        session._fixturemanager._register_fixture(
+                            name=name, nodeid=nodeid, scope="package",
+                            func=lambda request: request.node,
+                        )
+            """
+        )
+        pytester.makepyfile(
+            **{
+                "pkg/__init__.py": "",
+                "pkg/sub/__init__.py": "",
+                "pkg/sub/test_nodes.py": """
+                    def test_nodes(outer, root, request):
+                        assert outer.nodeid == "pkg"
+                        assert root is request.session
+                """,
+            }
+        )
+        pytester.runpytest().assert_outcomes(passed=1)
+
     def test_collect_custom_items(self, pytester: Pytester) -> None:
         pytester.copy_example("fixtures/custom_item")
         result = pytester.runpytest("foo")
