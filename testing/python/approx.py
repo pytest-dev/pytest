@@ -1514,6 +1514,21 @@ class TestApproxDatetime:
         td2 = timedelta(seconds=100.5)
         assert td1 == approx(td2, abs=timedelta(seconds=1))
 
+    def test_timedelta_max_absolute_difference(self):
+        from datetime import timedelta
+
+        assert timedelta.max == approx(timedelta(0), abs=timedelta.max)
+        assert timedelta(0) == approx(timedelta.max, abs=timedelta.max)
+        assert timedelta.max != approx(-timedelta.resolution, abs=timedelta.max)
+
+    def test_timedelta_max_difference_in_failure(self):
+        from datetime import timedelta
+
+        expected = approx(timedelta(0), abs=timedelta(0))
+        assert f"Absolute difference: {timedelta.max}" in expected._repr_compare(
+            timedelta.max
+        )
+
     def test_timedelta_outside_tolerance(self):
         from datetime import timedelta
 
