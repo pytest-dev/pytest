@@ -1,0 +1,1 @@
+﻿:meth:`MonkeyPatch.setattr <pytest.MonkeyPatch.setattr>` now uses the module returned by :func:`importlib.import_module` directly when resolving dotted import paths and checks ``ImportError.name`` when re-raising missing-module errors.

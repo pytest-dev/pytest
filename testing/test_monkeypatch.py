@@ -8,10 +8,12 @@ import re
 import sys
 import textwrap
 from types import MappingProxyType
+from types import ModuleType
 from typing import Literal
 import warnings
 
 from _pytest.monkeypatch import MonkeyPatch
+from _pytest.monkeypatch import resolve
 from _pytest.pytester import Pytester
 import pytest
 
@@ -81,6 +83,32 @@ class TestSetattrWithImportPath:
     def test_unknown_import(self, monkeypatch: MonkeyPatch) -> None:
         with pytest.raises(ImportError):
             monkeypatch.setattr("unkn123.classx", None)
+
+    def test_setattr_submodule_in_sys_modules_not_bound_on_parent(
+        self, monkeypatch: MonkeyPatch
+    ) -> None:
+        pkg = ModuleType("fake_pkg")
+        submod = ModuleType("fake_pkg.submod")
+        submod.attr = "original"  # type: ignore[attr-defined]
+        monkeypatch.setitem(sys.modules, "fake_pkg", pkg)
+        monkeypatch.setitem(sys.modules, "fake_pkg.submod", submod)
+
+        with monkeypatch.context() as mp:
+            mp.setattr("fake_pkg.submod.attr", "patched")
+            assert submod.attr == "patched"
+        assert submod.attr == "original"
+
+    def test_resolve_missing_submod_raises_module_not_found(
+        self, monkeypatch: MonkeyPatch
+    ) -> None:
+        pkg = ModuleType("fake_pkg")
+        pkg.__path__ = []
+        monkeypatch.setitem(sys.modules, "fake_pkg", pkg)
+
+        with pytest.raises(ModuleNotFoundError) as exc_info:
+            resolve("fake_pkg.missing_submod")
+        assert exc_info.value.name == "fake_pkg.missing_submod"
+        assert not str(exc_info.value).startswith("import error in ")
 
     def test_unknown_attr(self, monkeypatch: MonkeyPatch) -> None:
         with pytest.raises(AttributeError):
