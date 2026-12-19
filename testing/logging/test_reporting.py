@@ -667,10 +667,11 @@ def test_log_cli_auto_enable(pytester: Pytester, cli_args: str) -> None:
                 "*::test_log_1 ",
                 "*-- live log call --*",
                 "*WARNING*log message from test_log_1*",
-                "PASSED *100%*",
+                ".*100%*",
                 "=* 1 passed in *=",
             ]
         )
+        assert "PASSED" not in stdout
         assert "INFO" not in stdout
     else:
         result.stdout.fnmatch_lines(
@@ -1656,3 +1657,36 @@ def test_log_file_cli_fallback_options(pytester: Pytester) -> None:
         assert "info text going to logger" not in contents
         assert "warning text going to logger" not in contents
         assert "error text going to logger" in contents
+
+
+def test_log_cli_level_keeps_compact_progress(pytester: Pytester) -> None:
+    """--log-cli-level alone should not switch to the verbose output style,
+    and live logs should still show which test they belong to (#13612)."""
+    pytester.makepyfile(
+        """
+        import logging
+
+        def test_a():
+            logging.warning("hello a")
+
+        def test_b():
+            pass
+
+        def test_c():
+            logging.warning("hello c")
+        """
+    )
+    result = pytester.runpytest("--log-cli-level=WARNING")
+    result.stdout.fnmatch_lines(
+        [
+            "*::test_a ",
+            "*-- live log call --*",
+            "*WARNING*hello a*",
+            "*::test_c ",
+            "*-- live log call --*",
+            "*WARNING*hello c*",
+        ]
+    )
+    stdout = result.stdout.str()
+    assert "PASSED" not in stdout
+    assert stdout.count("[100%]") == 1
