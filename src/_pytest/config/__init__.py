@@ -1829,9 +1829,23 @@ class Config:
             else:
                 raise
 
+        # Validate the value from the known-args parse before the full parse.
+        # The full parse stops at the first help flag, so it may see an earlier
+        # --help-group value. The known-args parse sees every argument, making
+        # the last --help-group win as usual.
+        help_group = self.known_args_namespace.help_group
+        if isinstance(help_group, str):
+            available_groups = [group.name for group in self._parser._groups]
+            if help_group not in available_groups:
+                raise UsageError(
+                    f"unknown help group {help_group!r}; "
+                    f"available groups: {', '.join(available_groups)}"
+                )
+
         try:
             self._parser.parse(args, namespace=self.option)
         except PrintHelp:
+            self.option.help_group = help_group
             return
 
         self.args, self.args_source = self._decide_args(

@@ -1,0 +1,1 @@
+Added the ``--help-group=<name>`` command-line option, which shows ``--help`` output for only the given option group, such as one defined by a plugin or a project's ``conftest.py``.
