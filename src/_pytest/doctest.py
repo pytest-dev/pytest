@@ -38,6 +38,7 @@ from _pytest.nodes import Collector
 from _pytest.nodes import Item
 from _pytest.outcomes import OutcomeException
 from _pytest.outcomes import skip
+from _pytest.pathlib import bestrelpath
 from _pytest.pathlib import fnmatch_ex
 from _pytest.python import Module
 from _pytest.warning_types import PytestWarning
@@ -504,6 +505,54 @@ def _patch_unwrap_mock_aware() -> Generator[None]:
 
 
 class DoctestModule(Module):
+    def _warn_shadowed_namespace_package(self, module: types.ModuleType) -> None:
+        mod_name = module.__name__
+        if not mod_name.isidentifier() or mod_name != self.path.stem:
+            return
+        parent = self.path.parent
+        if parent.name != mod_name:
+            return
+        root = self.config.rootpath
+        try:
+            parent_resolved = parent.resolve()
+            raw_roots = [root]
+            resolved_roots = [root.resolve()]
+            configured_resolved: list[Path] = []
+            for entry in self.config.getini("pythonpath"):
+                entry_path = Path(entry)
+                raw_roots.append(entry_path)
+                try:
+                    resolved = entry_path.resolve()
+                except (OSError, RuntimeError):
+                    continue
+                configured_resolved.append(resolved)
+                resolved_roots.append(resolved)
+            if (
+                parent_resolved in configured_resolved
+                or parent_resolved in resolved_roots
+            ):
+                return
+            if (
+                parent.parent not in raw_roots
+                and parent_resolved.parent not in resolved_roots
+            ):
+                return
+            if (parent / "__init__.py").is_file():
+                return
+        except (OSError, RuntimeError):
+            return
+        rel_file = bestrelpath(root, self.path)
+        rel_dir = bestrelpath(root, parent)
+        rel_parent = bestrelpath(root, parent.parent)
+        self.warn(
+            PytestWarning(
+                f"Collecting doctests from {rel_file} imported {mod_name!r} as a "
+                f"top-level module, which can shadow namespace directory {rel_dir}. "
+                f"Add an __init__.py file, switch to --import-mode=importlib, or "
+                f"set consider_namespace_packages = true with pythonpath = {rel_parent}."
+            )
+        )
+
     def collect(self) -> Iterable[DoctestItem]:
         import doctest
 
@@ -582,8 +631,12 @@ class DoctestModule(Module):
             continue_on_failure=_get_continue_on_failure(self.config),
         )
 
+        warned_shadow = False
         for test in finder.find(module, module.__name__):
             if test.examples:  # skip empty doctests
+                if not warned_shadow:
+                    self._warn_shadowed_namespace_package(module)
+                    warned_shadow = True
                 yield DoctestItem.from_parent(
                     self, name=test.name, runner=runner, dtest=test
                 )
