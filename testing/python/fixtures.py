@@ -1858,6 +1858,24 @@ class TestFixtureUsages:
         result = pytester.runpytest()
         result.stdout.no_fnmatch_line("* ERROR at teardown *")
 
+    def test_equal_parameters_of_different_types(self, pytester: Pytester) -> None:
+        """A module-scoped parameter must keep its type even when values compare equal."""
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.mark.parametrize(
+                "value, expected_type",
+                [(1, int), (True, bool), (1.0, float)],
+                scope="module",
+            )
+            def test_value(value, expected_type):
+                assert type(value) is expected_type
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=3)
+
     def test_unwrapping_pytest_fixture(self, pytester: Pytester) -> None:
         """Ensure the unwrap method on `FixtureFunctionDefinition` correctly wraps and unwraps methods and functions"""
         pytester.makepyfile(
