@@ -326,3 +326,67 @@ def test_should_show_parametrized_fixtures_used_by_test(pytester: Pytester) -> N
             "    indirectly parametrized fixture",
         ]
     )
+
+
+def test_autouse_fixtures(pytester: Pytester) -> None:
+    pytester.makeconftest(
+        '''
+        import pytest
+
+        @pytest.fixture(scope="session", autouse=True)
+        def session_auto():
+            """session autouse fixture"""
+
+        @pytest.fixture(autouse=True)
+        def _private_auto():
+            """private autouse fixture"""
+        '''
+    )
+    p = pytester.makepyfile(
+        '''
+        import pytest
+
+        @pytest.fixture(autouse=True)
+        def module_auto():
+            """module autouse fixture"""
+
+        @pytest.fixture
+        def explicit_fix():
+            """explicit fixture"""
+
+        def test_one(explicit_fix):
+            pass
+        '''
+    )
+
+    result = pytester.runpytest("--fixtures-per-test", p)
+    assert result.ret == 0
+    result.stdout.fnmatch_lines(
+        [
+            "*fixtures used by test_one*",
+            "*(test_autouse_fixtures.py:11)*",
+            "explicit_fix -- test_autouse_fixtures.py:7",
+            "    explicit fixture",
+            "module_auto [[]autouse[]] -- test_autouse_fixtures.py:3",
+            "    module autouse fixture",
+            "session_auto [[]autouse[]] -- conftest.py:3",
+            "    session autouse fixture",
+        ]
+    )
+    result.stdout.no_fnmatch_line("*_private_auto*")
+
+    result_verbose = pytester.runpytest("--fixtures-per-test", "-v", p)
+    assert result_verbose.ret == 0
+    result_verbose.stdout.fnmatch_lines(
+        [
+            "_private_auto [[]autouse[]] -- conftest.py:7",
+            "    private autouse fixture",
+        ]
+    )
+
+    result_color = pytester.runpytest("--fixtures-per-test", "--color=yes", p)
+    assert result_color.ret == 0
+    assert (
+        "\x1b[32mmodule_auto\x1b[0m\x1b[36m [autouse]\x1b[0m"
+        in result_color.stdout.str()
+    )
