@@ -5,6 +5,7 @@ from collections.abc import Generator
 import contextlib
 import io
 from io import UnsupportedOperation
+import logging
 import os
 import re
 import subprocess
@@ -13,6 +14,7 @@ import textwrap
 from typing import BinaryIO
 from typing import cast
 from typing import TextIO
+from unittest.mock import Mock
 
 from _pytest import capture
 from _pytest.capture import _get_multicapture
@@ -20,6 +22,7 @@ from _pytest.capture import CaptureFixture
 from _pytest.capture import CaptureManager
 from _pytest.capture import CaptureResult
 from _pytest.capture import MultiCapture
+from _pytest.config import Config
 from _pytest.config import ExitCode
 from _pytest.monkeypatch import MonkeyPatch
 from _pytest.pytester import Pytester
@@ -1526,6 +1529,177 @@ def test_windowsconsoleio_workaround_non_standard_streams() -> None:
 
     stream = cast(TextIO, DummyStream())
     _windowsconsoleio_workaround(stream)
+
+
+@pytest.mark.parametrize("stream_name", ["stdout", "stderr"])
+def test_find_stale_logging_stream_handlers(
+    monkeypatch: MonkeyPatch,
+    stream_name: str,
+) -> None:
+    from _pytest.capture import _find_stale_logging_stream_handlers
+
+    old_stdout = io.StringIO()
+    old_stderr = io.StringIO()
+    old_stream = old_stdout if stream_name == "stdout" else old_stderr
+    other_stream = io.StringIO()
+
+    logger = logging.getLogger()
+    handler = logging.StreamHandler(old_stream)
+    handler.set_name("stale-console")
+    logger.addHandler(handler)
+
+    monkeypatch.setattr(sys, "stdout", old_stdout)
+    monkeypatch.setattr(sys, "stderr", old_stderr)
+    monkeypatch.setattr(sys, stream_name, io.StringIO())
+
+    try:
+        assert _find_stale_logging_stream_handlers(old_stdout, old_stderr) == [
+            "logger 'root', handler logging.StreamHandler "
+            f"(name='stale-console'), stream sys.{stream_name}"
+        ]
+
+        handler.setStream(other_stream)
+
+        assert _find_stale_logging_stream_handlers(old_stdout, old_stderr) == []
+    finally:
+        logger.removeHandler(handler)
+        handler.close()
+
+
+def test_does_not_warn_when_standard_streams_are_not_replaced(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    from _pytest.capture import _warn_if_stale_logging_streams
+
+    old_stdout = io.StringIO()
+    old_stderr = io.StringIO()
+
+    logger = logging.getLogger("test_logging_warning_without_stream_replacement")
+    handler = logging.StreamHandler(old_stderr)
+    logger.addHandler(handler)
+
+    config = Mock(spec=Config)
+
+    monkeypatch.setattr(sys, "stdout", old_stdout)
+    monkeypatch.setattr(sys, "stderr", old_stderr)
+
+    try:
+        _warn_if_stale_logging_streams(
+            config,
+            old_stdout,
+            old_stderr,
+        )
+
+        config.issue_config_time_warning.assert_not_called()
+    finally:
+        logger.removeHandler(handler)
+        handler.close()
+
+
+@pytest.mark.parametrize("replaced_stream_name", ["stdout", "stderr"])
+def test_does_not_warn_for_handler_on_unchanged_stream(
+    monkeypatch: MonkeyPatch,
+    replaced_stream_name: str,
+) -> None:
+    from _pytest.capture import _warn_if_stale_logging_streams
+
+    old_stdout = io.StringIO()
+    old_stderr = io.StringIO()
+    unchanged_stream = old_stderr if replaced_stream_name == "stdout" else old_stdout
+
+    logger = logging.getLogger("test_handler_on_unchanged_stream")
+    handler = logging.StreamHandler(unchanged_stream)
+    logger.addHandler(handler)
+
+    config = Mock(spec=Config)
+
+    monkeypatch.setattr(sys, "stdout", old_stdout)
+    monkeypatch.setattr(sys, "stderr", old_stderr)
+    monkeypatch.setattr(sys, replaced_stream_name, io.StringIO())
+
+    try:
+        _warn_if_stale_logging_streams(config, old_stdout, old_stderr)
+
+        config.issue_config_time_warning.assert_not_called()
+    finally:
+        logger.removeHandler(handler)
+        handler.close()
+
+
+@pytest.mark.parametrize("stream_name", ["stdout", "stderr"])
+def test_warns_for_stale_logging_stream_handler(
+    monkeypatch: MonkeyPatch,
+    stream_name: str,
+) -> None:
+    from _pytest.capture import _warn_if_stale_logging_streams
+
+    old_stdout = io.StringIO()
+    old_stderr = io.StringIO()
+    old_stream = old_stdout if stream_name == "stdout" else old_stderr
+
+    logger = logging.getLogger("test_stale_logging_warning")
+    handler = logging.StreamHandler(old_stream)
+    handler.set_name("console-handler")
+    logger.addHandler(handler)
+
+    config = Mock(spec=Config)
+
+    monkeypatch.setattr(sys, "stdout", old_stdout)
+    monkeypatch.setattr(sys, "stderr", old_stderr)
+    monkeypatch.setattr(sys, stream_name, io.StringIO())
+
+    try:
+        _warn_if_stale_logging_streams(config, old_stdout, old_stderr)
+
+        config.issue_config_time_warning.assert_called_once()
+
+        warning = config.issue_config_time_warning.call_args.args[0]
+        stacklevel = config.issue_config_time_warning.call_args.kwargs["stacklevel"]
+
+        assert isinstance(warning, pytest.PytestWarning)
+        message = str(warning)
+        assert "logger 'test_stale_logging_warning'" in message
+        assert "handler logging.StreamHandler" in message
+        assert "name='console-handler'" in message
+        assert f"stream sys.{stream_name}" in message
+        assert "Configure logging after pytest has started" in message
+        assert f"handler.setStream(sys.{stream_name})" in message
+        assert "--capture=sys" in message
+        assert stacklevel == 2
+    finally:
+        logger.removeHandler(handler)
+        handler.close()
+
+
+def test_does_not_warn_for_non_stale_logging_stream_handler(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    from _pytest.capture import _warn_if_stale_logging_streams
+
+    old_stdout = io.StringIO()
+    old_stderr = io.StringIO()
+    other_stream = io.StringIO()
+
+    logger = logging.getLogger("test_non_stale_logging_warning")
+    handler = logging.StreamHandler(other_stream)
+    logger.addHandler(handler)
+
+    config = Mock(spec=Config)
+
+    monkeypatch.setattr(sys, "stdout", io.StringIO())
+    monkeypatch.setattr(sys, "stderr", io.StringIO())
+
+    try:
+        _warn_if_stale_logging_streams(
+            config,
+            old_stdout,
+            old_stderr,
+        )
+
+        config.issue_config_time_warning.assert_not_called()
+    finally:
+        logger.removeHandler(handler)
+        handler.close()
 
 
 def test_dontreadfrominput_has_encoding(pytester: Pytester) -> None:
