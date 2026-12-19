@@ -1,0 +1,1 @@
+:meth:`pytest.WarningsRecorder.pop` now returns the first matching warning when the matches have unrelated categories, instead of the last one.

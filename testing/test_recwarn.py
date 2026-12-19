@@ -52,6 +52,9 @@ class TestSubclassWarningPop:
     class ChildOfChildWarning(ChildWarning):
         pass
 
+    class SiblingWarning(ParentWarning):
+        pass
+
     @staticmethod
     def raise_warnings_from_list(_warnings: list[type[Warning]]):
         for warn in _warnings:
@@ -81,6 +84,22 @@ class TestSubclassWarningPop:
 
         _warn = record.pop(self.ParentWarning)
         assert _warn.category is self.ChildWarning
+
+    def test_pop_unrelated_matches_returns_first(self):
+        with pytest.warns(self.ParentWarning) as record:
+            self.raise_warnings_from_list([self.ChildWarning, self.SiblingWarning])
+
+        _warn = record.pop(self.ParentWarning)
+        assert _warn.category is self.ChildWarning
+
+    def test_pop_unrelated_matches_prefers_less_derived(self):
+        with pytest.warns(self.ParentWarning) as record:
+            self.raise_warnings_from_list(
+                [self.ChildOfChildWarning, self.SiblingWarning, self.ChildWarning]
+            )
+
+        _warn = record.pop(self.ParentWarning)
+        assert _warn.category is self.SiblingWarning
 
 
 class TestWarningsRecorderChecker:
