@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib
 import sys
+import dis
 from typing import Any
 from typing import ClassVar
 from typing import NoReturn
@@ -167,36 +168,45 @@ class _Fail:
 
 fail: _Fail = _Fail()
 
-class XFailContext:
-    def __init__(self, reason: str = "", strict: bool = False, raises = None):
+class _XFailContext:
+    def __init__(
+        self,
+        reason: str = "",
+        pytrace: bool = True,
+        strict: bool = False,
+        raises: type[BaseException] | tuple[type[BaseException], ...] | None = None,
+    ) -> None:
         self.reason = reason
+        self.pytrace = pytrace
         self.strict = strict
         self.raises = raises
-        self._excinfo = None
-    
-    def __enter__(self):
+
+    def __enter__(self) -> _XFailContext:
         return self
-    
-    def __exit__(self, exc_type, exc_val, exc_tb):
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> bool:
+        __tracebackhide__ = True
         if exc_type is None:
             if self.strict:
-                pass
+                raise Failed(f"XPASS(strict): {self.reason}")
             return False
 
-        if issubclass(exc_type, XFailed):
-            self._mark_xfailed()
-            return True
-        
-        if issubclass(exc_type, Skipped):
-            self._mark_skipped()
-            return True
+        if issubclass(exc_type, (XFailed, Skipped)):
+            return False
 
-        return False
+        if self.raises is not None and not issubclass(exc_type, self.raises):
+            return False
 
+        raise XFailed(msg=self.reason, pytrace=self.pytrace) from exc_val
 
-
-    def _mark_exfailed(slef):
-        pass
+def _is_with_stmt(frame: types.FrameType) -> bool:
+    instrs = list(dis.get_instructions(frame.f_code))
+    for i, instr in enumerate(instrs):
+        if instr.offset == frame.f_lasti:
+            if i + 1 < len(instrs):
+                return instrs[i + 1].opname in ("BEFORE_WITH", "SETUP_WITH")
+            return False
+    return False
 
 class _XFail:
     """Imperatively xfail an executing test or setup function with the given reason.
@@ -224,9 +234,23 @@ class _XFail:
 
     Exception: ClassVar[type[XFailed]] = XFailed
 
-    def __call__(self, reason: str = "", pytrace: bool = True) -> NoReturn:
+    def __call__(
+        self,
+        reason: str = "",
+        pytrace: bool = True,
+        *,
+        strict: bool = False,
+        raises: type[BaseException] | tuple[type[BaseException], ...] | None = None,
+    ) -> NoReturn | _XFailContext:
         __tracebackhide__ = True
+
+        # Проверяем, используется ли вызов внутри with-инструкции
+        if _is_with_stmt(sys._getframe(1)):
+            return _XFailContext(reason, pytrace, strict, raises)
+
+        # Обычный императивный вызов: как и раньше, сразу прерываем тест
         raise XFailed(msg=reason, pytrace=pytrace)
+
 
 
 xfail: _XFail = _XFail()
