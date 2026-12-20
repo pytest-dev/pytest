@@ -1,0 +1,1 @@
+Collection is no longer quadratic in the number of file arguments from the same directory: the parent directory is collected once and reused, unless ``--keep-duplicates`` is given.

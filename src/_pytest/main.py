@@ -990,10 +990,18 @@ class Session(nodes.Collector):
                     assert isinstance(matchparts[0], Path)
                     subnodes = matchnode._collect_path(matchparts[0], path_cache)
                 else:
-                    # For backward compat, files given directly multiple
-                    # times on the command line should not be deduplicated.
+                    # For backward compat with --keep-duplicates, a file given
+                    # more than once on the command line is not deduplicated.
+                    # Skipping the cache here re-collects the parent Directory,
+                    # which is what creates a fresh Module node for each copy.
+                    # Without --keep-duplicates, argument normalization has
+                    # already dropped duplicate paths, so the parent collector
+                    # can be reused. Re-collecting it for every file argument
+                    # made collection quadratic in the number of files from one
+                    # directory (#15187).
                     handle_dupes = not (
-                        len(matchparts) == 1
+                        self.config.getoption("keepduplicates")
+                        and len(matchparts) == 1
                         and isinstance(matchparts[0], Path)
                         and matchparts[0].is_file()
                     )

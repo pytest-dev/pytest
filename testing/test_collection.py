@@ -1,6 +1,7 @@
 # mypy: allow-untyped-defs
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
 import os
 from pathlib import Path
@@ -2809,3 +2810,277 @@ def test_strict_parametrization_ids_with_hidden_param(pytester: Pytester) -> Non
             "Duplicates:     a",
         ]
     )
+
+
+class TestFileArgsDoNotRecollectParentDirectory:
+    """Regression tests for #15187.
+
+    Passing several files from one directory as separate CLI arguments used to
+    re-collect the parent Directory/Package once per argument.
+    """
+
+    @staticmethod
+    def _collect_file_calls(
+        pytester: Pytester, *args: str | Path
+    ) -> tuple[Counter[str], HookRecorder]:
+        calls: Counter[str] = Counter()
+
+        class Plugin:
+            def pytest_collect_file(self, file_path: Path) -> None:
+                calls[file_path.name] += 1
+
+        reprec = pytester.inline_run(*args, plugins=[Plugin()])
+        return calls, reprec
+
+    def test_multiple_file_args_collect_parent_once(self, pytester: Pytester) -> None:
+        n_files = 8
+        pytester.makepyfile(
+            **{f"tests/test_{i}": f"def test_{i}(): pass" for i in range(n_files)}
+        )
+        args = [f"tests/test_{i}.py" for i in range(n_files)]
+
+        calls, reprec = self._collect_file_calls(pytester, "--collect-only", *args)
+
+        reprec.assertoutcome()
+        items, _ = pytester.inline_genitems(*args)
+        assert [item.nodeid for item in items] == [
+            f"tests/test_{i}.py::test_{i}" for i in range(n_files)
+        ]
+        for i in range(n_files):
+            assert calls[f"test_{i}.py"] == 1, calls
+
+    def test_multiple_file_args_in_package_collect_parent_once(
+        self, pytester: Pytester
+    ) -> None:
+        n_files = 6
+        files = {"pkg/__init__.py": "", "pkg/conftest.py": ""}
+        files.update(
+            {f"pkg/test_{i}.py": f"def test_{i}(): pass" for i in range(n_files)}
+        )
+        pytester.makepyfile(**files)
+        args = [f"pkg/test_{i}.py" for i in range(n_files)]
+
+        calls, reprec = self._collect_file_calls(pytester, "--collect-only", *args)
+
+        reprec.assertoutcome()
+        assert calls["__init__.py"] == 1, calls
+        assert calls["conftest.py"] == 1, calls
+        for i in range(n_files):
+            assert calls[f"test_{i}.py"] == 1, calls
+
+    def test_file_args_from_two_directories_collect_each_parent_once(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(
+            **{
+                "a/test_a1.py": "def test_a1(): pass",
+                "a/test_a2.py": "def test_a2(): pass",
+                "b/test_b1.py": "def test_b1(): pass",
+                "b/test_b2.py": "def test_b2(): pass",
+            }
+        )
+        args = ["a/test_a1.py", "b/test_b1.py", "a/test_a2.py", "b/test_b2.py"]
+
+        calls, reprec = self._collect_file_calls(pytester, "--collect-only", *args)
+
+        reprec.assertoutcome()
+        assert calls["test_a1.py"] == 1, calls
+        assert calls["test_a2.py"] == 1, calls
+        assert calls["test_b1.py"] == 1, calls
+        assert calls["test_b2.py"] == 1, calls
+
+    def test_nodeid_args_from_same_directory_collect_parent_once(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(
+            **{
+                "tests/test_a.py": "def test_a(): pass\ndef test_a2(): pass",
+                "tests/test_b.py": "def test_b(): pass",
+            }
+        )
+        args = ["tests/test_a.py::test_a", "tests/test_b.py::test_b"]
+
+        calls, reprec = self._collect_file_calls(pytester, "--collect-only", *args)
+
+        reprec.assertoutcome()
+        items, _ = pytester.inline_genitems(*args)
+        assert [item.nodeid for item in items] == [
+            "tests/test_a.py::test_a",
+            "tests/test_b.py::test_b",
+        ]
+        assert calls["test_a.py"] == 1, calls
+        assert calls["test_b.py"] == 1, calls
+
+    def test_file_args_still_load_conftest_fixtures(self, pytester: Pytester) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.fixture
+            def answer():
+                return 42
+            """
+        )
+        pytester.makepyfile(
+            **{
+                "tests/test_a.py": """
+                    def test_a(answer):
+                        assert answer == 42
+                """,
+                "tests/test_b.py": """
+                    def test_b(answer):
+                        assert answer == 42
+                """,
+            }
+        )
+
+        result = pytester.runpytest("tests/test_a.py", "tests/test_b.py")
+        result.assert_outcomes(passed=2)
+
+    def test_symlink_file_args_collect_parent_once(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            **{
+                "tests/test_a.py": "def test_a(): pass",
+                "tests/test_b.py": "def test_b(): pass",
+            }
+        )
+        link = pytester.path / "tests" / "link_a.py"
+        symlink_or_skip(pytester.path / "tests" / "test_a.py", link)
+
+        calls, reprec = self._collect_file_calls(
+            pytester,
+            "--collect-only",
+            "tests/test_a.py",
+            "tests/test_b.py",
+            "tests/link_a.py",
+        )
+
+        reprec.assertoutcome()
+        items, _ = pytester.inline_genitems(
+            "tests/test_a.py", "tests/test_b.py", "tests/link_a.py"
+        )
+        assert [item.nodeid for item in items] == [
+            "tests/test_a.py::test_a",
+            "tests/test_b.py::test_b",
+            "tests/link_a.py::test_a",
+        ]
+        assert calls["test_a.py"] == 1, calls
+        assert calls["test_b.py"] == 1, calls
+        assert calls["link_a.py"] == 1, calls
+
+    def test_duplicate_file_arg_without_keep_duplicates_collected_once(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(test_a="def test_a(): pass")
+
+        result = pytester.runpytest("--collect-only", "test_a.py", "test_a.py")
+        result.stdout.fnmatch_lines(
+            [
+                "<Dir *>",
+                "  <Module test_a.py>",
+                "    <Function test_a>",
+                "",
+            ],
+            consecutive=True,
+        )
+        result.stdout.no_fnmatch_line("*2 tests collected*")
+
+    def test_keep_duplicates_repeated_file_arg_collects_twice(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(test_a="def test_a(): pass")
+
+        result = pytester.runpytest(
+            "--collect-only", "--keep-duplicates", "test_a.py", "test_a.py"
+        )
+        result.stdout.fnmatch_lines(
+            [
+                "<Dir *>",
+                "  <Module test_a.py>",
+                "    <Function test_a>",
+                "  <Module test_a.py>",
+                "    <Function test_a>",
+                "",
+            ],
+            consecutive=True,
+        )
+
+    def test_keep_duplicates_repeated_file_runs_module_setup_twice(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(
+            test_a="""
+            def setup_module(module):
+                print("SETUP_MODULE")
+
+            def teardown_module(module):
+                print("TEARDOWN_MODULE")
+
+            def test_a():
+                print("TEST_A")
+            """
+        )
+
+        result = pytester.runpytest("-s", "--keep-duplicates", "test_a.py", "test_a.py")
+        result.assert_outcomes(passed=2)
+        assert result.stdout.str().count("SETUP_MODULE") == 2
+        assert result.stdout.str().count("TEARDOWN_MODULE") == 2
+        assert result.stdout.str().count("TEST_A") == 2
+
+    def test_keep_duplicates_distinct_file_args_collect_requested_tests(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(
+            **{
+                "tests/test_a.py": "def test_a(): pass",
+                "tests/test_b.py": "def test_b(): pass",
+                "tests/test_c.py": "def test_c(): pass",
+            }
+        )
+
+        result = pytester.runpytest(
+            "--collect-only",
+            "-q",
+            "--keep-duplicates",
+            "tests/test_a.py",
+            "tests/test_b.py",
+        )
+        result.stdout.fnmatch_lines(
+            [
+                "tests/test_a.py::test_a",
+                "tests/test_b.py::test_b",
+                "*2 tests collected*",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*test_c.py*")
+
+    def test_keep_duplicates_file_then_directory_still_duplicates(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(
+            **{
+                "pkg/__init__.py": "",
+                "pkg/test_a.py": "def test_a(): pass",
+                "pkg/test_b.py": "def test_b(): pass",
+            }
+        )
+
+        result = pytester.runpytest(
+            "--collect-only",
+            "--keep-duplicates",
+            "pkg/test_a.py",
+            "pkg",
+        )
+        result.stdout.fnmatch_lines(
+            [
+                "<Dir *>",
+                "  <Package pkg>",
+                "    <Module test_a.py>",
+                "      <Function test_a>",
+                "      <Function test_a>",
+                "    <Module test_b.py>",
+                "      <Function test_b>",
+                "",
+            ],
+            consecutive=True,
+        )
