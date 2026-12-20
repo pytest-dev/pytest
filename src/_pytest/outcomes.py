@@ -167,6 +167,36 @@ class _Fail:
 
 fail: _Fail = _Fail()
 
+class XFailContext:
+    def __init__(self, reason: str = "", strict: bool = False, raises = None):
+        self.reason = reason
+        self.strict = strict
+        self.raises = raises
+        self._excinfo = None
+    
+    def __enter__(self):
+        return self
+    
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        if exc_type is None:
+            if self.strict:
+                pass
+            return False
+
+        if issubclass(exc_type, XFailed):
+            self._mark_xfailed()
+            return True
+        
+        if issubclass(exc_type, Skipped):
+            self._mark_skipped()
+            return True
+
+        return False
+
+
+
+    def _mark_exfailed(slef):
+        pass
 
 class _XFail:
     """Imperatively xfail an executing test or setup function with the given reason.
