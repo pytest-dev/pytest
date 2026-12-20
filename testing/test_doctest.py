@@ -992,9 +992,13 @@ class TestDoctests:
         original = doctest.DocTestFinder._find_lineno  # type: ignore[attr-defined]
 
         def find_lineno_without_unwrap(self, obj, source_lines):
-            if isinstance(obj, FixtureFunctionDefinition):
-                return None
-            return original(self, obj, source_lines)
+            # Like doctest before python/cpython#136914: no line for fixtures.
+            # One expression, as with the fix the fixture case never runs.
+            return (
+                None
+                if isinstance(obj, FixtureFunctionDefinition)
+                else original(self, obj, source_lines)
+            )
 
         monkeypatch.setattr(
             doctest.DocTestFinder, "_find_lineno", find_lineno_without_unwrap
