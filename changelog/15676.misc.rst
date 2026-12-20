@@ -1,0 +1,1 @@
+Added a guard test ensuring `_pytest.deprecated` does not define shared `Warning` instances.
