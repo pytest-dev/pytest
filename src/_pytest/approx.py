@@ -41,12 +41,20 @@ def _max_diff(current: Any, candidate: Any) -> Any:
     ``decimal.FloatOperation`` when that trap is set, and the sequence variant
     used to swallow the signal (``decimal.FloatOperation`` is a ``TypeError``
     subclass) and report ``-inf`` as the difference.
+
+    A NaN wins without being ordered: ``max()`` would keep or drop it depending
+    on the element order, and ordering a Decimal NaN signals
+    ``decimal.InvalidOperation``. ``!=`` does not signal for a quiet NaN.
     """
-    return candidate if current is None else max(current, candidate)
+    if current is None or candidate != candidate:
+        return candidate
+    if current != current:
+        return current
+    return max(current, candidate)
 
 
 class _Infinite:
-    """Marks a relative difference against a zero expected value."""
+    """Marks a relative difference against a zero or infinite expected value."""
 
 
 _INFINITE = _Infinite()
@@ -634,12 +642,17 @@ class ApproxScalar(Approx[ExpectedT]):
     def _rel_diff(self, abs_diff: Any) -> Any:
         """*abs_diff* relative to the expected value, which is what ``rel`` scales.
 
-        Returns the marker for a zero expected value, or None if undefined.
+        Returns ``_INFINITE`` for a zero or infinite expected value, or None if
+        undefined.
         """
         if self.expected == 0:
             return _INFINITE
         try:
-            return abs_diff / abs(self.expected)  # type: ignore[arg-type]
+            abs_expected: Any = abs(self.expected)  # type: ignore[arg-type]
+            # inf / inf is NaN for floats and InvalidOperation for Decimal.
+            if _is_inf(abs_expected):
+                return _INFINITE
+            return abs_diff / abs_expected
         except TypeError:
             return None
 
