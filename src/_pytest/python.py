@@ -561,9 +561,16 @@ def importtestmodule(
             else exc_info.exconly()
         )
         formatted_tb = str(exc_repr)
+        hint = "Hint: make sure your test modules/packages have valid Python names."
+        if isinstance(e, ModuleNotFoundError):
+            hint += (
+                "\n"
+                "If your test directories contain __init__.py files with duplicate "
+                "package names, consider removing them or using --import-mode=importlib."
+            )
         raise nodes.Collector.CollectError(
             f"ImportError while importing test module '{path}'.\n"
-            "Hint: make sure your test modules/packages have valid Python names.\n"
+            f"{hint}\n"
             "Traceback:\n"
             f"{formatted_tb}"
         ) from e
