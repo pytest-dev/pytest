@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import bdb
 from collections.abc import Callable
+from collections.abc import Collection
 from collections.abc import Generator
 from collections.abc import Iterable
 from collections.abc import Sequence
@@ -504,55 +505,20 @@ def _patch_unwrap_mock_aware() -> Generator[None]:
         inspect.unwrap = real_unwrap
 
 
-class DoctestModule(Module):
-    def _warn_shadowed_namespace_package(self, module: types.ModuleType) -> None:
-        mod_name = module.__name__
-        if not mod_name.isidentifier() or mod_name != self.path.stem:
-            return
-        parent = self.path.parent
-        if parent.name != mod_name:
-            return
-        root = self.config.rootpath
-        try:
-            parent_resolved = parent.resolve()
-            raw_roots = [root]
-            resolved_roots = [root.resolve()]
-            configured_resolved: list[Path] = []
-            for entry in self.config.getini("pythonpath"):
-                entry_path = Path(entry)
-                raw_roots.append(entry_path)
-                try:
-                    resolved = entry_path.resolve()
-                except (OSError, RuntimeError):
-                    continue
-                configured_resolved.append(resolved)
-                resolved_roots.append(resolved)
-            if (
-                parent_resolved in configured_resolved
-                or parent_resolved in resolved_roots
-            ):
-                return
-            if (
-                parent.parent not in raw_roots
-                and parent_resolved.parent not in resolved_roots
-            ):
-                return
-            if (parent / "__init__.py").is_file():
-                return
-        except (OSError, RuntimeError):
-            return
-        rel_file = bestrelpath(root, self.path)
-        rel_dir = bestrelpath(root, parent)
-        rel_parent = bestrelpath(root, parent.parent)
-        self.warn(
-            PytestWarning(
-                f"Collecting doctests from {rel_file} imported {mod_name!r} as a "
-                f"top-level module, which can shadow namespace directory {rel_dir}. "
-                f"Add an __init__.py file, switch to --import-mode=importlib, or "
-                f"set consider_namespace_packages = true with pythonpath = {rel_parent}."
-            )
-        )
+def _shadowed_namespace_dir(
+    path: Path, module_name: str, roots: Collection[Path]
+) -> Path | None:
+    parent = path.parent
+    if not (module_name.isidentifier() and module_name == path.stem == parent.name):
+        return None
+    if parent in roots or parent.parent not in roots:
+        return None
+    if (parent / "__init__.py").is_file():
+        return None
+    return parent
 
+
+class DoctestModule(Module):
     def collect(self) -> Iterable[DoctestItem]:
         import doctest
 
@@ -631,12 +597,28 @@ class DoctestModule(Module):
             continue_on_failure=_get_continue_on_failure(self.config),
         )
 
-        warned_shadow = False
-        for test in finder.find(module, module.__name__):
+        tests = finder.find(module, module.__name__)
+        if any(t.examples for t in tests):
+            root = self.config.rootpath
+            roots = {root, *self.config.getini("pythonpath")}
+            shadowed = _shadowed_namespace_dir(self.path, module.__name__, roots)
+            if shadowed is not None:
+                rel_file = bestrelpath(root, self.path)
+                rel_dir = bestrelpath(root, shadowed)
+                rel_parent = bestrelpath(root, shadowed.parent)
+                self.warn(
+                    PytestWarning(
+                        f"Collecting doctests from {rel_file} imported "
+                        f"{module.__name__!r} as a top-level module, which can "
+                        f"shadow namespace directory {rel_dir}. Add an "
+                        f"__init__.py file, switch to --import-mode=importlib, "
+                        f"or set consider_namespace_packages = true with "
+                        f"pythonpath = {rel_parent}."
+                    )
+                )
+
+        for test in tests:
             if test.examples:  # skip empty doctests
-                if not warned_shadow:
-                    self._warn_shadowed_namespace_package(module)
-                    warned_shadow = True
                 yield DoctestItem.from_parent(
                     self, name=test.name, runner=runner, dtest=test
                 )

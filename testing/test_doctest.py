@@ -12,6 +12,7 @@ from _pytest.doctest import _is_main_py
 from _pytest.doctest import _is_mocked
 from _pytest.doctest import _is_setup_py
 from _pytest.doctest import _patch_unwrap_mock_aware
+from _pytest.doctest import _shadowed_namespace_dir
 from _pytest.doctest import DoctestItem
 from _pytest.doctest import DoctestModule
 from _pytest.doctest import DoctestTextfile
@@ -142,37 +143,37 @@ class TestDoctests:
         reprec.assertoutcome(passed=1)
 
     @pytest.mark.filterwarnings("default")
-    @pytest.mark.parametrize("import_mode", ["prepend", "append"])
+    @pytest.mark.parametrize(
+        ("import_mode", "ini", "relpath", "expected_parent"),
+        [
+            ("prepend", "", "alpha/alpha.py", "."),
+            ("append", "[pytest]\npythonpath = src\n", "src/beta/beta.py", "src"),
+        ],
+    )
     def test_doctest_namespace_shadow_warning_warns(
-        self, pytester: Pytester, import_mode: str
+        self,
+        pytester: Pytester,
+        import_mode: str,
+        ini: str,
+        relpath: str,
+        expected_parent: str,
     ) -> None:
-        """Warn when a module with doctests can shadow its parent namespace dir."""
-        pytester.makepyfile(
-            **{
-                "alpha/alpha.py": """
-                    def double(n):
-                        '''
-                        >>> double(2)
-                        4
-                        '''
-                        return n * 2
-                """,
-            }
-        )
+        if ini:
+            pytester.makeini(ini)
+        pytester.makepyfile(**{relpath: '""">>> pass"""'})
         result = pytester.runpytest(
             "--doctest-modules", f"--import-mode={import_mode}", "-v"
         )
+        path = Path(relpath)
         result.assert_outcomes(passed=1, warnings=1)
         result.stdout.fnmatch_lines(
             [
-                "*alpha/alpha.py::alpha.double PASSED*",
-                (
-                    "*PytestWarning: Collecting doctests from alpha/alpha.py "
-                    "imported 'alpha' as a top-level module, which can shadow "
-                    "namespace directory alpha. Add an __init__.py file, switch "
-                    "to --import-mode=importlib, or set "
-                    "consider_namespace_packages = true with pythonpath = .*"
-                ),
+                f"*{relpath}::{path.stem} PASSED*",
+                f"*PytestWarning: Collecting doctests from {path} imported "
+                f"{path.stem!r} as a top-level module, which can shadow namespace "
+                f"directory {path.parent}. Add an __init__.py file, switch to "
+                f"--import-mode=importlib, or set consider_namespace_packages = true "
+                f"with pythonpath = {expected_parent}.*",
             ]
         )
 
@@ -181,73 +182,15 @@ class TestDoctests:
         self, pytester: Pytester
     ) -> None:
         pytester.makepyfile(
-            **{
-                "multi/multi.py": """
-                    def first():
-                        '''
-                        >>> first()
-                        1
-                        '''
-                        return 1
-
-                    def second():
-                        '''
-                        >>> second()
-                        2
-                        '''
-                        return 2
-                """,
-            }
+            **{"multi/multi.py": "'>>> x = 1'\ndef f():\n    '>>> y = 2'\n"}
         )
-        result = pytester.runpytest("--doctest-modules", "-v")
+        result = pytester.runpytest("--doctest-modules")
         result.assert_outcomes(passed=2, warnings=1)
-
-    @pytest.mark.filterwarnings("default")
-    def test_doctest_namespace_shadow_warning_under_pythonpath_root(
-        self, pytester: Pytester
-    ) -> None:
-        pytester.makeini("[pytest]\npythonpath = src\n")
-        pytester.makepyfile(
-            **{
-                "src/beta/beta.py": """
-                    def triple(n):
-                        '''
-                        >>> triple(3)
-                        9
-                        '''
-                        return n * 3
-                """,
-            }
-        )
-        result = pytester.runpytest("--doctest-modules", "-v")
-        result.assert_outcomes(passed=1, warnings=1)
-        result.stdout.fnmatch_lines(
-            [
-                (
-                    "*PytestWarning: Collecting doctests from src/beta/beta.py "
-                    "imported 'beta' as a top-level module, which can shadow "
-                    "namespace directory src/beta. Add an __init__.py file, switch "
-                    "to --import-mode=importlib, or set "
-                    "consider_namespace_packages = true with pythonpath = src.*"
-                ),
-            ]
-        )
 
     def test_doctest_namespace_shadow_warning_importlib_mode(
         self, pytester: Pytester
     ) -> None:
-        pytester.makepyfile(
-            **{
-                "alpha/alpha.py": """
-                    def double(n):
-                        '''
-                        >>> double(2)
-                        4
-                        '''
-                        return n * 2
-                """,
-            }
-        )
+        pytester.makepyfile(**{"alpha/alpha.py": '""">>> pass"""'})
         result = pytester.runpytest(
             "alpha",
             "--doctest-modules",
@@ -257,199 +200,14 @@ class TestDoctests:
         )
         result.assert_outcomes(passed=1)
 
-    def test_doctest_namespace_shadow_warning_regular_package(
-        self, pytester: Pytester
-    ) -> None:
-        pytester.makepyfile(
-            **{
-                "pkg/__init__.py": "",
-                "pkg/pkg.py": """
-                    '''
-                    >>> 1 + 1
-                    2
-                    '''
-                """,
-            }
-        )
-        result = pytester.runpytest(
-            "pkg", "--doctest-modules", "-W", "error::pytest.PytestWarning"
-        )
-        result.assert_outcomes(passed=1)
-
-    def test_doctest_namespace_shadow_warning_sibling_import(
-        self, pytester: Pytester
-    ) -> None:
-        pytester.makepyfile(
-            **{
-                "a/helper.py": "ANSWER = 42\n",
-                "a/mod.py": """
-                    '''
-                    >>> get_answer()
-                    42
-                    '''
-                    import helper
-
-                    def get_answer():
-                        return helper.ANSWER
-                """,
-            }
-        )
-        result = pytester.runpytest(
-            "--doctest-modules", "-W", "error::pytest.PytestWarning"
-        )
-        result.assert_outcomes(passed=1)
-
     def test_doctest_namespace_shadow_warning_prose_only_docstring(
         self, pytester: Pytester
     ) -> None:
-        pytester.makepyfile(
-            **{
-                "utils/utils.py": """
-                    '''Prose only, no doctest examples.'''
-
-                    def helper():
-                        '''Also prose only, with no examples.'''
-                        return 1
-                """,
-            }
-        )
+        pytester.makepyfile(**{"utils/utils.py": '"""No examples here."""\n'})
         result = pytester.runpytest(
             "--doctest-modules", "-W", "error::pytest.PytestWarning"
         )
         result.assert_outcomes(passed=0)
-
-    @pytest.mark.skipif(sys.platform == "win32", reason="symlink loop test")
-    @pytest.mark.filterwarnings("default")
-    def test_doctest_namespace_shadow_warning_symlink_loop_pythonpath(
-        self, pytester: Pytester
-    ) -> None:
-        loop = pytester.path / "loop"
-        loop.symlink_to(loop)
-        pytester.makeini("[pytest]\npythonpath = loop\n")
-        pytester.makepyfile(
-            **{
-                "alpha/alpha.py": """
-                    def double(n):
-                        '''
-                        >>> double(2)
-                        4
-                        '''
-                        return n * 2
-                """,
-            }
-        )
-        result = pytester.runpytest("--doctest-modules", "-v")
-        result.assert_outcomes(passed=1, warnings=1)
-
-    @pytest.mark.filterwarnings("default")
-    @pytest.mark.parametrize(
-        ("unresolvable", "error", "warnings"),
-        [
-            pytest.param("broken", RuntimeError, 1, id="pythonpath-entry"),
-            pytest.param("src/beta", OSError, 0, id="module-dir"),
-        ],
-    )
-    def test_doctest_namespace_shadow_warning_resolve_error(
-        self,
-        pytester: Pytester,
-        monkeypatch: pytest.MonkeyPatch,
-        unresolvable: str,
-        error: type[Exception],
-        warnings: int,
-    ) -> None:
-        """A bad pythonpath entry is skipped; a bad module dir disables the check.
-
-        Whether resolving e.g. a symlink loop raises depends on the platform and
-        Python version, so fail for a single path explicitly.
-        """
-        pytester.makeini("[pytest]\npythonpath = broken src\n")
-        pytester.makepyfile(
-            **{
-                "src/beta/beta.py": """
-                    '''
-                    >>> 1 + 1
-                    2
-                    '''
-                """,
-            }
-        )
-        unresolvable_path = pytester.path / unresolvable
-        real_resolve = Path.resolve
-
-        def resolve(self: Path, strict: bool = False) -> Path:
-            if self == unresolvable_path:
-                raise error("cannot resolve")
-            return real_resolve(self, strict=strict)
-
-        monkeypatch.setattr(Path, "resolve", resolve)
-        result = pytester.runpytest_inprocess("--doctest-modules")
-        result.assert_outcomes(passed=1, warnings=warnings)
-
-    @pytest.mark.filterwarnings("default")
-    def test_doctest_namespace_shadow_warning_init_created_on_import(
-        self, pytester: Pytester
-    ) -> None:
-        """No warning if the directory became a regular package during import."""
-        pytester.makepyfile(
-            **{
-                "alpha/alpha.py": """
-                    '''
-                    >>> __name__
-                    'alpha'
-                    '''
-                    from pathlib import Path
-
-                    Path(__file__).with_name("__init__.py").touch()
-                """,
-            }
-        )
-        result = pytester.runpytest("--doctest-modules")
-        result.assert_outcomes(passed=1, warnings=0)
-
-    @pytest.mark.parametrize(
-        "relpath",
-        [
-            "a/b/b.py",
-            "my-tool/my-tool.py",
-        ],
-        ids=["nested-dir", "non-identifier"],
-    )
-    def test_doctest_namespace_shadow_warning_non_shadowing_paths(
-        self, pytester: Pytester, relpath: str
-    ) -> None:
-        pytester.makepyfile(
-            **{
-                relpath: """
-                    '''
-                    >>> 1 + 1
-                    2
-                    '''
-                """,
-            }
-        )
-        result = pytester.runpytest(
-            "--doctest-modules", "-W", "error::pytest.PytestWarning"
-        )
-        result.assert_outcomes(passed=1)
-
-    def test_doctest_namespace_shadow_warning_explicit_pythonpath(
-        self, pytester: Pytester
-    ) -> None:
-        pytester.makeini("[pytest]\npythonpath = alpha\n")
-        pytester.makepyfile(
-            **{
-                "alpha/alpha.py": """
-                    '''
-                    >>> 1 + 1
-                    2
-                    '''
-                """,
-            }
-        )
-        result = pytester.runpytest(
-            "--doctest-modules", "-W", "error::pytest.PytestWarning"
-        )
-        result.assert_outcomes(passed=1)
 
     def test_doctest_namespace_shadow_warning_consider_namespace_packages(
         self, pytester: Pytester
@@ -457,56 +215,9 @@ class TestDoctests:
         pytester.makeini(
             "[pytest]\nconsider_namespace_packages = true\npythonpath = .\n"
         )
-        pytester.makepyfile(
-            **{
-                "alpha/alpha.py": """
-                    '''
-                    >>> 1 + 1
-                    2
-                    '''
-                """,
-            }
-        )
+        pytester.makepyfile(**{"alpha/alpha.py": '""">>> pass"""'})
         result = pytester.runpytest(
             "--doctest-modules", "-W", "error::pytest.PytestWarning"
-        )
-        result.assert_outcomes(passed=1)
-
-    def test_doctest_namespace_shadow_warning_parent_is_rootpath(
-        self, pytester: Pytester, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        pkg_dir = pytester.makepyfile(
-            **{
-                "alpha/alpha.py": """
-                    '''
-                    >>> 1 + 1
-                    2
-                    '''
-                """,
-            }
-        ).parent
-        monkeypatch.chdir(pkg_dir)
-        result = pytester.runpytest(
-            "--doctest-modules", "-W", "error::pytest.PytestWarning"
-        )
-        result.assert_outcomes(passed=1)
-
-    def test_doctest_namespace_shadow_warning_unrelated_output_dir(
-        self, pytester: Pytester
-    ) -> None:
-        pytester.makepyfile(
-            **{
-                "build/lib/x.py": "X = 1\n",
-                "tools/build.py": """
-                    '''
-                    >>> 1 + 1
-                    2
-                    '''
-                """,
-            }
-        )
-        result = pytester.runpytest(
-            "tools/build.py", "--doctest-modules", "-W", "error::pytest.PytestWarning"
         )
         result.assert_outcomes(passed=1)
 
@@ -2243,3 +1954,34 @@ def test_is_setup_py_different_encoding(tmp_path: Path, mod: str) -> None:
 def test_is_main_py(tmp_path: Path, name: str, expected: bool) -> None:
     dunder_main = tmp_path.joinpath(name)
     assert _is_main_py(dunder_main) == expected
+
+
+@pytest.mark.parametrize(
+    ("relpath", "module_name", "roots", "expected"),
+    [
+        ("alpha/alpha.py", "alpha", (".",), "alpha"),
+        ("src/beta/beta.py", "beta", (".", "src"), "src/beta"),
+        ("alpha/other.py", "other", (".",), None),
+        ("alpha/alpha.py", "other", (".",), None),
+        ("alpha/alpha.py", "alpha.alpha", (".",), None),
+        ("my-tool/my-tool.py", "my-tool", (".",), None),
+        ("a/b/b.py", "b", (".",), None),
+        ("alpha/alpha.py", "alpha", (".", "alpha"), None),
+        ("alpha/alpha.py", "alpha", ("alpha",), None),
+    ],
+)
+def test_shadowed_namespace_dir(
+    tmp_path: Path,
+    relpath: str,
+    module_name: str,
+    roots: tuple[str, ...],
+    expected: str | None,
+) -> None:
+    path = tmp_path / relpath
+    path.parent.mkdir(parents=True, exist_ok=True)
+    root_paths = {tmp_path / r for r in roots}
+    want = tmp_path / expected if expected is not None else None
+    assert _shadowed_namespace_dir(path, module_name, root_paths) == want
+    if want is not None:
+        (path.parent / "__init__.py").touch()
+        assert _shadowed_namespace_dir(path, module_name, root_paths) is None
