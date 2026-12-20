@@ -646,13 +646,17 @@ class ApproxScalar(Approx[ExpectedT]):
         try:
             relative_tolerance: float | Decimal = rel * abs_expected  # type: ignore[operator]
         except OverflowError:
+            # A negative tolerance is invalid however large the expected value is.
+            if isinstance(rel, float) and rel < 0:
+                raise ValueError(
+                    f"relative tolerance can't be negative: {rel}"
+                ) from None
             expected: object = self.expected
             if not (
                 allow_wide_integer
                 and type(expected) is int
                 and type(rel) is float
                 and math.isfinite(rel)
-                and rel >= 0
             ):
                 raise
             # Only integer differences are compared against this, and an integer is

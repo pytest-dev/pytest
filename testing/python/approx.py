@@ -610,7 +610,10 @@ class TestApprox:
         # An infinite relative tolerance has no exact integer form to fall back on.
         with pytest.raises(OverflowError):
             assert 10**400 + 1 == approx(10**400, rel=float("inf"))
-        with pytest.raises(OverflowError):
+
+    def test_large_integer_with_negative_relative_tolerance(self) -> None:
+        # Negative tolerances are rejected as for any other expected value.
+        with pytest.raises(ValueError, match="relative tolerance can't be negative"):
             assert 10**400 + 1 == approx(10**400, rel=-1.0)
 
     def test_absolute_tolerance(self):
