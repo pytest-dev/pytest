@@ -1,0 +1,3 @@
+Passing several files from one directory as separate arguments no longer re-collects that directory once per file, which made collection quadratic -- by :user:`RonnyPfannschmidt`.
+
+With ``--keep-duplicates`` the directory is still re-collected, so a repeated file keeps getting its own module.

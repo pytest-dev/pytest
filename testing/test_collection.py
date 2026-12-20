@@ -2717,6 +2717,63 @@ class TestOverlappingCollectionArguments:
             consecutive=True,
         )
 
+    @pytest.mark.parametrize("package", [False, True])
+    def test_file_args_collect_parent_once(
+        self, pytester: Pytester, package: bool
+    ) -> None:
+        """Several file arguments from one directory collect it once (#15187)."""
+        pytester.makeconftest(
+            """
+            import collections
+            calls = collections.Counter()
+
+            def pytest_collect_file(file_path, parent):
+                if file_path.name.startswith("test_"):
+                    calls[file_path.name] += 1
+
+            def pytest_collection_finish(session):
+                print("calls:", sorted(calls.values()))
+            """
+        )
+        sub = pytester.mkdir("sub")
+        if package:
+            sub.joinpath("__init__.py").touch()
+        for i in range(3):
+            sub.joinpath(f"test_{i}.py").write_text(
+                f"def test_{i}(): pass\n", encoding="utf-8"
+            )
+        result = pytester.runpytest(
+            "--collect-only", "-q", "sub/test_0.py", "sub/test_1.py", "sub/test_2.py"
+        )
+        result.stdout.fnmatch_lines(
+            [
+                "sub/test_0.py::test_0",
+                "sub/test_1.py::test_1",
+                "sub/test_2.py::test_2",
+                "calls: [1, 1, 1]",
+            ]
+        )
+
+    def test_keep_duplicates_file_arg_runs_module_twice(
+        self, pytester: Pytester
+    ) -> None:
+        """--keep-duplicates still gives a repeated file its own module (#15187)."""
+        pytester.makepyfile(
+            test_a="""
+            def setup_module():
+                print("setup_module")
+
+            def test_a():
+                pass
+            """
+        )
+        pytester.makepyfile(test_b="def test_b(): pass")
+        result = pytester.runpytest(
+            "-s", "--keep-duplicates", "test_a.py", "test_b.py", "test_a.py"
+        )
+        result.assert_outcomes(passed=3)
+        assert result.stdout.str().count("setup_module") == 2
+
 
 @pytest.mark.parametrize(
     ["x_y", "expected_duplicates"],

@@ -990,10 +990,14 @@ class Session(nodes.Collector):
                     assert isinstance(matchparts[0], Path)
                     subnodes = matchnode._collect_path(matchparts[0], path_cache)
                 else:
-                    # For backward compat, files given directly multiple
-                    # times on the command line should not be deduplicated.
+                    # With --keep-duplicates, a file given directly multiple
+                    # times must get a fresh Module node, which re-collecting
+                    # its parent provides. Without it, duplicate arguments are
+                    # already removed, so reuse the cached parent; re-collecting
+                    # it per file argument is quadratic (#15187).
                     handle_dupes = not (
-                        len(matchparts) == 1
+                        self.config.option.keepduplicates
+                        and len(matchparts) == 1
                         and isinstance(matchparts[0], Path)
                         and matchparts[0].is_file()
                     )
