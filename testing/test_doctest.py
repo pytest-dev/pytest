@@ -341,6 +341,71 @@ class TestDoctests:
         result = pytester.runpytest("--doctest-modules", "-v")
         result.assert_outcomes(passed=1, warnings=1)
 
+    @pytest.mark.filterwarnings("default")
+    @pytest.mark.parametrize(
+        ("unresolvable", "error", "warnings"),
+        [
+            pytest.param("broken", RuntimeError, 1, id="pythonpath-entry"),
+            pytest.param("src/beta", OSError, 0, id="module-dir"),
+        ],
+    )
+    def test_doctest_namespace_shadow_warning_resolve_error(
+        self,
+        pytester: Pytester,
+        monkeypatch: pytest.MonkeyPatch,
+        unresolvable: str,
+        error: type[Exception],
+        warnings: int,
+    ) -> None:
+        """A bad pythonpath entry is skipped; a bad module dir disables the check.
+
+        Whether resolving e.g. a symlink loop raises depends on the platform and
+        Python version, so fail for a single path explicitly.
+        """
+        pytester.makeini("[pytest]\npythonpath = broken src\n")
+        pytester.makepyfile(
+            **{
+                "src/beta/beta.py": """
+                    '''
+                    >>> 1 + 1
+                    2
+                    '''
+                """,
+            }
+        )
+        unresolvable_path = pytester.path / unresolvable
+        real_resolve = Path.resolve
+
+        def resolve(self: Path, strict: bool = False) -> Path:
+            if self == unresolvable_path:
+                raise error("cannot resolve")
+            return real_resolve(self, strict=strict)
+
+        monkeypatch.setattr(Path, "resolve", resolve)
+        result = pytester.runpytest_inprocess("--doctest-modules")
+        result.assert_outcomes(passed=1, warnings=warnings)
+
+    @pytest.mark.filterwarnings("default")
+    def test_doctest_namespace_shadow_warning_init_created_on_import(
+        self, pytester: Pytester
+    ) -> None:
+        """No warning if the directory became a regular package during import."""
+        pytester.makepyfile(
+            **{
+                "alpha/alpha.py": """
+                    '''
+                    >>> __name__
+                    'alpha'
+                    '''
+                    from pathlib import Path
+
+                    Path(__file__).with_name("__init__.py").touch()
+                """,
+            }
+        )
+        result = pytester.runpytest("--doctest-modules")
+        result.assert_outcomes(passed=1, warnings=0)
+
     @pytest.mark.parametrize(
         "relpath",
         [
