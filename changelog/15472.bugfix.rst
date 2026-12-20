@@ -1,0 +1,1 @@
+:meth:`pytest.Pytester.run` and :meth:`pytest.Pytester.popen` now feed ``stdin`` bytes from a temporary file instead of a pipe, so a child process that exits without reading its input no longer causes :exc:`BrokenPipeError`, and large unread input no longer blocks past ``timeout``.
