@@ -3,9 +3,9 @@ functions creating them."""
 
 from __future__ import annotations
 
+import dis
 import importlib
 import sys
-import dis
 from typing import Any
 from typing import ClassVar
 from typing import NoReturn
@@ -168,6 +168,7 @@ class _Fail:
 
 fail: _Fail = _Fail()
 
+
 class _XFailContext:
     def __init__(
         self,
@@ -199,6 +200,7 @@ class _XFailContext:
 
         raise XFailed(msg=self.reason, pytrace=self.pytrace) from exc_val
 
+
 def _is_with_stmt(frame: types.FrameType) -> bool:
     instrs = list(dis.get_instructions(frame.f_code))
     for i, instr in enumerate(instrs):
@@ -207,6 +209,7 @@ def _is_with_stmt(frame: types.FrameType) -> bool:
                 return instrs[i + 1].opname in ("BEFORE_WITH", "SETUP_WITH")
             return False
     return False
+
 
 class _XFail:
     """Imperatively xfail an executing test or setup function with the given reason.
@@ -241,7 +244,7 @@ class _XFail:
         *,
         strict: bool = False,
         raises: type[BaseException] | tuple[type[BaseException], ...] | None = None,
-    ) -> NoReturn | _XFailContext:
+    ) -> _XFailContext:
         __tracebackhide__ = True
 
         # Проверяем, используется ли вызов внутри with-инструкции
@@ -250,7 +253,6 @@ class _XFail:
 
         # Обычный императивный вызов: как и раньше, сразу прерываем тест
         raise XFailed(msg=reason, pytrace=pytrace)
-
 
 
 xfail: _XFail = _XFail()
