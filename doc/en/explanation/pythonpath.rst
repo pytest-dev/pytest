@@ -71,6 +71,12 @@ these values:
     other tests directly; this does not include fixtures, which should be placed in ``conftest.py`` files, along
     with the test modules, and are discovered automatically by pytest.
 
+  * Functions and classes defined in test modules can't be unpickled in another process, because that process can't
+    import the test module. This affects :mod:`multiprocessing` and :class:`concurrent.futures.ProcessPoolExecutor`
+    with the ``spawn`` or ``forkserver`` start methods (the default on Windows and macOS, and on Linux since Python 3.14):
+    the worker fails with ``ModuleNotFoundError``, so the executor reports a broken pool and a :class:`multiprocessing.pool.Pool` can hang.
+    Define such functions in an importable module instead, or use the ``prepend`` import mode.
+
   It works like this:
 
   1. Given a certain module path, for example ``tests/core/test_models.py``, derives a canonical name
