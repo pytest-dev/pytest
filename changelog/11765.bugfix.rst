@@ -1,0 +1,1 @@
+Report skips and collection errors that occur when a :hook:`pytest_collectstart` hook imports a test module, instead of aborting with an internal error.
