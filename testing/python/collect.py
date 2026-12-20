@@ -100,13 +100,17 @@ class TestModule:
         a_tests = a / "tests"
         a_tests.mkdir()
         a_tests.joinpath("__init__.py").touch()
-        a_tests.joinpath("test_a.py").write_text("def test_a(): pass\n", encoding="utf-8")
+        a_tests.joinpath("test_a.py").write_text(
+            "def test_a(): pass\n", encoding="utf-8"
+        )
 
         b = pytester.mkdir("b")
         b_tests = b / "tests"
         b_tests.mkdir()
         b_tests.joinpath("__init__.py").touch()
-        b_tests.joinpath("test_b.py").write_text("def test_b(): pass\n", encoding="utf-8")
+        b_tests.joinpath("test_b.py").write_text(
+            "def test_b(): pass\n", encoding="utf-8"
+        )
 
         result = pytester.runpytest()
         result.stdout.fnmatch_lines(
