@@ -79,6 +79,7 @@ jobs:
           "ubuntu-py313-pexpect",
           "ubuntu-py314",
           "ubuntu-py315",
+          "ubuntu-py316",
           "ubuntu-pypy3-xdist",
 
           "macos-py310",
@@ -220,6 +221,12 @@ jobs:
             python: "3.15"
             os: ubuntu-latest
             tox_env: "py315"
+            use_coverage: true
+
+          - name: "ubuntu-py316"
+            python: "3.16"
+            os: ubuntu-latest
+            tox_env: "py316"
             use_coverage: true
 
           - name: "ubuntu-pypy3-xdist"
