@@ -5188,12 +5188,17 @@ class TestScopeOrdering:
             """
             import pytest
 
-            counts = {"f1": 0, "mid": 0, "f2": 0, "f3": 0}
+            counts = {"root": 0, "f1": 0, "mid": 0, "f2": 0, "f3": 0}
+
+            @pytest.fixture(scope="module")
+            def root():
+                counts["root"] += 1
+                return 100
 
             @pytest.fixture(scope="module", params=[1, 2])
-            def f1(request):
+            def f1(root, request):
                 counts["f1"] += 1
-                return request.param
+                return root + request.param
 
             @pytest.fixture(scope="module")
             def mid(f1):
@@ -5217,12 +5222,56 @@ class TestScopeOrdering:
                 assert f3 > 0
 
             def test_counts():
-                assert counts == {"f1": 2, "mid": 2, "f2": 4, "f3": 8}
+                assert counts == {"root": 1, "f1": 2, "mid": 2, "f2": 4, "f3": 8}
             """
         )
         result = pytester.runpytest()
         assert result.ret == ExitCode.OK
         result.assert_outcomes(passed=17)
+
+    def test_reorder_session_dependent_parametrized_fixtures_mixed_consumers(
+        self, pytester: Pytester
+    ) -> None:
+        """Session-scoped parametrized fixture setups are minimized when one
+        test uses both parent and dependent parametrized fixtures while another
+        uses only the parent (#4589).
+        """
+        pytester.makepyfile(
+            """
+            import pytest
+
+            counts = {"fix_a": 0, "fix_b": 0}
+
+            @pytest.fixture(scope="session", params=["a", "aa", "aaa"])
+            def fix_a(request):
+                counts["fix_a"] += 1
+                return request.param
+
+            @pytest.fixture(scope="session", params=["b", "bb", "bbb"])
+            def fix_b(fix_a, request):
+                counts["fix_b"] += 1
+                return request.param
+
+            def test_1(fix_a, fix_b):
+                assert fix_a != fix_b
+
+            def test_2(fix_a):
+                assert fix_a in ("a", "aa", "aaa")
+
+            def test_counts():
+                assert counts == {"fix_a": 3, "fix_b": 9}
+            """
+        )
+        plan = pytester.runpytest("--setup-plan")
+        assert plan.ret == ExitCode.OK
+        assert [line for line in plan.stdout.lines if "SETUP    S fix_a" in line] == [
+            "SETUP    S fix_a['a']",
+            "SETUP    S fix_a['aa']",
+            "SETUP    S fix_a['aaa']",
+        ]
+        result = pytester.runpytest()
+        assert result.ret == ExitCode.OK
+        result.assert_outcomes(passed=13)
 
     def test_get_param_argkeys_custom_item_without_fixtureinfo(
         self, pytester: Pytester

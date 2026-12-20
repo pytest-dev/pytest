@@ -259,7 +259,7 @@ class ParamValueKey:
         return f"ParamValueKey({kind}={self._key!r})"
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True)
 class ParamArgKey:
     """A key for a high-scoped parameter used by an item.
 
@@ -283,75 +283,104 @@ class ParamArgKey:
 
 _V = TypeVar("_V")
 OrderedSet = dict[_V, None]
+# Maps (id(name2fixturedefs), argname) -> (name2fixturedefs_ref, sorted_upstream_deps).
+_ClosureDepsCache = dict[tuple[int, str], tuple[object, tuple[str, ...]]]
+
+
+def _get_param_argkeys_by_scope(
+    item: nodes.Item,
+    closure_cache: _ClosureDepsCache,
+) -> Mapping[Scope, OrderedSet[ParamArgKey]]:
+    """Return all high-scoped ParamArgKeys for item, grouped by scope."""
+    try:
+        callspec: CallSpec = item.callspec  # type: ignore[attr-defined]
+    except AttributeError:
+        return {}
+
+    result: defaultdict[Scope, OrderedSet[ParamArgKey]] = defaultdict(dict)
+    params = callspec.params
+    indices = callspec.indices
+    arg2scope = callspec._arg2scope
+    fixtureinfo: FuncFixtureInfo | None = getattr(item, "_fixtureinfo", None)
+    name2fixturedefs = fixtureinfo.name2fixturedefs if fixtureinfo is not None else None
+    param_keys: dict[str, ParamValueKey] | None = None
+
+    for argname, param in params.items():
+        scope = arg2scope[argname]
+        if scope is Scope.Function:
+            continue
+
+        item_cls = None
+        if scope is Scope.Session:
+            scoped_item_path = None
+        elif scope is Scope.Package:
+            # Package key = module's directory.
+            scoped_item_path = item.path.parent
+        elif scope is Scope.Module:
+            scoped_item_path = item.path
+        elif scope is Scope.Class:
+            scoped_item_path = item.path
+            item_cls = item.cls  # type: ignore[attr-defined]
+        else:
+            assert_never(scope)
+
+        param_key = (
+            param_keys[argname]
+            if param_keys is not None
+            else ParamValueKey(param, indices[argname])
+        )
+        dep_params: tuple[tuple[str, ParamValueKey], ...] = ()
+        if name2fixturedefs is not None and len(params) > 1:
+            cache_key = (id(name2fixturedefs), argname)
+            cached = closure_cache.get(cache_key)
+            if cached is None:
+                closure_deps = tuple(
+                    sorted(
+                        dep
+                        for dep in traverse_fixture_closure(
+                            (argname,), getfixturedefs=name2fixturedefs.get
+                        )
+                        if dep not in {argname, "request"}
+                    )
+                )
+                closure_cache[cache_key] = (name2fixturedefs, closure_deps)
+            else:
+                closure_deps = cached[1]
+            if closure_deps:
+                deps = [dep for dep in closure_deps if dep in params]
+                if deps:
+                    if param_keys is None:
+                        param_keys = {
+                            k: ParamValueKey(v, indices[k]) for k, v in params.items()
+                        }
+                    dep_params = tuple((dep, param_keys[dep]) for dep in deps)
+
+        argkey = ParamArgKey(argname, param_key, scoped_item_path, item_cls, dep_params)
+        result[scope][argkey] = None
+
+    return result
 
 
 def get_param_argkeys(item: nodes.Item, scope: Scope) -> Iterator[ParamArgKey]:
     """Return all ParamArgKeys for item matching the specified high scope."""
     assert scope is not Scope.Function
-
-    try:
-        callspec: CallSpec = item.callspec  # type: ignore[attr-defined]
-    except AttributeError:
-        return
-
-    item_cls = None
-    if scope is Scope.Session:
-        scoped_item_path = None
-    elif scope is Scope.Package:
-        # Package key = module's directory.
-        scoped_item_path = item.path.parent
-    elif scope is Scope.Module:
-        scoped_item_path = item.path
-    elif scope is Scope.Class:
-        scoped_item_path = item.path
-        item_cls = item.cls  # type: ignore[attr-defined]
-    else:
-        assert_never(scope)
-
-    fixtureinfo: FuncFixtureInfo | None = getattr(item, "_fixtureinfo", None)
-    name2fixturedefs = fixtureinfo.name2fixturedefs if fixtureinfo is not None else None
-    param_keys: dict[str, ParamValueKey] | None = None
-
-    for argname, param in callspec.params.items():
-        if callspec._arg2scope[argname] != scope:
-            continue
-        param_key = (
-            param_keys[argname]
-            if param_keys is not None
-            else ParamValueKey(param, callspec.indices[argname])
-        )
-        dep_params: tuple[tuple[str, ParamValueKey], ...] = ()
-        if name2fixturedefs is not None and len(callspec.params) > 1:
-            deps = [
-                dep
-                for dep in traverse_fixture_closure(
-                    (argname,), getfixturedefs=name2fixturedefs.get
-                )
-                if dep != argname and dep in callspec.params
-            ]
-            if deps:
-                deps.sort()
-                if param_keys is None:
-                    param_keys = {
-                        k: ParamValueKey(v, callspec.indices[k])
-                        for k, v in callspec.params.items()
-                    }
-                dep_params = tuple((dep, param_keys[dep]) for dep in deps)
-        yield ParamArgKey(argname, param_key, scoped_item_path, item_cls, dep_params)
+    return iter(_get_param_argkeys_by_scope(item, {}).get(scope, ()))
 
 
 def reorder_items(items: Sequence[nodes.Item]) -> list[nodes.Item]:
-    argkeys_by_item: dict[Scope, dict[nodes.Item, OrderedSet[ParamArgKey]]] = {}
-    items_by_argkey: dict[Scope, dict[ParamArgKey, OrderedDict[nodes.Item, None]]] = {}
-    for scope in HIGH_SCOPES:
-        scoped_argkeys_by_item = argkeys_by_item[scope] = {}
-        scoped_items_by_argkey = items_by_argkey[scope] = defaultdict(OrderedDict)
-        for item in items:
-            argkeys = dict.fromkeys(get_param_argkeys(item, scope))
-            if argkeys:
-                scoped_argkeys_by_item[item] = argkeys
-                for argkey in argkeys:
-                    scoped_items_by_argkey[argkey][item] = None
+    argkeys_by_item: dict[Scope, dict[nodes.Item, OrderedSet[ParamArgKey]]] = {
+        scope: {} for scope in HIGH_SCOPES
+    }
+    items_by_argkey: dict[Scope, dict[ParamArgKey, OrderedDict[nodes.Item, None]]] = {
+        scope: defaultdict(OrderedDict) for scope in HIGH_SCOPES
+    }
+    closure_cache: _ClosureDepsCache = {}
+    for item in items:
+        for scope, argkeys in _get_param_argkeys_by_scope(item, closure_cache).items():
+            argkeys_by_item[scope][item] = argkeys
+            scoped_items_by_argkey = items_by_argkey[scope]
+            for argkey in argkeys:
+                scoped_items_by_argkey[argkey][item] = None
 
     items_set = dict.fromkeys(items)
     return list(
