@@ -265,7 +265,7 @@ def test_cache_reportheader(
     pytester.makepyfile("""def test_foo(): pass""")
     if env:
         monkeypatch.setenv(*env)
-        expected = os.path.join(env[1], ".pytest_cache") + " (from TOX_ENV_DIR)"
+        expected = str(Path(env[1]) / ".pytest_cache") + " (from TOX_ENV_DIR)"
     else:
         monkeypatch.delenv("TOX_ENV_DIR", raising=False)
         expected = ".pytest_cache"

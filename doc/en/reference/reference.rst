@@ -1391,7 +1391,7 @@ passed multiple times. The expected format is ``name=value``. For example::
    variables, that will be expanded. For more information about cache plugin
    please refer to :ref:`cache_provider`.
 
-   When the :envvar:`TOX_ENV_DIR` environment variable is set, the default is
+   When the ``TOX_ENV_DIR`` environment variable is set, the default is
    ``$TOX_ENV_DIR/.pytest_cache`` instead. This applies even if tox invokes pytest
    in a different project or working directory. The session header identifies
    this automatic choice with ``(from TOX_ENV_DIR)``.
