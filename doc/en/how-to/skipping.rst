@@ -19,6 +19,16 @@ A common example is a test for a feature not yet implemented, or a bug not yet f
 When a test passes despite being expected to fail (marked with ``pytest.mark.xfail``),
 it's an **xpass** and will be reported in the test summary.
 
+``pytest.xfail`` can also be used as a context manager to mark only a part
+of a test as expected to fail:
+
+.. code-block:: python
+
+    def test_match():
+        assert match("hello", "hello")
+        with pytest.xfail("case-insensitive matching not supported"):
+            assert match("World", "WORLD")
+
 ``pytest`` counts and lists *skip* and *xfail* tests separately. Detailed
 information about skipped/xfailed tests is not shown by default to avoid
 cluttering the output.  You can use the :option:`-r` option to see details

@@ -1,0 +1,2 @@
+``pytest.xfail`` can now be used as a context manager to mark only a block
+of code as expected to fail.
