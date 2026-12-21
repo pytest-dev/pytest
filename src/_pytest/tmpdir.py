@@ -101,8 +101,8 @@ class TempPathFactory:
         check_ispytest(_ispytest)
         count = config.getini("tmp_path_retention_count")
         if isinstance(count, str):
-            # A str only gets here from TOML: in ini mode the int member of
-            # the option type already converted it.
+            # A str gets here from TOML, or from ini when the int member of
+            # the option type could not convert it (an invalid value).
             value = count
             try:
                 count = int(value)

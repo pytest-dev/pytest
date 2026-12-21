@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+import math
 import os
 import sys
+import threading
 
 from _pytest.config import Config
 from _pytest.config import UsageError
@@ -82,12 +84,20 @@ def get_stderr_fileno() -> int:
 def get_timeout_config_value(config: Config) -> float:
     value = config.getini("faulthandler_timeout")
     try:
-        return float(value or 0.0)
+        timeout = float(value or 0.0)
     except ValueError:
         raise UsageError(
             f"{config.inipath}: config option 'faulthandler_timeout' expects a "
             f"number, got {value!r}"
         ) from None
+    # nan would silently disable the timeout, and faulthandler.dump_traceback_later
+    # raises OverflowError for values above threading.TIMEOUT_MAX (inf included).
+    if not math.isfinite(timeout) or timeout > threading.TIMEOUT_MAX:
+        raise UsageError(
+            f"{config.inipath}: config option 'faulthandler_timeout' expects a "
+            f"finite number up to {threading.TIMEOUT_MAX:g}, got {value!r}"
+        )
+    return timeout
 
 
 def get_exit_on_timeout_config_value(config: Config) -> bool:
