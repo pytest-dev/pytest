@@ -5230,6 +5230,120 @@ class TestScopeOrdering:
         reprec = pytester.inline_run()
         reprec.assertoutcome(passed=2)
 
+    def test_package_scoped_fixture_defined_outside_package(
+        self, pytester: Pytester
+    ) -> None:
+        """A package-scoped fixture defined outside a package is set up and torn
+        down once per package that uses it.
+
+        Regression test for #8189.
+        """
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.fixture(scope="package")
+            def package_scoped(request):
+                print(f"setup:{request.node.name}")
+                yield
+                print(f"teardown:{request.node.name}")
+            """
+        )
+        pytester.makepyfile(
+            **{
+                "pkg_a/__init__.py": "",
+                "pkg_a/test_a.py": """
+                    def test_a1(package_scoped):
+                        pass
+                    def test_a2(package_scoped):
+                        pass
+                """,
+                "pkg_b/__init__.py": "",
+                "pkg_b/test_b.py": """
+                    def test_b(package_scoped):
+                        pass
+                """,
+            }
+        )
+
+        result = pytester.runpytest("--setup-plan")
+        assert result.ret == ExitCode.OK
+        result.stdout.fnmatch_lines(
+            [
+                "pkg_a/test_a.py*",
+                "  SETUP    P package_scoped",
+                "        pkg_a/test_a.py::test_a1 (fixtures used: package_scoped*)",
+                "        pkg_a/test_a.py::test_a2 (fixtures used: package_scoped*)",
+                "  TEARDOWN P package_scoped",
+                "pkg_b/test_b.py*",
+                "  SETUP    P package_scoped",
+                "        pkg_b/test_b.py::test_b (fixtures used: package_scoped*)",
+                "  TEARDOWN P package_scoped",
+            ]
+        )
+
+        result = pytester.runpytest("-s", "-p", "no:cacheprovider")
+        result.assert_outcomes(passed=3)
+        result.stdout.fnmatch_lines(
+            [
+                "*setup:pkg_a*",
+                "*teardown:pkg_a*",
+                "*setup:pkg_b*",
+                "*teardown:pkg_b*",
+            ]
+        )
+
+    def test_package_scoped_fixture_nested_packages(self, pytester: Pytester) -> None:
+        """Nested packages each get their own package-scoped fixture lifetime."""
+        pytester.makepyfile(
+            **{
+                "pkg/__init__.py": "",
+                "pkg/conftest.py": """
+                    import pytest
+
+                    @pytest.fixture(scope="package")
+                    def package_scoped(request):
+                        print(f"setup:{request.node.name}")
+                        yield
+                        print(f"teardown:{request.node.name}")
+                """,
+                "pkg/test_pkg.py": """
+                    def test_pkg(package_scoped):
+                        pass
+                """,
+                "pkg/sub/__init__.py": "",
+                "pkg/sub/test_sub.py": """
+                    def test_sub(package_scoped):
+                        pass
+                """,
+            }
+        )
+
+        result = pytester.runpytest("-s")
+        result.assert_outcomes(passed=2)
+        # Collection visits pkg/sub before pkg/test_pkg.py.
+        result.stdout.fnmatch_lines(
+            [
+                "*setup:sub*",
+                "*teardown:sub*",
+                "*setup:pkg*",
+                "*teardown:pkg*",
+            ]
+        )
+
+        # Even if the parent package test runs first, the child package still
+        # tears the fixture down when it finishes.
+        result = pytester.runpytest("-s", "pkg/test_pkg.py", "pkg/sub/test_sub.py")
+        result.assert_outcomes(passed=2)
+        result.stdout.fnmatch_lines(
+            [
+                "*setup:pkg*",
+                "*teardown:pkg*",
+                "*setup:sub*",
+                "*teardown:sub*",
+            ]
+        )
+
     def test_class_fixture_self_instance(self, pytester: Pytester) -> None:
         """Check that plugin classes which implement fixtures receive the plugin instance
         as self (see #2270).

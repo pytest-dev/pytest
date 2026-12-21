@@ -1,0 +1,1 @@
+Fixed package-scoped fixtures defined outside a package (for example in a parent ``conftest.py``) not tearing down after the last test in each package.

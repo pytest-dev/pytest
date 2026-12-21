@@ -119,20 +119,22 @@ def pytest_sessionstart(session: Session) -> None:
     session._fixturemanager = FixtureManager(session)
 
 
-def get_scope_package(
-    node: nodes.Item,
-    fixturedef: FixtureDef[object],
-) -> nodes.Node | None:
+def get_scope_package(node: nodes.Item) -> nodes.Node:
+    """Return the collection node that owns package-scoped fixtures for ``node``.
+
+    Package-scoped fixtures are bound to the closest package containing the
+    requesting test, matching how module-scoped fixtures bind to the requesting
+    module. This ensures setup runs at the start of each package and teardown
+    runs after the last test in that package, even when the fixture is defined
+    in a parent conftest (#8189).
+
+    If the test is not inside a package, the session node is used.
+    """
     from _pytest.python import Package
 
-    for parent in node.iter_parents():
-        if isinstance(parent, Package):
-            if fixturedef.node is not None:
-                if parent == fixturedef.node:
-                    return parent
-            else:
-                if parent.nodeid == fixturedef.baseid:
-                    return parent
+    package = node.getparent(Package)
+    if package is not None:
+        return package
     return node.session
 
 
@@ -912,7 +914,7 @@ class SubRequest(FixtureRequest):
             # This might also be a non-function Item despite its attribute name.
             node: nodes.Node | None = self._pyfuncitem
         elif scope is Scope.Package:
-            node = get_scope_package(self._pyfuncitem, self._fixturedef)
+            node = get_scope_package(self._pyfuncitem)
         else:
             node = get_scope_node(self._pyfuncitem, scope)
         if node is None and scope is Scope.Class:
@@ -1315,7 +1317,13 @@ class FixtureDef(Generic[FixtureValue]):
         return result
 
     def cache_key(self, request: SubRequest) -> object:
-        return getattr(request, "param", None)
+        param = getattr(request, "param", None)
+        # Packages nest, so a parent package stays active while a child package
+        # runs. Include the package node so each package gets its own instance
+        # of a package-scoped fixture (#8189).
+        if self._scope is Scope.Package:
+            return (param, request.node)
+        return param
 
     def __repr__(self) -> str:
         return f"<FixtureDef argname={self.argname!r} scope={self.scope!r} baseid={self.baseid!r}>"
