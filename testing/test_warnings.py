@@ -1382,3 +1382,14 @@ class TestWarningsTraceback:
         result.stdout.fnmatch_lines(
             ["*ResourceWarning* unclosed file*", "*Object allocated at*", "*1 passed*"]
         )
+
+    def test_direct_showwarning_call(self) -> None:
+        """Called outside warnings._showwarnmsg(), the record is rebuilt."""
+        from _pytest.warnings import record_warning_with_stack
+
+        log: list[warnings.WarningMessage] = []
+        record_warning_with_stack(log, UserWarning("direct"), UserWarning, "x.py", 3)
+        [msg] = log
+        assert str(msg.message) == "direct"
+        assert (msg.filename, msg.lineno, msg.source) == ("x.py", 3, None)
+        assert msg._pytest_stack[-1].name == "test_direct_showwarning_call"  # type: ignore[attr-defined]
