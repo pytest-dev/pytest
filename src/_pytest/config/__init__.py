@@ -1651,9 +1651,17 @@ class Config:
         minver = self.getini("minversion")
         if minver:
             # Imported lazily to improve start-up time.
+            from packaging.version import InvalidVersion
             from packaging.version import Version
 
-            if Version(minver) > Version(pytest.__version__):
+            try:
+                required = Version(minver)
+            except InvalidVersion:
+                raise pytest.UsageError(
+                    f"{self.inipath}: 'minversion' expects a version number, "
+                    f"got {minver!r}"
+                ) from None
+            if required > Version(pytest.__version__):
                 raise pytest.UsageError(
                     f"{self.inipath}: 'minversion' requires pytest-{minver}, actual pytest-{pytest.__version__}'"
                 )

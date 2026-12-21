@@ -135,6 +135,16 @@ class TestParseIni:
             ["*tox.ini: 'minversion' requires pytest-999.0, actual pytest-*"]
         )
 
+    def test_ini_invalid_minversion(self, pytester: Pytester) -> None:
+        """An unparsable minversion is a usage error, not a traceback."""
+        pytester.makeini("[pytest]\nminversion = abc\n")
+        result = pytester.runpytest()
+        assert result.ret == pytest.ExitCode.USAGE_ERROR
+        result.stderr.fnmatch_lines(
+            ["*tox.ini: 'minversion' expects a version number, got 'abc'"]
+        )
+        result.stderr.no_fnmatch_line("*InvalidVersion*")
+
     @pytest.mark.parametrize(
         "section, name",
         [

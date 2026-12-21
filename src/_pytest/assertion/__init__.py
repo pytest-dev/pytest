@@ -85,6 +85,7 @@ def pytest_configure(config: Config) -> None:
     # Eagerly validate the values; they are only read lazily when an assertion fails.
     config.getini("assertion_text_diff_style")
     truncate._budget_from_config(config)
+    config.get_verbosity(Config.VERBOSITY_ASSERTIONS)
 
 
 def register_assert_rewrite(*names: str) -> None:

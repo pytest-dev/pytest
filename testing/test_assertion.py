@@ -2050,6 +2050,20 @@ class TestTruncateExplanation:
             [f"*config option '{name}' expects an int, got 'abc'"]
         )
 
+    def test_verbosity_assertions_invalid(self, pytester: Pytester) -> None:
+        """An invalid value is a usage error at startup, even if no assert fails."""
+        pytester.makeini("[pytest]\nverbosity_assertions = abc\n")
+        pytester.makepyfile("def test(): pass")
+
+        result = pytester.runpytest()
+
+        assert result.ret == pytest.ExitCode.USAGE_ERROR
+        result.stderr.fnmatch_lines(
+            [
+                "*config option 'verbosity_assertions' expects an int or 'auto', got 'abc'"
+            ]
+        )
+
 
 class TestMaterializeWithTruncation:
     """Tests for ``truncate.materialize_with_truncation``."""
