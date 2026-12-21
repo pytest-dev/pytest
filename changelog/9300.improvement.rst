@@ -1,0 +1,1 @@
+Added a hint to ``ImportError`` / ``ModuleNotFoundError`` collection messages pointing out that duplicate package names with ``__init__.py`` files can be resolved by removing them or using ``--import-mode=importlib``.

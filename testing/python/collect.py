@@ -95,6 +95,32 @@ class TestModule:
             ]
         )
 
+    def test_duplicate_package_init_hint(self, pytester: Pytester) -> None:
+        a = pytester.mkdir("a")
+        a_tests = a / "tests"
+        a_tests.mkdir()
+        a_tests.joinpath("__init__.py").touch()
+        a_tests.joinpath("test_a.py").write_text(
+            "def test_a(): pass\n", encoding="utf-8"
+        )
+
+        b = pytester.mkdir("b")
+        b_tests = b / "tests"
+        b_tests.mkdir()
+        b_tests.joinpath("__init__.py").touch()
+        b_tests.joinpath("test_b.py").write_text(
+            "def test_b(): pass\n", encoding="utf-8"
+        )
+
+        result = pytester.runpytest()
+        result.stdout.fnmatch_lines(
+            [
+                "ImportError while importing test module*test_b.py*",
+                "Hint: make sure your test modules/packages have valid Python names.",
+                "*duplicate package names*--import-mode=importlib*",
+            ]
+        )
+
     @pytest.mark.parametrize("verbose", [0, 1, 2])
     def test_show_traceback_import_error(
         self, pytester: Pytester, verbose: int
