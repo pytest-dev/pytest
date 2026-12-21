@@ -2304,6 +2304,59 @@ def test_no_terminal_discovery_error(pytester: Pytester) -> None:
     assert result.ret == ExitCode.INTERRUPTED
 
 
+@pytest.mark.parametrize(
+    "args, expected_verbose, expected_quiet",
+    [
+        (["--verbose"], 1, 0),
+        (["-v"], 1, 0),
+        (["-vv"], 2, 0),
+        (["-q"], -1, 1),
+        (["--quiet"], -1, 1),
+        (["--verbosity=2"], 2, 0),
+        (["--verbose", "-q"], 0, 1),
+    ],
+)
+def test_verbosity_options_without_terminal_plugin(
+    pytester: Pytester,
+    args: list[str],
+    expected_verbose: int,
+    expected_quiet: int,
+) -> None:
+    """Core verbosity flags remain registered when the terminal plugin is disabled.
+
+    Regression test for #6963.
+    """
+    pytester.makepyfile(
+        """
+        def test_ok():
+            pass
+        """
+    )
+    config = pytester.parseconfig("-p", "no:terminal", *args)
+    assert config.option.verbose == expected_verbose
+    assert getattr(config.option, "quiet", 0) == expected_quiet
+
+    result = pytester.runpytest("-p", "no:terminal", *args)
+    assert result.ret == ExitCode.OK
+    result.stderr.no_fnmatch_line("*unrecognized arguments*")
+
+
+def test_verbosity_options_still_work_with_terminal_plugin(pytester: Pytester) -> None:
+    """Moving verbosity registration must not break normal terminal reporting."""
+    pytester.makepyfile(
+        """
+        def test_ok():
+            pass
+        """
+    )
+    result = pytester.runpytest("-v")
+    result.assert_outcomes(passed=1)
+    result.stdout.fnmatch_lines(["*::test_ok PASSED*"])
+
+    quiet = pytester.runpytest("-q")
+    quiet.assert_outcomes(passed=1)
+
+
 def test_load_initial_conftest_last_ordering(_config_for_test):
     pm = _config_for_test.pluginmanager
 
