@@ -1,0 +1,1 @@
+Configuring pytest in the ``[tool:pytest]`` section of ``setup.cfg`` (or another ``.cfg`` file) is deprecated and will be removed in pytest 11 -- see :ref:`setup-cfg-config`.

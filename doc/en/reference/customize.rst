@@ -144,13 +144,12 @@ if they have a ``[tool:pytest]`` section.
             tests
             integration
 
-.. warning::
+.. deprecated:: 10.0
 
-    Usage of ``setup.cfg`` is not recommended unless for very simple use cases. ``.cfg``
-    files use a different parser than ``pytest.ini`` and ``tox.ini`` which might cause hard to track
-    down problems.
-    When possible, it is recommended to use the latter files, or ``pyproject.toml``, to hold your
-    pytest configuration.
+    Configuring pytest in ``setup.cfg`` is deprecated and will be removed in pytest 11,
+    see :ref:`setup-cfg-config`. ``.cfg`` files are also read by tools that use a
+    different parser, which causes hard to track down problems.
+    Use ``pytest.toml``, ``pyproject.toml`` or ``pytest.ini`` instead.
 
 
 .. _rootdir:

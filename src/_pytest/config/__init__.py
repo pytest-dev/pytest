@@ -1807,6 +1807,7 @@ class Config:
 
         self._validate_plugins()
         self._warn_about_skipped_plugins()
+        self._warn_about_cfg_config_file()
 
         if self.known_args_namespace.confcutdir is None:
             if self.inipath is not None:
@@ -1842,6 +1843,16 @@ class Config:
             rootpath=self.rootpath,
             warn=True,
         )
+
+    def _warn_about_cfg_config_file(self) -> None:
+        # .cfg files are parsed with iniconfig, while setuptools and other
+        # tools reading the same file use configparser (#3062, #8923).
+        if self.inipath is not None and self.inipath.suffix == ".cfg":
+            from _pytest.deprecated import SETUP_CFG_CONFIG
+
+            self.issue_config_time_warning(
+                SETUP_CFG_CONFIG.format(filename=self.inipath.name), stacklevel=2
+            )
 
     def issue_config_time_warning(self, warning: Warning, stacklevel: int) -> None:
         """Issue and handle a warning during the "configure" stage.
