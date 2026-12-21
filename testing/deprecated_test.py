@@ -429,3 +429,10 @@ def test_no_shared_warning_instances_in_deprecated() -> None:
         "Found shared Warning instances in _pytest.deprecated "
         f"(use UnformattedWarning instead): {shared_instances}"
     )
+
+
+def test_pluginmanager_getplugin_deprecated(pytestconfig: pytest.Config) -> None:
+    pm = pytestconfig.pluginmanager
+    with pytest.warns(pytest.PytestRemovedIn11Warning, match=r"get_plugin\(\)"):
+        plugin = pm.getplugin("terminalreporter")
+    assert plugin is pm.get_plugin("terminalreporter")
