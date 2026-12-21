@@ -44,12 +44,15 @@ def _user_stack(frame: types.FrameType) -> traceback.StackSummary:
         for fs in traceback.extract_stack(frame)
         if os.path.normcase(fs.filename) not in _WARNINGS_FILES
     ]
-    for i in range(len(frames) - 1, -1, -1):
-        filename = frames[i].filename
-        if filename.startswith(_INTERNAL_DIRS):
-            frames = frames[i + 1 :]
-            break
-    frames = [fs for fs in frames if not fs.filename.startswith("<frozen ")]
+    last_internal = max(
+        (i for i, fs in enumerate(frames) if fs.filename.startswith(_INTERNAL_DIRS)),
+        default=-1,
+    )
+    frames = [
+        fs
+        for fs in frames[last_internal + 1 :]
+        if not fs.filename.startswith("<frozen ")
+    ]
     return traceback.StackSummary.from_list(frames)
 
 
