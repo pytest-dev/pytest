@@ -75,11 +75,11 @@ from _pytest.mark.structures import MarkDecorator
 from _pytest.mark.structures import normalize_mark_list
 from _pytest.outcomes import fail
 from _pytest.outcomes import skip
+from _pytest.pathlib import find_conflicting_parent_package
 from _pytest.pathlib import fnmatch_ex
 from _pytest.pathlib import import_path
 from _pytest.pathlib import ImportPathMismatchError
 from _pytest.pathlib import scandir
-from _pytest.pathlib import find_conflicting_parent_package
 from _pytest.scope import Scope
 from _pytest.scope import ScopeName
 from _pytest.stash import StashKey

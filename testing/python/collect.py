@@ -125,7 +125,9 @@ class TestModule:
             ]
         )
 
-    def test_missing_third_party_import_keeps_old_hint(self, pytester: Pytester) -> None:
+    def test_missing_third_party_import_keeps_old_hint(
+        self, pytester: Pytester
+    ) -> None:
         pytester.makepyfile(
             test_missing="import nonexistent_third_party_pkg_xyz\ndef test_a(): pass\n"
         )

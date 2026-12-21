@@ -605,6 +605,7 @@ class ImportPathMismatchError(ImportError):
     (for example "/tests1/test_foo.py" and "/tests2/test_foo.py").
     """
 
+
 def find_conflicting_parent_package(
     path: Path,
     *,
@@ -635,6 +636,7 @@ def find_conflicting_parent_package(
         if existing_dir != expected_dir:
             return parent_name, existing_dir, expected_dir
     return None
+
 
 def import_path(
     path: str | os.PathLike[str],
