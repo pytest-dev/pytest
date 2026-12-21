@@ -1,6 +1,13 @@
 from __future__ import annotations
 
+from pathlib import Path
+import site
+import sysconfig
+import textwrap
+
+from _pytest.monkeypatch import MonkeyPatch
 from _pytest.pytester import Pytester
+import pytest
 
 
 def test_should_show_no_output_when_zero_items(pytester: Pytester) -> None:
@@ -326,3 +333,95 @@ def test_should_show_parametrized_fixtures_used_by_test(pytester: Pytester) -> N
             "    indirectly parametrized fixture",
         ]
     )
+
+
+@pytest.mark.parametrize("root_name", ["site-packages", "dist-packages"])
+def test_installed_plugin_fixtures_shortened(
+    pytester: Pytester,
+    monkeypatch: MonkeyPatch,
+    tmp_path_factory: pytest.TempPathFactory,
+    root_name: str,
+) -> None:
+    site_root = tmp_path_factory.mktemp("env") / root_name
+    pkg_name = f"per_test_plug_{root_name.replace('-', '_')}"
+    pkg_dir = site_root / pkg_name
+    pkg_dir.mkdir(parents=True)
+    (pkg_dir / "__init__.py").write_text("", encoding="utf-8")
+    (pkg_dir / "plugin.py").write_text(
+        textwrap.dedent(
+            """\
+            import pytest
+
+            @pytest.fixture
+            def installed_per_test_fixture():
+                \"\"\"Installed per-test fixture docstring.\"\"\"
+                return 1
+            """
+        ),
+        encoding="utf-8",
+    )
+
+    pytester.makeconftest(
+        """
+        import pytest
+
+        @pytest.fixture
+        def local_conftest_fixture():
+            \"\"\"Local conftest fixture.\"\"\"
+            return 2
+        """
+    )
+    local_sp = pytester.mkdir("site-packages")
+    (local_sp / "local_per_test_plug.py").write_text(
+        textwrap.dedent(
+            """\
+            import pytest
+
+            @pytest.fixture
+            def fake_site_per_test_fixture():
+                \"\"\"Local directory named site-packages.\"\"\"
+                return 3
+            """
+        ),
+        encoding="utf-8",
+    )
+    p = pytester.makepyfile(
+        """
+        def test_uses_fixtures(
+            installed_per_test_fixture,
+            local_conftest_fixture,
+            fake_site_per_test_fixture,
+            tmp_path,
+        ):
+            pass
+        """
+    )
+
+    monkeypatch.setattr(site, "getsitepackages", lambda: [str(site_root)])
+    monkeypatch.setattr(site, "getusersitepackages", lambda: "")
+    monkeypatch.setattr(sysconfig, "get_paths", lambda *a, **kw: {})
+    monkeypatch.syspath_prepend(str(site_root))
+    monkeypatch.syspath_prepend(str(local_sp))
+
+    result = pytester.runpytest_inprocess(
+        "--fixtures-per-test",
+        "-p",
+        f"{pkg_name}.plugin",
+        "-p",
+        "local_per_test_plug",
+        p,
+    )
+    assert result.ret == 0
+    expected_plugin = Path("...", root_name, pkg_name, "plugin.py")
+    expected_pytest = Path("...", "_pytest", "tmpdir.py")
+    expected_local_sp = Path("site-packages", "local_per_test_plug.py")
+    result.stdout.fnmatch_lines(
+        [
+            "*fixtures used by test_uses_fixtures*",
+            f"fake_site_per_test_fixture -- {expected_local_sp}:*",
+            f"installed_per_test_fixture -- {expected_plugin}:*",
+            "local_conftest_fixture -- conftest.py:*",
+            f"tmp_path -- {expected_pytest}:*",
+        ]
+    )
+    result.stdout.no_fnmatch_line("*fake_site_per_test_fixture -- ...*")
