@@ -566,7 +566,9 @@ def importtestmodule(
         if config.getoption("importmode") != "importlib":
             conflict = find_conflicting_parent_package(
                 path,
-                consider_namespace_packages=config.getini("consider_namespace_packages"),
+                consider_namespace_packages=config.getini(
+                    "consider_namespace_packages"
+                ),
             )
         if conflict is not None:
             pkg_name, existing_dir, expected_dir = conflict

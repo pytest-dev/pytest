@@ -143,9 +143,7 @@ class TestModule:
         )
         result.stdout.no_fnmatch_line("*parent package*")
 
-    def test_importlib_mode_skips_parent_package_hint(
-        self, pytester: Pytester
-    ) -> None:
+    def test_importlib_mode_skips_parent_package_hint(self, pytester: Pytester) -> None:
         a = pytester.mkdir("a")
         a_tests = a / "tests"
         a_tests.mkdir()
