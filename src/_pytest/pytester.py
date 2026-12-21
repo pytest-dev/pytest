@@ -23,6 +23,7 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import site
 import subprocess
 import sys
 import traceback
@@ -722,10 +723,19 @@ class Pytester:
         mp.delenv("PYTEST_ADDOPTS", raising=False)
         # Ensure no user config is used.
         tmphome = str(self.path)
+        if (
+            site.ENABLE_USER_SITE
+            and site.getusersitepackages() in sys.path
+            and not os.environ.get("PYTHONUSERBASE")
+        ):
+            mp.setenv("PYTHONUSERBASE", site.getuserbase())
         mp.setenv("HOME", tmphome)
         mp.setenv("USERPROFILE", tmphome)
         # Do not use colors for inner runs by default.
         mp.setenv("PY_COLORS", "0")
+        # Use UTF-8 mode for Python subprocesses before it becomes the default.
+        if sys.version_info < (3, 15) and "PYTHONUTF8" not in os.environ:
+            mp.setenv("PYTHONUTF8", "1")
 
     @property
     def path(self) -> Path:
