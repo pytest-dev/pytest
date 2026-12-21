@@ -79,6 +79,7 @@ from _pytest.pathlib import fnmatch_ex
 from _pytest.pathlib import import_path
 from _pytest.pathlib import ImportPathMismatchError
 from _pytest.pathlib import scandir
+from _pytest.pathlib import find_conflicting_parent_package
 from _pytest.scope import Scope
 from _pytest.scope import ScopeName
 from _pytest.stash import StashKey
@@ -561,13 +562,23 @@ def importtestmodule(
             else exc_info.exconly()
         )
         formatted_tb = str(exc_repr)
-        hint = "Hint: make sure your test modules/packages have valid Python names."
-        if isinstance(e, ModuleNotFoundError):
-            hint += (
-                "\n"
-                "If your test directories contain __init__.py files with duplicate "
-                "package names, consider removing them or using --import-mode=importlib."
+        conflict = find_conflicting_parent_package(
+            path,
+            consider_namespace_packages=config.getini("consider_namespace_packages"),
+        )
+        if conflict is not None:
+            pkg_name, existing_dir, expected_dir = conflict
+            hint = (
+                f"Hint: parent package '{pkg_name}' is already imported from "
+                f"'{existing_dir}', which conflicts with '{expected_dir}'.\n"
+                "To fix this, you can:\n"
+                "  - add __init__.py to the parent directories,\n"
+                "  - rename one of the packages,\n"
+                "  - set consider_namespace_packages = true, or\n"
+                "  - use --import-mode=importlib."
             )
+        else:
+            hint = "Hint: make sure your test modules/packages have valid Python names."
         raise nodes.Collector.CollectError(
             f"ImportError while importing test module '{path}'.\n"
             f"{hint}\n"

@@ -116,10 +116,27 @@ class TestModule:
         result.stdout.fnmatch_lines(
             [
                 "ImportError while importing test module*test_b.py*",
-                "Hint: make sure your test modules/packages have valid Python names.",
-                "*duplicate package names*--import-mode=importlib*",
+                "Hint: parent package 'tests' is already imported from '*a*tests', which conflicts with '*b*tests'.",
+                "To fix this, you can:",
+                "  - add __init__.py to the parent directories,",
+                "  - rename one of the packages,",
+                "  - set consider_namespace_packages = true, or",
+                "  - use --import-mode=importlib.",
             ]
         )
+
+    def test_missing_third_party_import_keeps_old_hint(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            test_missing="import nonexistent_third_party_pkg_xyz\ndef test_a(): pass\n"
+        )
+        result = pytester.runpytest()
+        result.stdout.fnmatch_lines(
+            [
+                "ImportError while importing test module*test_missing.py*",
+                "Hint: make sure your test modules/packages have valid Python names.",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*parent package*")
 
     @pytest.mark.parametrize("verbose", [0, 1, 2])
     def test_show_traceback_import_error(

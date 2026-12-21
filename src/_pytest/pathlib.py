@@ -605,6 +605,36 @@ class ImportPathMismatchError(ImportError):
     (for example "/tests1/test_foo.py" and "/tests2/test_foo.py").
     """
 
+def find_conflicting_parent_package(
+    path: Path,
+    *,
+    consider_namespace_packages: bool,
+) -> tuple[str, Path, Path] | None:
+    """If a parent package of ``path``'s computed module name is already
+    imported in ``sys.modules`` from a different directory, return
+    ``(package_name, existing_path, expected_path)``.
+    """
+    try:
+        pkg_root, module_name = resolve_pkg_root_and_module_name(
+            path, consider_namespace_packages=consider_namespace_packages
+        )
+    except CouldNotResolvePathError:
+        return None
+
+    parts = module_name.split(".")
+    for i in range(1, len(parts)):
+        parent_name = ".".join(parts[:i])
+        mod = sys.modules.get(parent_name)
+        if mod is None:
+            continue
+        existing_file = getattr(mod, "__file__", None)
+        if existing_file is None:
+            continue
+        existing_dir = Path(existing_file).resolve().parent
+        expected_dir = pkg_root.joinpath(*parts[:i]).resolve()
+        if existing_dir != expected_dir:
+            return parent_name, existing_dir, expected_dir
+    return None
 
 def import_path(
     path: str | os.PathLike[str],
