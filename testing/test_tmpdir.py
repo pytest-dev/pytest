@@ -707,6 +707,48 @@ class TestNumberedDir:
         assert d.name == f"{self.PREFIX}1"
         assert get_lock_path(tmp_path / f"{self.PREFIX}0").is_file()
 
+    def test_make_locked_gives_up(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(Path, "rename", _raise_oserror)
+        with pytest.raises(OSError, match="after 10 tries"):
+            make_locked_numbered_dir(root=tmp_path, prefix=self.PREFIX)
+        assert list(tmp_path.iterdir()) == []
+
+    @pytest.mark.parametrize("failures", [1, 10])
+    def test_make_with_cleanup_retries(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch, failures: int
+    ) -> None:
+        """A new directory taken over by another session's cleanup before it
+        was locked is replaced by another one, up to 10 times."""
+        attempts = itertools.count()
+        real = pathlib.make_locked_numbered_dir
+
+        def flaky(root: Path, prefix: str, mode: int) -> tuple[Path, Path]:
+            if next(attempts) < failures:
+                raise OSError("taken over")
+            return real(root, prefix, mode)
+
+        monkeypatch.setattr(pathlib, "make_locked_numbered_dir", flaky)
+        registered: list[object] = []
+
+        def make() -> Path:
+            return make_numbered_dir_with_cleanup(
+                root=tmp_path,
+                prefix=self.PREFIX,
+                mode=0o700,
+                keep=3,
+                lock_timeout=pathlib.LOCK_TIMEOUT,
+                register=lambda *args: registered.append(args),
+            )
+
+        if failures < 10:
+            assert make().name == f"{self.PREFIX}0"
+        else:
+            with pytest.raises(OSError, match="taken over"):
+                make()
+            assert registered == []
+
     @pytest.mark.parametrize("keep", [0, 3])
     def test_cleanup_spares_running_session(self, tmp_path: Path, keep: int) -> None:
         """A session's cleanup must not remove the directory of another session
