@@ -268,6 +268,12 @@ class Cache:
         """Create the cache dir and its supporting files."""
         if not self._cachedir.is_dir():
             _make_cachedir(self._cachedir)
+        elif not any(self._cachedir.iterdir()):
+            # Pre-created for pytest, e.g. a container volume: without the tag
+            # --cache-clear would refuse to clear it.
+            self._cachedir.joinpath("CACHEDIR.TAG").write_bytes(
+                CACHEDIR_FILES["CACHEDIR.TAG"]
+            )
 
 
 class LFPluginCollWrapper:

@@ -402,6 +402,18 @@ def test_cache_clear_clears_pytest_created_dir(pytester: Pytester) -> None:
     assert not cache_subdir.parent.exists()
 
 
+def test_cache_clear_clears_precreated_empty_dir(pytester: Pytester) -> None:
+    """A cache dir the user created empty, e.g. a container volume, is still clearable."""
+    pytester.makepyfile("def test_pass(): pass")
+    cachedir = pytester.mkdir(".pytest_cache")
+    pytester.runpytest().assert_outcomes(passed=1)
+    stale = cachedir.joinpath("v", "stale")
+    stale.write_text("{}", encoding="utf-8")
+
+    pytester.runpytest("--cache-clear").assert_outcomes(passed=1, warnings=0)
+    assert not stale.exists()
+
+
 def test_cache_reportheader_symlinked_rootdir(
     pytester: Pytester, tmp_path_factory: TempPathFactory
 ) -> None:
@@ -1555,6 +1567,7 @@ def test_does_not_create_boilerplate_in_existing_dirs(pytester: Pytester) -> Non
     assert os.path.isdir("v")  # cache contents
     assert not os.path.exists(".gitignore")
     assert not os.path.exists("README.md")
+    assert not os.path.exists("CACHEDIR.TAG")
 
 
 def test_cachedir_tag(pytester: Pytester) -> None:
