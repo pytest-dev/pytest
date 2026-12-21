@@ -5156,6 +5156,186 @@ class TestScopeOrdering:
         assert result.ret == ExitCode.OK
         result.assert_outcomes(passed=2)
 
+    @pytest.mark.parametrize("dep_name", ["afix2", "fix2"])
+    def test_reorder_dependent_parametrized_fixtures(
+        self, pytester: Pytester, dep_name: str
+    ) -> None:
+        """Higher-scoped parametrized fixtures should not be set up multiple
+        times for the same parameter when another parametrized fixture of the
+        same scope depends on them, regardless of fixture names (#9172).
+        """
+        pytester.makepyfile(
+            f"""
+            import pytest
+
+            setup_counts = {{"fix": 0, "{dep_name}": 0}}
+
+            @pytest.fixture(scope="module", params=[1, 2])
+            def fix(request):
+                setup_counts["fix"] += 1
+                return request.param
+
+            @pytest.fixture(scope="module", params=[3, 4])
+            def {dep_name}(fix, request):
+                setup_counts["{dep_name}"] += 1
+                return 10 * request.param + fix
+
+            def test_a({dep_name}):
+                assert {dep_name} in (31, 32, 41, 42)
+
+            def test_b({dep_name}):
+                assert {dep_name} in (31, 32, 41, 42)
+
+            def test_counts():
+                assert setup_counts == {{"fix": 2, "{dep_name}": 4}}
+            """
+        )
+        result = pytester.runpytest("--setup-plan")
+        assert result.ret == ExitCode.OK
+        result.stdout.fnmatch_lines(
+            [
+                "    SETUP    M fix[1]",
+                f"    SETUP    M {dep_name} (fixtures used: fix)[3]",
+                f"    TEARDOWN M {dep_name}[3]",
+                f"    SETUP    M {dep_name} (fixtures used: fix)[4]",
+                f"    TEARDOWN M {dep_name}[4]",
+                "    TEARDOWN M fix[1]",
+                "    SETUP    M fix[2]",
+                f"    SETUP    M {dep_name} (fixtures used: fix)[3]",
+                f"    TEARDOWN M {dep_name}[3]",
+                f"    SETUP    M {dep_name} (fixtures used: fix)[4]",
+                f"    TEARDOWN M {dep_name}[4]",
+                "    TEARDOWN M fix[2]",
+            ],
+        )
+        run_result = pytester.runpytest()
+        assert run_result.ret == ExitCode.OK
+        run_result.assert_outcomes(passed=9)
+
+    def test_reorder_dependent_parametrized_fixtures_chain(
+        self, pytester: Pytester
+    ) -> None:
+        """Transitive multi-level chains of higher-scoped parametrized fixtures
+        (including through unparametrized intermediate fixtures) minimize setups
+        at every level (#9172).
+        """
+        pytester.makepyfile(
+            """
+            import pytest
+
+            counts = {"root": 0, "f1": 0, "mid": 0, "f2": 0, "f3": 0}
+
+            @pytest.fixture(scope="module")
+            def root():
+                counts["root"] += 1
+                return 100
+
+            @pytest.fixture(scope="module", params=[1, 2])
+            def f1(root, request):
+                counts["f1"] += 1
+                return root + request.param
+
+            @pytest.fixture(scope="module")
+            def mid(f1):
+                counts["mid"] += 1
+                return f1 * 10
+
+            @pytest.fixture(scope="module", params=[3, 4])
+            def f2(mid, request):
+                counts["f2"] += 1
+                return mid + request.param
+
+            @pytest.fixture(scope="module", params=[5, 6])
+            def f3(f2, request):
+                counts["f3"] += 1
+                return f2 * 10 + request.param
+
+            def test_a(f3):
+                assert f3 > 0
+
+            def test_b(f3):
+                assert f3 > 0
+
+            def test_counts():
+                assert counts == {"root": 1, "f1": 2, "mid": 2, "f2": 4, "f3": 8}
+            """
+        )
+        result = pytester.runpytest()
+        assert result.ret == ExitCode.OK
+        result.assert_outcomes(passed=17)
+
+    def test_reorder_session_dependent_parametrized_fixtures_mixed_consumers(
+        self, pytester: Pytester
+    ) -> None:
+        """Session-scoped parametrized fixture setups are minimized when one
+        test uses both parent and dependent parametrized fixtures while another
+        uses only the parent (#4589).
+        """
+        pytester.makepyfile(
+            """
+            import pytest
+
+            counts = {"fix_a": 0, "fix_b": 0}
+
+            @pytest.fixture(scope="session", params=["a", "aa", "aaa"])
+            def fix_a(request):
+                counts["fix_a"] += 1
+                return request.param
+
+            @pytest.fixture(scope="session", params=["b", "bb", "bbb"])
+            def fix_b(fix_a, request):
+                counts["fix_b"] += 1
+                return request.param
+
+            def test_1(fix_a, fix_b):
+                assert fix_a != fix_b
+
+            def test_2(fix_a):
+                assert fix_a in ("a", "aa", "aaa")
+
+            def test_counts():
+                assert counts == {"fix_a": 3, "fix_b": 9}
+            """
+        )
+        plan = pytester.runpytest("--setup-plan")
+        assert plan.ret == ExitCode.OK
+        assert [line for line in plan.stdout.lines if "SETUP    S fix_a" in line] == [
+            "SETUP    S fix_a['a']",
+            "SETUP    S fix_a['aa']",
+            "SETUP    S fix_a['aaa']",
+        ]
+        result = pytester.runpytest()
+        assert result.ret == ExitCode.OK
+        result.assert_outcomes(passed=13)
+
+    def test_get_param_argkeys_custom_item_without_fixtureinfo(
+        self, pytester: Pytester
+    ) -> None:
+        """Custom Item subclasses carrying a callspec without _fixtureinfo
+        still produce ParamArgKeys cleanly.
+        """
+        from _pytest.fixtures import get_param_argkeys
+        from _pytest.python import CallSpec
+        from _pytest.scope import Scope
+
+        class CustomItem(pytest.Item):
+            def runtest(self) -> None:
+                pass
+
+        session = pytester.parseconfigure()
+        root = pytest.Session.from_config(session)
+        item = CustomItem.from_parent(root, name="custom")
+        item.callspec = CallSpec(  # type: ignore[attr-defined]
+            params={"a": 1, "b": 2},
+            indices={"a": 0, "b": 0},
+            _arg2scope={"a": Scope.Module, "b": Scope.Module},
+            _idlist=["1", "2"],
+            marks=[],
+        )
+        keys = list(get_param_argkeys(item, Scope.Module))
+        assert [k.argname for k in keys] == ["a", "b"]
+        assert all(k.dep_params == () for k in keys)
+
     def test_multiple_packages(self, pytester: Pytester) -> None:
         """Complex test involving multiple package fixtures. Make sure teardowns
         are executed in order.
