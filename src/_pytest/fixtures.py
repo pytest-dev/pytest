@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from collections.abc import MutableMapping
 from collections.abc import Sequence
 from collections.abc import Set as AbstractSet
+import contextlib
 import dataclasses
 import functools
 import inspect
@@ -695,6 +696,25 @@ class FixtureRequest(abc.ABC):
         """Add finalizer/teardown function to be called without arguments after
         the last test within the requesting test context finished execution."""
         raise NotImplementedError()
+
+    @functools.cached_property
+    def exit_stack(self) -> contextlib.ExitStack:
+        """An :class:`contextlib.ExitStack` owned by this request.
+
+        For a fixture, it is closed when the fixture is torn down, after the
+        code following ``yield``; for a test, when the test is torn down.
+        Each request gets its own stack, so ``pop_all()`` only moves
+        callbacks this request added.
+
+        The stack is registered with :meth:`addfinalizer` on first access,
+        so it closes in LIFO order relative to finalizers added before or
+        after that access.
+
+        .. versionadded:: 10.0
+        """
+        stack = contextlib.ExitStack()
+        self.addfinalizer(stack.close)
+        return stack
 
     def applymarker(self, marker: str | MarkDecorator) -> None:
         """Apply a marker to the test(s) this fixture is running for.

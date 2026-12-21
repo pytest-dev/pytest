@@ -6554,3 +6554,62 @@ def test_classmethod_above_fixture_warning_inherited(pytester: Pytester) -> None
     )
     result.stdout.fnmatch_lines(["*fixture 'fixt' not found*"])
     result.assert_outcomes(errors=1)
+
+
+def test_request_exit_stack(pytester: Pytester) -> None:
+    """Each request owns an ExitStack closed at its teardown (#5592)."""
+    pytester.makepyfile(
+        """
+        import contextlib
+        import pytest
+
+        log = []
+
+        @contextlib.contextmanager
+        def res(name):
+            log.append(f"enter {name}")
+            yield name
+            log.append(f"exit {name}")
+            print(f"exit {name}")
+
+        @pytest.fixture(scope="module")
+        def mod(request):
+            request.exit_stack.enter_context(res("mod"))
+            yield
+            print("mod after yield")
+
+        @pytest.fixture(params=[1, 2])
+        def par(request, mod):
+            return request.exit_stack.enter_context(res(f"par{request.param}"))
+
+        @pytest.fixture
+        def popper(request):
+            request.exit_stack.enter_context(res("popped"))
+            # Only moves this request's own callbacks.
+            request.addfinalizer(request.exit_stack.pop_all().close)
+
+        def test_par(par, popper, request):
+            request.exit_stack.enter_context(res("test"))
+
+        def test_check():
+            assert log == [
+                "enter mod",
+                *(
+                    f"{x} {n}"
+                    for p in (1, 2)
+                    for x, n in [
+                        ("enter", f"par{p}"),
+                        ("enter", "popped"),
+                        ("enter", "test"),
+                        ("exit", "test"),
+                        ("exit", "popped"),
+                        ("exit", f"par{p}"),
+                    ]
+                ),
+            ]
+        """
+    )
+    result = pytester.runpytest("-s")
+    result.assert_outcomes(passed=3)
+    # The stack closes after the code following yield.
+    result.stdout.fnmatch_lines(["*mod after yield", "exit mod"])
