@@ -1,0 +1,1 @@
+At ``-vv``, the warnings summary now shows the stack each warning was issued from.

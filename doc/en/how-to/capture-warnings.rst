@@ -248,6 +248,33 @@ The threshold can also be set in the configuration file using :confval:`max_warn
     regardless of the warning count. ``MAX_WARNINGS_ERROR`` is only reported when all tests pass
     but the warning threshold is exceeded.
 
+.. _warnings-traceback:
+
+Showing where warnings come from
+--------------------------------
+
+.. versionadded:: 10.0
+
+A warning's location only names the frame chosen by its ``stacklevel``. With ``-vv``, the warnings summary
+also shows the stack each warning was issued from, starting at the test, fixture or module that led to it:
+
+.. code-block:: pytest
+
+    $ pytest -vv
+    ...
+    test_show_warnings.py::test_one
+      test_show_warnings.py:5: DeprecationWarning: old api
+        lib()
+      Issued from:
+        File "test_show_warnings.py", line 12, in test_one
+          helper()
+        File "test_show_warnings.py", line 5, in helper
+          lib()
+        File "test_show_warnings.py", line 2, in lib
+          warnings.warn("old api", DeprecationWarning, stacklevel=2)
+
+Warnings with the same message but different stacks are listed separately.
+
 Disabling warnings summary
 --------------------------
 

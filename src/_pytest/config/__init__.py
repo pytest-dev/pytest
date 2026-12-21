@@ -17,6 +17,7 @@ import contextlib
 import copy
 import dataclasses
 import enum
+import functools
 from functools import lru_cache
 import glob
 import importlib
@@ -1362,6 +1363,14 @@ class Config:
             # warnings.filterwarnings("error", category=pytest.PytestRemovedIn10Warning)
 
             apply_warning_filters(config_filters, cmdline_filters)
+            # At -vv, also record where each warning was issued from (#3559).
+            if (
+                log is not None
+                and getattr(self.known_args_namespace, "verbose", 0) >= 2
+            ):
+                from _pytest.warnings import record_warning_with_stack
+
+                warnings.showwarning = functools.partial(record_warning_with_stack, log)
             yield log
 
     @contextlib.contextmanager
