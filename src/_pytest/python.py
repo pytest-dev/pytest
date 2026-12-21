@@ -562,10 +562,12 @@ def importtestmodule(
             else exc_info.exconly()
         )
         formatted_tb = str(exc_repr)
-        conflict = find_conflicting_parent_package(
-            path,
-            consider_namespace_packages=config.getini("consider_namespace_packages"),
-        )
+        conflict = None
+        if config.getoption("importmode") != "importlib":
+            conflict = find_conflicting_parent_package(
+                path,
+                consider_namespace_packages=config.getini("consider_namespace_packages"),
+            )
         if conflict is not None:
             pkg_name, existing_dir, expected_dir = conflict
             hint = (

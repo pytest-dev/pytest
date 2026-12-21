@@ -128,13 +128,45 @@ class TestModule:
     def test_missing_third_party_import_keeps_old_hint(
         self, pytester: Pytester
     ) -> None:
-        pytester.makepyfile(
-            test_missing="import nonexistent_third_party_pkg_xyz\ndef test_a(): pass\n"
+        pkg = pytester.mkdir("pkg")
+        pkg.joinpath("__init__.py").touch()
+        pkg.joinpath("test_missing.py").write_text(
+            "import nonexistent_third_party_pkg_xyz\ndef test_a(): pass\n",
+            encoding="utf-8",
         )
         result = pytester.runpytest()
         result.stdout.fnmatch_lines(
             [
                 "ImportError while importing test module*test_missing.py*",
+                "Hint: make sure your test modules/packages have valid Python names.",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*parent package*")
+
+    def test_importlib_mode_skips_parent_package_hint(
+        self, pytester: Pytester
+    ) -> None:
+        a = pytester.mkdir("a")
+        a_tests = a / "tests"
+        a_tests.mkdir()
+        a_tests.joinpath("__init__.py").touch()
+        a_tests.joinpath("test_a.py").write_text(
+            "def test_a(): pass\n", encoding="utf-8"
+        )
+
+        b = pytester.mkdir("b")
+        b_tests = b / "tests"
+        b_tests.mkdir()
+        b_tests.joinpath("__init__.py").touch()
+        b_tests.joinpath("test_b.py").write_text(
+            "import nonexistent_third_party_pkg_xyz\ndef test_b(): pass\n",
+            encoding="utf-8",
+        )
+
+        result = pytester.runpytest("--import-mode=importlib")
+        result.stdout.fnmatch_lines(
+            [
+                "ImportError while importing test module*test_b.py*",
                 "Hint: make sure your test modules/packages have valid Python names.",
             ]
         )
