@@ -1,2 +1,3 @@
 Fixtures with ``scope="package"`` defined in a test module inside a package now receive the enclosing :class:`pytest.Package` as ``request.node``.
-Package-scoped fixtures are finalized after the last test in their package, even when tests from other packages run in between.
+In the default test loop, package-scoped fixtures are finalized after the last selected test in their package, even when tests from other packages run in between.
+The package's ``__init__.py`` hooks ``setup_module`` and ``teardown_module`` run once in this case, even if no package-scoped fixture is used.

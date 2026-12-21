@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import bdb
 from collections.abc import Callable
+from collections.abc import Sequence
 import dataclasses
 import os
 import sys
@@ -469,9 +470,9 @@ class SetupState:
         <Module mod2>
             <Function item2>
 
-    The SetupState maintains a stack. A package with a package-scoped
-    fixture can stay active across visits to other branches of the tree.
-    Its finalizers run on the last visit, or when the session stops.
+    The SetupState maintains a stack. In the default runtest loop, packages
+    stay active across visits to other branches of the tree. Their finalizers
+    run after their last selected item, or when the session stops.
 
     The stack starts out empty:
 
@@ -537,30 +538,21 @@ class SetupState:
             ],
         ] = {}
 
-        # Only the default runtest loop supplies an index in session.items.
-        self.item_index: int | None = None
-        self._last_package_item: dict[Node, int] | None = None
-        self._keep_until: dict[Node, int] = {}
+        # Custom runtest loops supply their own nextitem and may reorder tests.
+        self.item_index = 0
+        self._last_package_item: dict[Node, int] = {}
 
-    def retain_package(self, package: Node) -> None:
-        """Keep the package's setup and ordered finalizers across repeated visits."""
-        if self.item_index is None:
-            return
-        if self._last_package_item is None:
-            from _pytest.python import Package
+    def set_package_teardown_indices(self, items: Sequence[Item]) -> None:
+        """Record the last selected item in each package, including subpackages."""
+        from _pytest.python import Package
 
-            # Index the selected run order once, only if a package fixture is
-            # used. Include subpackages and tests that don't use the fixture.
-            self._last_package_item = {
-                parent: i
-                for i, item in enumerate(package.session.items)
-                for parent in item.iter_parents()
-                if isinstance(parent, Package)
-            }
-        # A fixture can use resources from an enclosing package's setup_module.
-        for parent in package.iter_parents():
-            if parent in self._last_package_item:
-                self._keep_until[parent] = self._last_package_item[parent]
+        # Package setup and teardown hooks also run without package fixtures.
+        self._last_package_item = {
+            parent: i
+            for i, item in enumerate(items)
+            for parent in item.iter_parents()
+            if isinstance(parent, Package)
+        }
 
     def is_node_active(self, node: Node) -> bool:
         """Check if a node is currently active in the stack -- set up and not
@@ -616,8 +608,7 @@ class SetupState:
                 continue
             if (
                 nextitem is not None
-                and self.item_index is not None
-                and self._keep_until.get(node, -1) > self.item_index
+                and self._last_package_item.get(node, -1) > self.item_index
             ):
                 continue
             finalizers, _ = self.stack.pop(node)

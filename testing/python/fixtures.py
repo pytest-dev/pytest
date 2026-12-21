@@ -2287,6 +2287,34 @@ class TestFixtureManagerParseFactories:
         ]
         assert result.stdout.lines == expected
 
+    def test_package_xunit_reentry(self, pytester: Pytester) -> None:
+        """Package hooks run once across visits even without package fixtures."""
+        pytester.makepyfile(
+            **{
+                "pkg/__init__.py": """
+                    def setup_module():
+                        print("open")
+
+                    def teardown_module():
+                        print("close")
+                """,
+                "pkg/test_first.py": "def test_first(): print('first')",
+                "test_between.py": "def test_between(): print('between')",
+                "pkg/test_last.py": "def test_last(): print('last')",
+                "test_after.py": "def test_after(): print('after')",
+            }
+        )
+        paths = (
+            "pkg/test_first.py",
+            "test_between.py",
+            "pkg/test_last.py",
+            "test_after.py",
+        )
+        result = pytester.runpytest("-s", "-p", "no:terminal", *paths)
+        assert result.ret == ExitCode.OK
+        expected = ["open", "first", "between", "last", "close", "after"]
+        assert result.stdout.lines == expected
+
     def test_package_fixture_reentry_stop(
         self, pytester: Pytester, capsys: pytest.CaptureFixture[str]
     ) -> None:
