@@ -262,6 +262,18 @@ the :option:`-p` command-line option:
 
     pytest_plugins = ("xdist",)
 
+Inside a package, entries starting with ``.`` are resolved relative to the package
+of the module that declares them, like a relative import. This is handy for plugins
+that ship their fixtures in sibling modules:
+
+.. code-block:: python
+
+    # myapp/testsupport/myplugin.py
+    pytest_plugins = [".fixtures", ".helpers"]
+
+A relative entry in a module that is not part of a package (such as a ``conftest.py``
+in a directory without ``__init__.py``) is a usage error.
+
 :globalvar:`pytest_plugins` are processed recursively, so note that in the example above
 if ``myapp.testsupport.myplugin`` also declares :globalvar:`pytest_plugins`, the contents
 of the variable will also be loaded as plugins, and so on.

@@ -22,6 +22,7 @@ import glob
 import importlib
 import importlib.machinery
 import importlib.metadata
+import importlib.util
 import inspect
 import json
 import os
@@ -914,7 +915,21 @@ class PytestPluginManager(PluginManager):
 
     def consider_module(self, mod: types.ModuleType) -> None:
         """:meta private:"""
-        self._import_plugin_specs(getattr(mod, "pytest_plugins", []))
+        specs = _get_plugin_specs_as_list(getattr(mod, "pytest_plugins", []))
+        if any(spec.startswith(".") for spec in specs):
+            package = getattr(mod, "__package__", None)
+            if not package:
+                raise UsageError(
+                    f"Relative pytest_plugins entries require {mod.__name__!r} "
+                    f"to be inside a package: {specs!r}"
+                )
+            specs = [
+                importlib.util.resolve_name(spec, package)
+                if spec.startswith(".")
+                else spec
+                for spec in specs
+            ]
+        self._import_plugin_specs(specs)
 
     def _import_plugin_specs(
         self, spec: types.ModuleType | str | Sequence[str] | None
