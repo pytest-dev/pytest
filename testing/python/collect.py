@@ -230,6 +230,39 @@ class TestClass:
         )
         result.assert_outcomes(passed=3, warnings=1)
 
+    def test_class_with_init_ignores_instance_hooks(self, pytester: Pytester) -> None:
+        """An instance method pytest_generate_tests of a class with __init__
+        is not called, and a parametrized instance method is named once in
+        the warning (#2904)."""
+        pytester.makepyfile(
+            """
+            import pytest
+
+            class TestStack:
+                def __init__(self):
+                    pass
+
+                def pytest_generate_tests(self, metafunc):
+                    raise AssertionError("must not be called")
+
+                @staticmethod
+                def test_static():
+                    pass
+
+                @pytest.mark.parametrize("x", [1, 2])
+                def test_method(self, x):
+                    pass
+            """
+        )
+        result = pytester.runpytest("-W", "default::pytest.PytestCollectionWarning")
+        result.stdout.fnmatch_lines(
+            [
+                "*cannot collect test methods test_method of test class "
+                "'TestStack' because it has a __init__ constructor*",
+            ]
+        )
+        result.assert_outcomes(passed=1, warnings=1)
+
     def test_class_with_init_select_classmethod(self, pytester: Pytester) -> None:
         """A class method of a class with __init__ can be selected by node id,
         and class-level pytest_generate_tests works (#2904)."""

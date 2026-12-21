@@ -882,8 +882,7 @@ class Class(PyCollector):
             if isinstance(item, Function) and not _is_static_or_classmethod(
                 self.obj, item.originalname
             ):
-                if item.originalname not in skipped:
-                    skipped.append(item.originalname)
+                skipped.append(item.originalname)
             else:
                 items.append(item)
         if not items:
@@ -896,7 +895,8 @@ class Class(PyCollector):
         elif skipped:
             self.warn(
                 PytestCollectionWarning(
-                    f"cannot collect test methods {', '.join(skipped)} of test class "
+                    f"cannot collect test methods {', '.join(dict.fromkeys(skipped))} "
+                    f"of test class "
                     f"{self.obj.__name__!r} because it has a {constructor} constructor, "
                     f"only static and class methods are collected "
                     f"(from: {self.parent.nodeid})"
@@ -986,10 +986,7 @@ class Class(PyCollector):
 
 
 def _is_static_or_classmethod(cls: type, name: str) -> bool:
-    try:
-        attr = inspect.getattr_static(cls, name)
-    except AttributeError:
-        return False
+    attr = inspect.getattr_static(cls, name, None)
     return isinstance(attr, staticmethod | classmethod)
 
 
