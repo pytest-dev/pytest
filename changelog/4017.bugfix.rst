@@ -1,0 +1,1 @@
+Fixture names added to ``metafunc.fixturenames`` in ``pytest_generate_tests`` are no longer dropped for parametrized tests.

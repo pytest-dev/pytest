@@ -478,7 +478,7 @@ class FuncFixtureInfo:
     # sequence is ordered from furthest to closes to the item.
     name2fixturedefs: dict[str, Sequence[FixtureDef[Any]]]
 
-    def prune_dependency_tree(self) -> None:
+    def prune_dependency_tree(self, extra: Sequence[str] = ()) -> None:
         """Recompute names_closure from initialnames and name2fixturedefs.
 
         Can only reduce names_closure, which means that the new closure will
@@ -491,7 +491,7 @@ class FuncFixtureInfo:
         """
         closure = set(
             traverse_fixture_closure(
-                self.initialnames,
+                (*self.initialnames, *extra),
                 getfixturedefs=self.name2fixturedefs.get,
             )
         )

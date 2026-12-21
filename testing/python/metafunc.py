@@ -1283,6 +1283,32 @@ class TestMetafunc:
 
 
 class TestMetafuncFunctional:
+    def test_generate_tests_added_fixture_kept_for_parametrized(
+        self, pytester: Pytester
+    ) -> None:
+        """Fixtures added to metafunc.fixturenames survive pruning (#4017)."""
+        pytester.makepyfile(
+            """
+            import pytest
+
+            def pytest_generate_tests(metafunc):
+                metafunc.fixturenames.insert(0, "should_skip")
+
+            @pytest.fixture
+            def should_skip():
+                pytest.skip("skipped by added fixture")
+
+            def test_plain():
+                pass
+
+            @pytest.mark.parametrize("x", [1, 2])
+            def test_param(x):
+                pass
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(skipped=3)
+
     def test_attributes(self, pytester: Pytester) -> None:
         p = pytester.makepyfile(
             """

@@ -499,6 +499,7 @@ class PyCollector(PyobjMixin, nodes.Collector, abc.ABC):
             methods.append(module.pytest_generate_tests)
         if cls is not None and hasattr(cls, "pytest_generate_tests"):
             methods.append(cls().pytest_generate_tests)
+        names_before = set(fixtureinfo.names_closure)
         self.ihook.pytest_generate_tests.call_extra(methods, dict(metafunc=metafunc))
 
         if not metafunc._calls:
@@ -510,7 +511,9 @@ class PyCollector(PyobjMixin, nodes.Collector, abc.ABC):
             # we update what the function really needs a.k.a its fixture closure. Note that
             # direct parametrizations using `@pytest.mark.parametrize` have already been considered
             # into making the closure using `ignore_args` arg to `getfixtureclosure`.
-            fixtureinfo.prune_dependency_tree()
+            fixtureinfo.prune_dependency_tree(
+                extra=[n for n in fixtureinfo.names_closure if n not in names_before]
+            )
 
             for callspec in metafunc._calls:
                 subname = f"{name}[{callspec.id}]" if callspec._idlist else name
