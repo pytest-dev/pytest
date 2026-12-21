@@ -14,6 +14,40 @@ Deprecated Features
 Below is a complete list of all pytest features which are considered deprecated. Using those features will issue
 :class:`~pytest.PytestWarning` or subclasses, which can be filtered using :ref:`standard warning filters <warnings>`.
 
+.. _setup-cfg-config:
+
+Configuring pytest in ``setup.cfg``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. deprecated:: 10.0
+
+Reading pytest configuration from the ``[tool:pytest]`` section of ``setup.cfg``
+(or any other ``.cfg`` file passed with ``-c``) is deprecated, and will be
+removed in pytest 11.
+
+pytest parses ``.cfg`` files with its own ini parser, while setuptools and other
+tools reading the same file use :mod:`configparser`. The two disagree on things
+such as ``%`` interpolation and indented lines, which leads to confusing
+errors (:issue:`3062`, :issue:`8923`).
+
+Move the options to ``pytest.toml``, the ``[tool.pytest]`` table of
+``pyproject.toml``, or ``pytest.ini``:
+
+.. code-block:: ini
+
+    # setup.cfg (deprecated)
+    [tool:pytest]
+    addopts = -ra
+    testpaths = tests
+
+.. code-block:: toml
+
+    # pytest.toml
+    [pytest]
+    addopts = ["-ra"]
+    testpaths = ["tests"]
+
+
 .. _toml-numeric-strings:
 
 Numeric strings for integer options in TOML

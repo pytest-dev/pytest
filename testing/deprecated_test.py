@@ -414,3 +414,36 @@ def test_terminal_write_line_bytes_deprecated(pytester: Pytester) -> None:
         reporter.write_line(b"hello")
 
     assert "hello" in output.getvalue()
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_setup_cfg_config_deprecated(pytester: Pytester, explicit: bool) -> None:
+    name = "custom.cfg" if explicit else "setup.cfg"
+    pytester.makefile(".cfg", **{name[:-4]: "[tool:pytest]\naddopts = -ra\n"})
+    pytester.makepyfile("def test_pass(): pass")
+    args = ["-c", name] if explicit else []
+    result = pytester.runpytest(*args)
+    result.assert_outcomes(passed=1, warnings=1)
+    result.stdout.fnmatch_lines(
+        [
+            f"*PytestRemovedIn11Warning: Configuring pytest in {name} via [[]tool:pytest[]]*"
+        ]
+    )
+
+
+def test_setup_cfg_config_deprecation_can_be_filtered(pytester: Pytester) -> None:
+    pytester.makefile(
+        ".cfg",
+        setup="[tool:pytest]\n"
+        "filterwarnings = ignore::pytest.PytestRemovedIn11Warning\n",
+    )
+    pytester.makepyfile("def test_pass(): pass")
+    result = pytester.runpytest()
+    result.assert_outcomes(passed=1, warnings=0)
+
+
+def test_setup_cfg_without_pytest_section_not_deprecated(pytester: Pytester) -> None:
+    pytester.makefile(".cfg", setup="[flake8]\nmax-line-length = 88\n")
+    pytester.makepyfile("def test_pass(): pass")
+    result = pytester.runpytest()
+    result.assert_outcomes(passed=1, warnings=0)
