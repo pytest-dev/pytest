@@ -1,0 +1,1 @@
+An entry-point plugin that fails to load is now reported by its entry-point name instead of ``pytest11``, and a failing ``pytest_plugins`` import inside such a plugin is reported with its original exception instead of being wrapped again.

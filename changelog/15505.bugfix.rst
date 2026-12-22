@@ -1,0 +1,1 @@
+A plugin whose own ``importlib.metadata`` lookup fails during import is now reported as a plugin error (exit code 3) instead of a missing plugin (exit code 4).
