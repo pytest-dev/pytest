@@ -1,0 +1,1 @@
+Fixed required command-line options of plugins passed to :func:`pytest.main` being reported as missing although they were given, either on the command line or through ``addopts`` or :envvar:`PYTEST_ADDOPTS`.
