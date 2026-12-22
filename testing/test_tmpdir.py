@@ -409,7 +409,7 @@ class TestConfigTmpPath:
             """
             def test_pass(tmp_path, request):
                 # Closed after the base directory was cleaned up.
-                file = open(tmp_path / "a_open.txt", "w")
+                file = open(tmp_path / "a_open.txt", "w", encoding="utf-8")
                 request.config.add_cleanup(file.close)
                 read_only = tmp_path / "b_read_only.txt"
                 read_only.touch()
