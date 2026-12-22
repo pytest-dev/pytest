@@ -1,0 +1,1 @@
+Fixed a regression in pytest 8.4.0 where the ``excinfo`` of :func:`pytest.raises` was left unfilled when the exception had the expected type but did not satisfy ``match=``. The exception is available from ``excinfo.value`` again, and likewise when ``check=`` fails.
