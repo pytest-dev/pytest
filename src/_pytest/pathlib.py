@@ -104,8 +104,12 @@ def on_rm_rf_error(
     | tuple[type[BaseException], BaseException, types.TracebackType | None],
     *,
     start_path: Path,
+    ignore_errors: bool = False,
 ) -> bool:
     """Handle known read-only errors during rmtree.
+
+    With ``ignore_errors``, whatever cannot be removed is skipped without an
+    error or a warning.
 
     The returned value is used only by our own tests.
     """
@@ -120,9 +124,10 @@ def on_rm_rf_error(
         return False
 
     if not isinstance(exc, PermissionError):
-        warnings.warn(
-            PytestWarning(f"(rm_rf) error removing {path}\n{type(exc)}: {exc}")
-        )
+        if not ignore_errors:
+            warnings.warn(
+                PytestWarning(f"(rm_rf) error removing {path}\n{type(exc)}: {exc}")
+            )
         return False
 
     p = Path(path)
@@ -141,7 +146,7 @@ def on_rm_rf_error(
         if not (parent_changed or path_changed):
             return False
         if p.is_dir():
-            rm_rf(p)
+            rm_rf(p, ignore_errors=ignore_errors)
         else:
             try:
                 os.unlink(str(p))
@@ -150,11 +155,12 @@ def on_rm_rf_error(
         return True
 
     if func not in (os.rmdir, os.remove, os.unlink):
-        warnings.warn(
-            PytestWarning(
-                f"(rm_rf) unknown function {func} when removing {path}:\n{type(exc)}: {exc}"
+        if not ignore_errors:
+            warnings.warn(
+                PytestWarning(
+                    f"(rm_rf) unknown function {func} when removing {path}:\n{type(exc)}: {exc}"
+                )
             )
-        )
         return False
 
     # Chmod + retry.
@@ -163,12 +169,18 @@ def on_rm_rf_error(
     if p.is_file() or func is os.rmdir:
         for parent in p.parents:  # pragma: no branch
             _chmod_rwx(str(parent))
-            # Stop when we reach the original path passed to rm_rf.
-            if parent == start_path:
+            # Stop when we reach the original path passed to rm_rf, or its
+            # parent if removing that path itself failed.
+            if parent in (start_path, start_path.parent):
                 break
     _chmod_rwx(str(path))
 
-    func(path)
+    try:
+        func(path)
+    except OSError:
+        if not ignore_errors:
+            raise
+        return False
     return True
 
 
@@ -202,36 +214,24 @@ def get_extended_length_path_str(path: str) -> str:
     return long_path_prefix + path
 
 
-def rm_rf(path: Path, *, start_path: Path | None = None) -> None:
+def rm_rf(
+    path: Path, *, start_path: Path | None = None, ignore_errors: bool = False
+) -> None:
     """Remove the path contents recursively, even if some elements
     are read-only.
 
     Parent directories are made writable up to ``start_path``, which defaults
     to ``path``.
+
+    With ``ignore_errors``, elements that cannot be removed, such as a file
+    that is still open on Windows, are skipped without an error or a warning.
     """
-    path = ensure_extended_length_path(path)
-    onerror = partial(on_rm_rf_error, start_path=start_path or path)
-    if sys.version_info >= (3, 12):
-        shutil.rmtree(str(path), onexc=onerror)
-    else:
-        shutil.rmtree(str(path), onerror=onerror)
-
-
-def rm_rf_best_effort(path: Path) -> None:
-    """Remove the path contents recursively, even if some elements are
-    read-only, and skip whatever cannot be removed.
-
-    Unlike :func:`rm_rf`, this goes on after a failure, such as a file that is
-    still open on Windows, and neither raises nor warns about it.
-    """
-
-    def onerror(func: Callable[..., Any], failed_path: str, excinfo: Any) -> None:
-        with warnings.catch_warnings(), contextlib.suppress(OSError):
-            warnings.simplefilter("ignore", PytestWarning)
-            # Removing path itself may fail too, so let the handler stop at its
-            # parent instead of walking up to the filesystem root.
-            on_rm_rf_error(func, failed_path, excinfo, start_path=path.parent)
-
+    # Resolve only the parent, because on Windows resolving path itself would
+    # follow a link, and rmtree would then empty the directory it points to.
+    path = ensure_extended_length_path(path.parent) / path.name
+    onerror = partial(
+        on_rm_rf_error, start_path=start_path or path, ignore_errors=ignore_errors
+    )
     if sys.version_info >= (3, 12):
         shutil.rmtree(str(path), onexc=onerror)
     else:

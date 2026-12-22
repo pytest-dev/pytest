@@ -10,6 +10,7 @@ from pathlib import Path
 import shutil
 import stat
 import sys
+from typing import Any
 from typing import cast
 import uuid
 import warnings
@@ -1002,6 +1003,22 @@ class TestRmRf:
 
         assert not (tmp_path / "foo").exists()
 
+    def test_rm_rf_does_not_follow_link(self, tmp_path: Path) -> None:
+        target = tmp_path / "target"
+        target.mkdir()
+        (target / "foo.txt").touch()
+        link = tmp_path / "link"
+        if sys.platform == "win32":
+            import _winapi
+
+            _winapi.CreateJunction(str(target), str(link))
+        else:
+            link.symlink_to(target)
+
+        rm_rf(link, ignore_errors=True)
+
+        assert (target / "foo.txt").is_file()
+
     def test_on_rm_rf_error(self, tmp_path: Path) -> None:
         adir = tmp_path / "dir"
         adir.mkdir()
@@ -1202,6 +1219,71 @@ class TestRmRf:
         )
         assert str(parent) in chmod_paths
         assert not empty.exists()
+
+    def test_on_rm_rf_error_stops_at_parent_of_start_path(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
+        """Only the parent is made writable if removing start_path itself fails."""
+        root = tmp_path / "root"
+        root.mkdir()
+        chmod_paths: list[str] = []
+        monkeypatch.setattr(pathlib, "_chmod_rwx", chmod_paths.append)
+
+        assert on_rm_rf_error(os.rmdir, str(root), PermissionError(), start_path=root)
+
+        assert chmod_paths == [str(tmp_path), str(root)]
+        assert not root.exists()
+
+    def test_on_rm_rf_error_ignore_errors(self, tmp_path: Path) -> None:
+        """What cannot be removed is skipped without an error or a warning."""
+        adir = tmp_path / "dir"
+        adir.mkdir()
+        (adir / "foo.txt").touch()
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            for func, exc in (
+                (os.unlink, RuntimeError()),
+                (None, PermissionError()),
+                # Fails again, because the directory is not empty.
+                (os.rmdir, PermissionError()),
+            ):
+                assert not on_rm_rf_error(
+                    func, str(adir), exc, start_path=tmp_path, ignore_errors=True
+                )
+        assert adir.is_dir()
+
+    def test_on_rm_rf_error_ignore_errors_in_inaccessible_directory(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
+        """A file that cannot be removed does not keep the other files of a
+        directory that had to be made accessible first."""
+        adir = tmp_path / "dir"
+        adir.mkdir()
+        for name in ("a.txt", "b.txt", "c.txt"):
+            (adir / name).touch()
+        self.chmod_r(adir)
+        stuck: list[str] = []
+        unlink = os.unlink
+
+        def unlink_all_but_first(path: str, **kwargs: Any) -> None:
+            name = os.path.basename(path)
+            if not stuck:
+                stuck.append(name)
+            if name in stuck:
+                raise PermissionError(path)
+            unlink(path, **kwargs)
+
+        monkeypatch.setattr(os, "unlink", unlink_all_but_first)
+        on_rm_rf_error(
+            os.scandir,
+            str(adir),
+            PermissionError(),
+            start_path=tmp_path,
+            ignore_errors=True,
+        )
+
+        assert [p.name for p in adir.iterdir()] == stuck
 
 
 def attempt_symlink_to(path, to_path):
