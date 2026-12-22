@@ -13,6 +13,7 @@ import operator
 from operator import eq
 from operator import ne
 import re
+from unittest.mock import ANY
 
 from _pytest.approx import _recursive_sequence_map
 from _pytest.approx import ApproxScalar
@@ -697,6 +698,9 @@ class TestApprox:
         assert False != approx(0)  # noqa: E712
         assert True != approx(1.0 + 1e-9)  # noqa: E712
         assert False != approx(1e-9)  # noqa: E712
+        assert True == approx(ANY)  # noqa: E712
+        assert False == approx(ANY)  # noqa: E712
+        assert {"a": True} == approx({"a": ANY})
 
     def test_expecting_bool_numpy(self) -> None:
         """Check approx comparing with numpy.bool (#13047)."""
