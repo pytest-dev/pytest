@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import bdb
 from collections.abc import Callable
+from collections.abc import Collection
 from collections.abc import Generator
 from collections.abc import Iterable
 from collections.abc import Sequence
@@ -32,11 +33,13 @@ from _pytest.compat import safe_getattr
 from _pytest.config import Config
 from _pytest.config.argparsing import Parser
 from _pytest.fixtures import fixture
+from _pytest.fixtures import FixtureFunctionDefinition
 from _pytest.fixtures import TopRequest
 from _pytest.nodes import Collector
 from _pytest.nodes import Item
 from _pytest.outcomes import OutcomeException
 from _pytest.outcomes import skip
+from _pytest.pathlib import bestrelpath
 from _pytest.pathlib import fnmatch_ex
 from _pytest.python import Module
 from _pytest.warning_types import PytestWarning
@@ -296,9 +299,14 @@ class DoctestItem(Item):
         _check_all_skipped(self.dtest)
         self._disable_output_capturing_for_darwin()
         failures: list[doctest.DocTestFailure] = []
-        # Type ignored because we change the type of `out` from what
-        # doctest expects.
-        self.runner.run(self.dtest, out=failures)  # type: ignore[arg-type]
+        optionflags = self.runner.optionflags
+        try:
+            # Type ignored because we change the type of `out` from what
+            # doctest expects.
+            self.runner.run(self.dtest, out=failures)  # type: ignore[arg-type]
+        finally:
+            # Our runner can raise before doctest restores its option flags.
+            self.runner.optionflags = optionflags
         if failures:
             raise MultipleDoctestFailures(failures)
 
@@ -497,6 +505,19 @@ def _patch_unwrap_mock_aware() -> Generator[None]:
         inspect.unwrap = real_unwrap
 
 
+def _shadowed_namespace_dir(
+    path: Path, module_name: str, roots: Collection[Path]
+) -> Path | None:
+    parent = path.parent
+    if not (module_name.isidentifier() and module_name == path.stem == parent.name):
+        return None
+    if parent in roots or parent.parent not in roots:
+        return None
+    if (parent / "__init__.py").is_file():
+        return None
+    return parent
+
+
 class DoctestModule(Module):
     def collect(self) -> Iterable[DoctestItem]:
         import doctest
@@ -522,6 +543,17 @@ class DoctestModule(Module):
 
                     if hasattr(obj, "__wrapped__"):
                         # Get the main obj in case of it being wrapped
+                        obj = inspect.unwrap(obj)
+
+                    # Type ignored because this is a private function.
+                    return super()._find_lineno(  # type:ignore[misc]
+                        obj,
+                        source_lines,
+                    )
+            elif py_ver_info_minor == (3, 12):
+
+                def _find_lineno(self, obj, source_lines):
+                    if isinstance(obj, FixtureFunctionDefinition):
                         obj = inspect.unwrap(obj)
 
                     # Type ignored because this is a private function.
@@ -565,7 +597,27 @@ class DoctestModule(Module):
             continue_on_failure=_get_continue_on_failure(self.config),
         )
 
-        for test in finder.find(module, module.__name__):
+        tests = finder.find(module, module.__name__)
+        if any(t.examples for t in tests):
+            root = self.config.rootpath
+            roots = {root, *self.config.getini("pythonpath")}
+            shadowed = _shadowed_namespace_dir(self.path, module.__name__, roots)
+            if shadowed is not None:
+                rel_file = bestrelpath(root, self.path)
+                rel_dir = bestrelpath(root, shadowed)
+                rel_parent = bestrelpath(root, shadowed.parent)
+                self.warn(
+                    PytestWarning(
+                        f"Collecting doctests from {rel_file} imported "
+                        f"{module.__name__!r} as a top-level module, which can "
+                        f"shadow namespace directory {rel_dir}. Add an "
+                        f"__init__.py file, switch to --import-mode=importlib, "
+                        f"or set consider_namespace_packages = true with "
+                        f"pythonpath = {rel_parent}."
+                    )
+                )
+
+        for test in tests:
             if test.examples:  # skip empty doctests
                 yield DoctestItem.from_parent(
                     self, name=test.name, runner=runner, dtest=test

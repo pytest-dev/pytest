@@ -150,7 +150,7 @@ def test_unicode(pytester: Pytester) -> None:
     )
 
 
-@pytest.mark.skip("issue #13485")
+@pytest.mark.skip("see issue #13485")
 def test_works_with_filterwarnings(pytester: Pytester) -> None:
     """Ensure our warnings capture does not mess with pre-installed filters (#2430)."""
     pytester.makepyfile(
@@ -423,6 +423,98 @@ def test_option_precedence_mark(pytester: Pytester) -> None:
     )
     result = pytester.runpytest("-W", "ignore")
     result.stdout.fnmatch_lines(["* 1 failed in*"])
+
+
+def test_filterwarnings_subclass_mark_beats_base_class(pytester: Pytester) -> None:
+    """Closest-first marker lookup must not hand precedence to the base class.
+
+    The filter applied last wins, so ``filterwarnings`` keeps applying the MRO
+    base-first, as it did before #14329.
+    """
+    pytester.makepyfile(
+        """
+        import pytest, warnings
+
+        @pytest.mark.filterwarnings("error")
+        class TestBase:
+            pass
+
+        @pytest.mark.filterwarnings("ignore")
+        class TestChild(TestBase):
+            def test_it(self):
+                warnings.warn(UserWarning("boom"))
+        """
+    )
+    result = pytester.runpytest()
+    result.assert_outcomes(passed=1)
+
+
+def test_filterwarnings_closest_mark_wins(pytester: Pytester) -> None:
+    """A ``filterwarnings`` mark on a closer node beats one on a farther node:
+    parametrization over function over class over module (#10406).
+
+    The filter applied last wins, so marks used to be applied the wrong way
+    round, and the farthest mark won -- except where a Function stored its
+    parametrization marks after its decorator marks and the two inversions
+    cancelled out.
+    """
+    pytester.makepyfile(
+        """
+        import pytest, warnings
+
+        pytestmark = pytest.mark.filterwarnings("error")
+
+        def warn():
+            warnings.warn(UserWarning("boom"))
+
+        @pytest.mark.filterwarnings("ignore")
+        def test_function_beats_module():
+            warn()
+
+        @pytest.mark.filterwarnings("error")
+        class TestClassError:
+            @pytest.mark.filterwarnings("ignore")
+            def test_method_beats_class(self):
+                warn()
+
+            @pytest.mark.parametrize(
+                "_", [pytest.param(None, marks=pytest.mark.filterwarnings("ignore"))]
+            )
+            def test_param_beats_class(self, _):
+                warn()
+
+        @pytest.mark.filterwarnings("error")
+        @pytest.mark.parametrize(
+            "_", [pytest.param(None, marks=pytest.mark.filterwarnings("ignore"))]
+        )
+        def test_param_beats_function_decorated_above(_):
+            warn()
+
+        @pytest.mark.parametrize(
+            "_", [pytest.param(None, marks=pytest.mark.filterwarnings("ignore"))]
+        )
+        @pytest.mark.filterwarnings("error")
+        def test_param_beats_function_decorated_below(_):
+            warn()
+
+        @pytest.mark.filterwarnings("ignore")
+        class TestBase:
+            pass
+
+        @pytest.mark.filterwarnings("error")
+        class TestChild(TestBase):
+            def test_subclass_beats_base(self):
+                with pytest.raises(UserWarning):
+                    warn()
+
+        @pytest.mark.filterwarnings("ignore:boom")
+        @pytest.mark.filterwarnings("error")
+        def test_same_node_upper_decorator_still_wins():
+            warn()
+        """
+    )
+    result = pytester.runpytest()
+    result.assert_outcomes(passed=7)
 
 
 def test_accept_unknown_category(pytester: Pytester) -> None:
@@ -700,6 +792,112 @@ def test_pytest_configure_warning(pytester: Pytester, recwarn) -> None:
     assert str(warning.message) == "from pytest_configure"
 
 
+@pytest.mark.parametrize("tryfirst", [True, False])
+def test_pytest_configure_warning_filter(pytester: Pytester, tryfirst: bool) -> None:
+    """Issue 10128.
+
+    Parametrize over ``tryfirst`` to guard against hooks that run early
+    from avoiding the filterwarnings configuration.
+    """
+    pytester.makeini(
+        """
+        [pytest]
+        filterwarnings =
+            ignore::UserWarning
+        """
+    )
+    pytester.makeconftest(
+        f"""
+        import warnings
+        import pytest
+
+        @pytest.hookimpl(tryfirst={tryfirst})
+        def pytest_configure():
+            warnings.warn("from pytest_configure", UserWarning)
+        """
+    )
+    pytester.makepyfile("def test_it(): pass")
+
+    result = pytester.runpytest_subprocess()
+
+    result.assert_outcomes(passed=1)
+    result.stdout.no_fnmatch_line("*from pytest_configure*")
+    result.stderr.no_fnmatch_line("*from pytest_configure*")
+
+
+class TestPluginImportWarning:
+    """filterwarnings apply to warnings emitted whilst importing plugins.
+
+    Issue #12697.
+    """
+
+    @staticmethod
+    def _make_plugin_with_import_warning(pytester: Pytester) -> None:
+        pytester.makepyfile(
+            warning_plugin="""
+                import warnings
+                warnings.warn("from plugin import", DeprecationWarning)
+            """,
+            test_it="def test_it(): pass",
+        )
+
+    def test_plugin_import_warning(self, pytester: Pytester) -> None:
+        self._make_plugin_with_import_warning(pytester)
+        pytester.plugins = ["warning_plugin"]
+
+        result = pytester.runpytest_subprocess()
+
+        result.assert_outcomes(passed=1, warnings=1)
+        result.stdout.fnmatch_lines("*DeprecationWarning: from plugin import")
+
+    def test_plugin_import_warning_without_warnings_plugin(
+        self,
+        pytester: Pytester,
+    ) -> None:
+        pytester.makeini(
+            """
+            [pytest]
+            filterwarnings =
+                error::DeprecationWarning
+            """
+        )
+        self._make_plugin_with_import_warning(pytester)
+        pytester.plugins = ["warning_plugin"]
+
+        result = pytester.runpytest_subprocess("-p", "no:warnings")
+
+        result.assert_outcomes(passed=1)
+        result.stdout.no_fnmatch_line("*from plugin import*")
+        result.stderr.no_fnmatch_line("*from plugin import*")
+
+    def test_plugin_import_warning_with_warnings_plugin_reenabled(
+        self,
+        pytester: Pytester,
+    ) -> None:
+        self._make_plugin_with_import_warning(pytester)
+        pytester.syspathinsert()
+
+        result = pytester.runpytest(
+            "-p", "warning_plugin", "-p", "no:warnings", "-p", "warnings"
+        )
+
+        result.assert_outcomes(passed=1)
+        result.stdout.fnmatch_lines("*DeprecationWarning: from plugin import")
+
+    def test_plugin_import_warning_from_pytest_plugins(
+        self,
+        pytester: Pytester,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        self._make_plugin_with_import_warning(pytester)
+        monkeypatch.setenv("PYTEST_PLUGINS", "warning_plugin")
+
+        result = pytester.runpytest_subprocess()
+
+        result.assert_outcomes(passed=1, warnings=1)
+        result.stdout.fnmatch_lines("*DeprecationWarning: from plugin import")
+
+
 class TestStackLevel:
     @pytest.fixture
     def capwarn(self, pytester: Pytester):
@@ -958,6 +1156,40 @@ class TestMaxWarnings:
         pytester.makepyfile(self.PYFILE)
         result = pytester.runpytest()
         assert result.ret == ExitCode.MAX_WARNINGS_ERROR
+
+    @pytest.mark.filterwarnings("default::UserWarning")
+    @pytest.mark.parametrize("value", ["1", '"1"'])
+    def test_max_warnings_toml_option(self, pytester: Pytester, value: str) -> None:
+        """max_warnings can be set via TOML configuration.
+
+        Supports both int and str (for backward compat).
+        """
+        pytester.maketoml(
+            f"""
+            [pytest]
+            max_warnings = {value}
+            """
+        )
+        pytester.makepyfile(self.PYFILE)
+        result = pytester.runpytest()
+        assert result.ret == ExitCode.MAX_WARNINGS_ERROR
+
+    @pytest.mark.parametrize(
+        "file, value", [("ini", "abc"), ("toml", '"abc"')], ids=["ini", "toml"]
+    )
+    def test_max_warnings_invalid(
+        self, pytester: Pytester, file: str, value: str
+    ) -> None:
+        """An invalid max_warnings is a usage error, not a ValueError after the run."""
+        make = pytester.makeini if file == "ini" else pytester.maketoml
+        make(f"[pytest]\nmax_warnings = {value}\n")
+        pytester.makepyfile(self.PYFILE)
+        result = pytester.runpytest()
+        assert result.ret == ExitCode.USAGE_ERROR
+        result.stderr.fnmatch_lines(
+            ["*config option 'max_warnings' expects an int, got 'abc'"]
+        )
+        result.stdout.no_fnmatch_line("*ValueError*")
 
     @pytest.mark.filterwarnings("default::UserWarning")
     def test_max_warnings_with_test_failure(self, pytester: Pytester) -> None:

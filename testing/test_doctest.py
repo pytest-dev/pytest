@@ -12,6 +12,7 @@ from _pytest.doctest import _is_main_py
 from _pytest.doctest import _is_mocked
 from _pytest.doctest import _is_setup_py
 from _pytest.doctest import _patch_unwrap_mock_aware
+from _pytest.doctest import _shadowed_namespace_dir
 from _pytest.doctest import DoctestItem
 from _pytest.doctest import DoctestModule
 from _pytest.doctest import DoctestTextfile
@@ -140,6 +141,85 @@ class TestDoctests:
         pytester.syspathinsert(pytester.path / "src")
         reprec = pytester.inline_run("--doctest-modules", "--import-mode=importlib")
         reprec.assertoutcome(passed=1)
+
+    @pytest.mark.filterwarnings("default")
+    @pytest.mark.parametrize(
+        ("import_mode", "ini", "relpath", "expected_parent"),
+        [
+            ("prepend", "", "alpha/alpha.py", "."),
+            ("append", "[pytest]\npythonpath = src\n", "src/beta/beta.py", "src"),
+        ],
+    )
+    def test_doctest_namespace_shadow_warning_warns(
+        self,
+        pytester: Pytester,
+        import_mode: str,
+        ini: str,
+        relpath: str,
+        expected_parent: str,
+    ) -> None:
+        if ini:
+            pytester.makeini(ini)
+        pytester.makepyfile(**{relpath: '""">>> pass"""'})
+        result = pytester.runpytest(
+            "--doctest-modules", f"--import-mode={import_mode}", "-v"
+        )
+        path = Path(relpath)
+        result.assert_outcomes(passed=1, warnings=1)
+        result.stdout.fnmatch_lines(
+            [
+                f"*{relpath}::{path.stem} PASSED*",
+                f"*PytestWarning: Collecting doctests from {path} imported "
+                f"{path.stem!r} as a top-level module, which can shadow namespace "
+                f"directory {path.parent}. Add an __init__.py file, switch to "
+                f"--import-mode=importlib, or set consider_namespace_packages = true "
+                f"with pythonpath = {expected_parent}.*",
+            ]
+        )
+
+    @pytest.mark.filterwarnings("default")
+    def test_doctest_namespace_shadow_warning_once_per_module(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(
+            **{"multi/multi.py": "'>>> x = 1'\ndef f():\n    '>>> y = 2'\n"}
+        )
+        result = pytester.runpytest("--doctest-modules")
+        result.assert_outcomes(passed=2, warnings=1)
+
+    def test_doctest_namespace_shadow_warning_importlib_mode(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(**{"alpha/alpha.py": '""">>> pass"""'})
+        result = pytester.runpytest(
+            "alpha",
+            "--doctest-modules",
+            "--import-mode=importlib",
+            "-W",
+            "error::pytest.PytestWarning",
+        )
+        result.assert_outcomes(passed=1)
+
+    def test_doctest_namespace_shadow_warning_prose_only_docstring(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(**{"utils/utils.py": '"""No examples here."""\n'})
+        result = pytester.runpytest(
+            "--doctest-modules", "-W", "error::pytest.PytestWarning"
+        )
+        result.assert_outcomes(passed=0)
+
+    def test_doctest_namespace_shadow_warning_consider_namespace_packages(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makeini(
+            "[pytest]\nconsider_namespace_packages = true\npythonpath = .\n"
+        )
+        pytester.makepyfile(**{"alpha/alpha.py": '""">>> pass"""'})
+        result = pytester.runpytest(
+            "--doctest-modules", "-W", "error::pytest.PytestWarning"
+        )
+        result.assert_outcomes(passed=1)
 
     def test_new_pattern(self, pytester: Pytester):
         p = pytester.maketxtfile(
@@ -270,6 +350,35 @@ class TestDoctests:
                 "",
                 "*= 2 skipped, 1 xfailed in *",
             ]
+        )
+
+    @pytest.mark.parametrize("outcome", ["skip", "xfail"])
+    @pytest.mark.parametrize("continue_on_failure", [False, True])
+    def test_optionflags_restored_after_outcome(
+        self, pytester: Pytester, outcome: str, continue_on_failure: bool
+    ) -> None:
+        pytester.makepyfile(
+            f"""
+            import pytest
+
+            def first():
+                '''
+                >>> pytest.{outcome}("reason")  # doctest: -ELLIPSIS
+                '''
+
+            def second():
+                '''
+                >>> print("foobar")
+                foo...
+                '''
+            """
+        )
+        args = ["--doctest-modules"]
+        if continue_on_failure:
+            args.append("--doctest-continue-on-failure")
+        result = pytester.runpytest(*args)
+        result.assert_outcomes(
+            passed=1, skipped=int(outcome == "skip"), xfailed=int(outcome == "xfail")
         )
 
     def test_docstring_partial_context_around_error(self, pytester: Pytester):
@@ -679,6 +788,59 @@ class TestDoctests:
         reprec = pytester.inline_run(p, "--doctest-modules")
         reprec.assertoutcome(failed=1, passed=1)
 
+    @pytest.mark.parametrize("continue_on_failure", [False, True])
+    @pytest.mark.parametrize("first_example", ["0.", "1 / 0"])
+    @pytest.mark.parametrize(
+        "optionflags, directive, second_example, second_output, passed",
+        [
+            pytest.param("ELLIPSIS", "+NUMBER", "1.", "0.", 0, id="enable-number"),
+            pytest.param(
+                "", "+ELLIPSIS", 'print("foobar")', "foo...", 0, id="enable-ellipsis"
+            ),
+            pytest.param(
+                "ELLIPSIS",
+                "-ELLIPSIS",
+                'print("foobar")',
+                "foo...",
+                1,
+                id="disable-ellipsis",
+            ),
+        ],
+    )
+    def test_optionflags_do_not_leak_between_docstrings(
+        self,
+        pytester: Pytester,
+        continue_on_failure: bool,
+        first_example: str,
+        optionflags: str,
+        directive: str,
+        second_example: str,
+        second_output: str,
+        passed: int,
+    ) -> None:
+        """A failing docstring must not change another's comparison options (#9924)."""
+        pytester.makeini(f"[pytest]\ndoctest_optionflags = {optionflags}")
+        pytester.makepyfile(
+            f"""
+            def first():
+                '''
+                >>> {first_example}  # doctest: {directive}
+                2.
+                '''
+
+            def second():
+                '''
+                >>> {second_example}
+                {second_output}
+                '''
+            """
+        )
+        args = ["--doctest-modules"]
+        if continue_on_failure:
+            args.append("--doctest-continue-on-failure")
+        result = pytester.runpytest(*args)
+        result.assert_outcomes(failed=2 - passed, passed=passed)
+
     def test_ignored_whitespace(self, pytester: Pytester):
         pytester.makeini(
             """
@@ -874,6 +1036,29 @@ class TestDoctests:
         items, _reprec = pytester.inline_genitems(p, "--doctest-modules")
         reportinfo = items[0].reportinfo()
         assert reportinfo[1] == 1
+
+    @pytest.mark.skipif(
+        sys.version_info < (3, 12), reason="requires Python 3.12 or later"
+    )
+    def test_fixture_doctest_skip_has_line_number(self, pytester: Pytester):
+        p = pytester.makepyfile(
+            test_fixture_doctest_skip="""
+            import pytest
+
+            @pytest.fixture
+            def unavailable():
+                '''
+                >>> getfixture("unavailable")
+                '''
+                pytest.skip("unavailable")
+            """
+        )
+        items, _reprec = pytester.inline_genitems(p, "--doctest-modules")
+        assert items[0].reportinfo()[1] is not None
+
+        result = pytester.runpytest(p, "--doctest-modules")
+        assert "INTERNALERROR" not in result.stdout.str()
+        result.assert_outcomes(skipped=1)
 
     def test_valid_setup_py(self, pytester: Pytester):
         """
@@ -1550,6 +1735,61 @@ class TestDoctestNamespaceFixture:
         reprec = pytester.inline_run(p, "--doctest-modules")
         reprec.assertoutcome(passed=1)
 
+    def test_namespace_fixture_from_rootdir_when_modules_outside_rootdir(
+        self, pytester: Pytester
+    ) -> None:
+        """doctest_namespace injection from a conftest in the rootdir still
+        applies when the doctest modules are collected from outside the
+        rootdir.
+
+        Regression test for #14683: setting ``--rootdir`` to a subdirectory
+        while collecting modules from a parent directory made the rootdir
+        conftest's ``doctest_namespace`` injection invisible.
+        """
+        testing = pytester.path / "xclim" / "testing"
+        testing.mkdir(parents=True)
+        testing.joinpath("conftest.py").write_text(
+            textwrap.dedent(
+                """\
+                import pytest
+
+                @pytest.fixture(autouse=True, scope="session")
+                def add_var(doctest_namespace):
+                    doctest_namespace["my_var"] = 42
+                """
+            ),
+            encoding="utf-8",
+        )
+        core = pytester.path / "xclim" / "core"
+        core.mkdir()
+        core.joinpath("mod.py").write_text(
+            textwrap.dedent(
+                """\
+                def func():
+                    '''
+                    >>> my_var
+                    42
+                    '''
+                """
+            ),
+            encoding="utf-8",
+        )
+
+        testing.joinpath("pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+
+        # The config file sits next to the conftest at the rootdir, and the
+        # collection argument (``xclim``) is a *parent* of the rootdir
+        # (``xclim/testing``) -- the exact setup from #14683.
+        result = pytester.runpytest(
+            "--rootdir",
+            str(testing),
+            "--config-file",
+            str(testing / "pytest.ini"),
+            "--doctest-modules",
+            "xclim",
+        )
+        result.assert_outcomes(passed=1)
+
 
 class TestDoctestReportingOption:
     def _run_doctest_report(self, pytester, format):
@@ -1714,3 +1954,34 @@ def test_is_setup_py_different_encoding(tmp_path: Path, mod: str) -> None:
 def test_is_main_py(tmp_path: Path, name: str, expected: bool) -> None:
     dunder_main = tmp_path.joinpath(name)
     assert _is_main_py(dunder_main) == expected
+
+
+@pytest.mark.parametrize(
+    ("relpath", "module_name", "roots", "expected"),
+    [
+        ("alpha/alpha.py", "alpha", (".",), "alpha"),
+        ("src/beta/beta.py", "beta", (".", "src"), "src/beta"),
+        ("alpha/other.py", "other", (".",), None),
+        ("alpha/alpha.py", "other", (".",), None),
+        ("alpha/alpha.py", "alpha.alpha", (".",), None),
+        ("my-tool/my-tool.py", "my-tool", (".",), None),
+        ("a/b/b.py", "b", (".",), None),
+        ("alpha/alpha.py", "alpha", (".", "alpha"), None),
+        ("alpha/alpha.py", "alpha", ("alpha",), None),
+    ],
+)
+def test_shadowed_namespace_dir(
+    tmp_path: Path,
+    relpath: str,
+    module_name: str,
+    roots: tuple[str, ...],
+    expected: str | None,
+) -> None:
+    path = tmp_path / relpath
+    path.parent.mkdir(parents=True, exist_ok=True)
+    root_paths = {tmp_path / r for r in roots}
+    want = tmp_path / expected if expected is not None else None
+    assert _shadowed_namespace_dir(path, module_name, root_paths) == want
+    if want is not None:
+        (path.parent / "__init__.py").touch()
+        assert _shadowed_namespace_dir(path, module_name, root_paths) is None

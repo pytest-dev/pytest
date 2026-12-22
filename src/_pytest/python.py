@@ -16,6 +16,7 @@ import dataclasses
 import enum
 import fnmatch
 from functools import partial
+import hashlib
 import inspect
 import itertools
 import os
@@ -26,6 +27,7 @@ import types
 from typing import Any
 from typing import cast
 from typing import final
+from typing import get_args
 from typing import Literal
 from typing import NoReturn
 from typing import TYPE_CHECKING
@@ -46,11 +48,15 @@ from _pytest.compat import get_real_func
 from _pytest.compat import getimfunc
 from _pytest.compat import is_async_function
 from _pytest.compat import NOTSET
+from _pytest.compat import NotSetType
+from _pytest.compat import override
 from _pytest.compat import safe_getattr
 from _pytest.compat import safe_isclass
 from _pytest.config import Config
 from _pytest.config import hookimpl
+from _pytest.config import UsageError
 from _pytest.config.argparsing import Parser
+from _pytest.deprecated import CALLSPEC2_RENAMED
 from _pytest.deprecated import check_ispytest
 from _pytest.fixtures import _resolve_args_directness
 from _pytest.fixtures import FixtureDef
@@ -61,6 +67,7 @@ from _pytest.fixtures import get_scope_node
 from _pytest.main import Session
 from _pytest.mark import ParameterSet
 from _pytest.mark.structures import _HiddenParam
+from _pytest.mark.structures import get_mro_mark_groups
 from _pytest.mark.structures import get_unpacked_marks
 from _pytest.mark.structures import HIDDEN_PARAM
 from _pytest.mark.structures import Mark
@@ -81,6 +88,11 @@ from _pytest.warning_types import PytestReturnNotNoneWarning
 
 if TYPE_CHECKING:
     from typing_extensions import Self
+
+LongStrIdStrategy = Literal["short", "sha256", "legacy", "disallow"]
+_LONG_STR_STRATEGIES: frozenset[LongStrIdStrategy] = frozenset(
+    get_args(LongStrIdStrategy)
+)
 
 
 def pytest_addoption(parser: Parser) -> None:
@@ -117,10 +129,24 @@ def pytest_addoption(parser: Parser) -> None:
         default=None,
         help="Emit an error if non-unique parameter set IDs are detected",
     )
+    parser.addini(
+        "parametrize_long_str_id_strategy",
+        type=LongStrIdStrategy,
+        default="short",
+        help="strategy for long str/bytes parameter values in auto-generated ids\n"
+        "- short (default): values over 100 chars fall back to argname+index\n"
+        "- sha256: replace value with its sha256 hex digest\n"
+        "- legacy: keep the full value (for temporary backward compatibility)\n"
+        "- disallow: raise an error requesting explicit ids",
+    )
 
 
 def pytest_generate_tests(metafunc: Metafunc) -> None:
-    for marker in metafunc.definition.iter_markers(name="parametrize"):
+    # An inherited class-level parametrize keeps composing base-first, so the
+    # generated IDs stay stable (#14329).
+    for _node, marker in metafunc.definition._iter_markers_with_node(
+        name="parametrize", order=nodes.MarkerOrder.STORED
+    ):
         metafunc.parametrize(*marker.args, **marker.kwargs, _param_mark=marker)
 
 
@@ -219,7 +245,7 @@ def pytest_pycollect_makemodule(module_path: Path, parent) -> Module:
 @hookimpl(trylast=True)
 def pytest_pycollect_makeitem(
     collector: Module | Class, name: str, obj: object
-) -> None | nodes.Item | nodes.Collector | list[nodes.Item | nodes.Collector]:
+) -> nodes.Item | nodes.Collector | list[nodes.Item | nodes.Collector] | None:
     assert isinstance(collector, Class | Module), type(collector)
     # Nothing was collected elsewhere, let's do it here.
     if safe_isclass(obj):
@@ -291,7 +317,7 @@ class PyobjMixin(nodes.Node):
             # XXX evil hack
             # used to avoid Function marker duplication
             if self._ALLOW_MARKERS:
-                self.own_markers.extend(get_unpacked_marks(self.obj))
+                self._extend_own_markers(get_unpacked_marks(self.obj))
                 # This assumes that `obj` is called before there is a chance
                 # to add custom keys to `self.keywords`, so no fear of overriding.
                 self.keywords.update((mark.name, mark) for mark in self.own_markers)
@@ -746,10 +772,84 @@ def _get_first_non_fixture_func(obj: object, names: Iterable[str]) -> object | N
 class Class(PyCollector):
     """Collector for test methods (and nested classes) in a Python class."""
 
+    #: Where the MRO-inherited markers were last seen in ``own_markers``, the
+    #: run as stored (base-first), and the same run closest-first. ``None``
+    #: until ``obj`` is resolved and the markers are unpacked.
+    _mro_marks: tuple[int, tuple[Mark, ...], tuple[Mark, ...]] | None = None
+
     @classmethod
     def from_parent(cls, parent, *, name, obj=None, **kw) -> Self:  # type: ignore[override]
         """The public constructor."""
         return super().from_parent(name=name, parent=parent, **kw)
+
+    @override
+    def _extend_own_markers(self, marks: Sequence[Mark]) -> None:
+        """Record where the MRO run lands, so it can be reordered by a slice."""
+        groups = get_mro_mark_groups(self._obj)
+        self._mro_marks = (
+            len(self.own_markers),
+            tuple(marks),
+            tuple(mark for group in groups for mark in group),
+        )
+        super()._extend_own_markers(marks)
+
+    def _find_mro_run(self) -> int | None:
+        """Return where the recorded MRO run starts in ``own_markers`` now.
+
+        ``own_markers`` is a public list: ``add_marker(append=False)`` or a
+        plugin's ``insert()``/``remove()`` shift or break the run. The run is
+        matched by identity as a whole, so a ``Mark`` object that also appears
+        outside the run (one passed to ``add_marker`` as well) cannot be
+        mistaken for part of it. Returns ``None`` when the run is gone.
+        """
+        assert self._mro_marks is not None
+        start, stored, _ = self._mro_marks
+        own_markers = self.own_markers
+
+        def run_at(index: int) -> bool:
+            window = own_markers[index : index + len(stored)]
+            return len(window) == len(stored) and all(
+                a is b for a, b in zip(window, stored, strict=True)
+            )
+
+        if run_at(start):
+            return start
+        for index in range(len(own_markers) - len(stored) + 1):
+            if run_at(index):
+                self._mro_marks = (index, *self._mro_marks[1:])
+                return index
+        return None
+
+    @override
+    def _iter_own_markers_closest_first(self) -> Iterator[Mark]:
+        """Yield own markers closest-first.
+
+        ``own_markers`` holds the MRO-inherited markers as one contiguous run
+        in base-first order (the order :func:`get_unpacked_marks` produced them
+        in), possibly surrounded by markers added dynamically via
+        :meth:`~_pytest.nodes.Node.add_marker`. Yield ``own_markers`` as stored
+        -- so dynamic markers keep their ``append`` position, just like on a
+        plain node -- but with that run replaced by its closest-first
+        (child before parent) counterpart.
+
+        If the run was broken up, ``own_markers`` is yielded as stored.
+        """
+        own_markers = self.own_markers
+        if self._mro_marks is None or not self._mro_marks[1]:
+            # ``obj`` was not resolved yet, so own_markers cannot contain MRO
+            # markers - and resolving it here would be a nasty side effect.
+            yield from own_markers
+            return
+
+        start = self._find_mro_run()
+        if start is None:
+            yield from own_markers
+            return
+
+        closest_first = self._mro_marks[2]
+        yield from own_markers[:start]
+        yield from closest_first
+        yield from own_markers[start + len(closest_first) :]
 
     def newinstance(self):
         return self.obj()
@@ -1003,10 +1103,54 @@ class IdMaker:
         idval = self._idval_from_hook(val, argname)
         if idval is not None:
             return idval
-        idval = self._idval_from_value(val)
-        if idval is not None:
-            return idval
+        if isinstance(val, str | bytes):
+            idval = self._apply_long_str_strategy(val, argname, idx)
+            if idval is not None:
+                return idval
+        else:
+            idval = self._idval_from_value(val)
+            if idval is not None:
+                return idval
         return self._idval_from_argname(argname, idx)
+
+    def _get_long_str_strategy(self) -> LongStrIdStrategy:
+        if not self.config:
+            return "short"
+        value = self.config.getini("parametrize_long_str_id_strategy")
+        if value not in _LONG_STR_STRATEGIES:
+            raise UsageError(
+                f"Unknown parametrize_long_str_id_strategy: {value!r}. "
+                f"Valid values: {', '.join(sorted(_LONG_STR_STRATEGIES))}"
+            )
+        return cast(LongStrIdStrategy, value)
+
+    def _apply_long_str_strategy(
+        self, val: str | bytes, argname: str, idx: int
+    ) -> str | None:
+        """Apply the configured strategy for long str/bytes parameter values.
+
+        Only used for auto-generated IDs (not explicit ids=[...] or
+        pytest.param(id=...)).
+        """
+        if len(val) <= 100:
+            return _ascii_escaped_by_config(val, self.config)
+        match self._get_long_str_strategy():
+            case "legacy":
+                return _ascii_escaped_by_config(val, self.config)
+            case "short":
+                return None
+            case "sha256":
+                encoded = val.encode("utf-8") if isinstance(val, str) else val
+                return hashlib.sha256(encoded).hexdigest()
+            case "disallow":  # pragma: no branch -- fail() raises, confuses coverage
+                prefix = self._make_error_prefix()
+                fail(
+                    f"{prefix}parametrize value for '{argname}' at index {idx} "
+                    f"is too long for an auto-generated ID ({len(val)} characters). "
+                    f"Use pytest.param(..., id=...) or parametrize(..., ids=...) "
+                    f"to set an explicit ID, or change parametrize_long_str_id_strategy.",
+                    pytrace=False,
+                )
 
     def _idval_from_function(self, val: object, argname: str, idx: int) -> str | None:
         """Try to make an ID for a parameter in a ParameterSet using the
@@ -1037,21 +1181,22 @@ class IdMaker:
     def _idval_from_value(self, val: object) -> str | None:
         """Try to make an ID for a parameter in a ParameterSet from its value,
         if the value type is supported."""
-        if isinstance(val, str | bytes):
-            return _ascii_escaped_by_config(val, self.config)
-        elif val is None or isinstance(val, float | int | bool | complex):
-            return str(val)
-        elif isinstance(val, re.Pattern):
-            return ascii_escaped(val.pattern)
-        elif val is NOTSET:
+        match val:
+            case str() | bytes():
+                return _ascii_escaped_by_config(val, self.config)
+            case None | float() | int() | bool() | complex():
+                return str(val)
+            case re.Pattern():
+                return ascii_escaped(val.pattern)
             # Fallback to default. Note that NOTSET is an enum.Enum.
-            pass
-        elif isinstance(val, enum.Enum):
-            return str(val)
-        elif isinstance(getattr(val, "__name__", None), str):
-            # Name of a class, function, module, etc.
-            name: str = getattr(val, "__name__")
-            return name
+            case NotSetType():
+                pass
+            case enum.Enum():
+                return str(val)
+            case _ if isinstance(getattr(val, "__name__", None), str):
+                # Name of a class, function, module, etc.
+                name: str = getattr(val, "__name__")
+                return name
         return None
 
     def _idval_from_value_required(self, val: object, idx: int) -> str:
@@ -1090,7 +1235,7 @@ class IdMaker:
 
 @final
 @dataclasses.dataclass(frozen=True)
-class CallSpec2:
+class CallSpec:
     """A planned parameterized invocation of a test function.
 
     Calculated during collection for a given test function's Metafunc.
@@ -1105,7 +1250,8 @@ class CallSpec2:
     # arg name -> parameter scope.
     # Used for sorting parametrized resources.
     _arg2scope: Mapping[str, Scope] = dataclasses.field(default_factory=dict)
-    # Parts which will be added to the item's name in `[..]` separated by "-".
+    # One entry per (possibly stacked) parametrize() call, in order. Joined
+    # with "-" they form the item's name `[..]` suffix (see NodeId.params).
     _idlist: Sequence[str] = dataclasses.field(default_factory=tuple)
     # Marks which will be applied to the item.
     marks: list[Mark] = dataclasses.field(default_factory=list)
@@ -1120,7 +1266,8 @@ class CallSpec2:
         scope: Scope,
         param_index: int,
         nodeid: str,
-    ) -> CallSpec2:
+    ) -> CallSpec:
+        argnames = tuple(argnames)
         params = self.params.copy()
         indices = self.indices.copy()
         arg2scope = dict(self._arg2scope)
@@ -1132,11 +1279,15 @@ class CallSpec2:
             params[arg] = val
             indices[arg] = param_index
             arg2scope[arg] = scope
-        return CallSpec2(
+        if id is HIDDEN_PARAM:
+            idlist = self._idlist
+        else:
+            idlist = [*self._idlist, id]
+        return CallSpec(
             params=params,
             indices=indices,
             _arg2scope=arg2scope,
-            _idlist=self._idlist if id is HIDDEN_PARAM else [*self._idlist, id],
+            _idlist=idlist,
             marks=[*self.marks, *normalize_mark_list(marks)],
         )
 
@@ -1149,6 +1300,11 @@ class CallSpec2:
     @property
     def id(self) -> str:
         return "-".join(self._idlist)
+
+
+if TYPE_CHECKING:
+    # Deprecated alias kept for type checkers; runtime access goes through __getattr__.
+    CallSpec2 = CallSpec
 
 
 def get_direct_param_fixture_func(request: FixtureRequest) -> Any:
@@ -1224,7 +1380,7 @@ class Metafunc:
         self._arg2fixturedefs = fixtureinfo.name2fixturedefs
 
         # Result of parametrize().
-        self._calls: list[CallSpec2] = []
+        self._calls: list[CallSpec] = []
 
         self._params_directness: dict[str, Literal["indirect", "direct"]] = {}
 
@@ -1232,10 +1388,10 @@ class Metafunc:
         self,
         argnames: str | Sequence[str],
         argvalues: Iterable[ParameterSet | Sequence[object] | object],
+        *,
         indirect: bool | Sequence[str] = False,
         ids: Iterable[object | None] | Callable[[Any], object | None] | None = None,
         scope: ScopeName | None = None,
-        *,
         _param_mark: Mark | None = None,
     ) -> None:
         """Add new invocations to the underlying test function using the list
@@ -1310,6 +1466,10 @@ class Metafunc:
             The scope is used for grouping tests by parameter instances.
             It will also override any fixture-function defined scope, allowing
             to set a dynamic scope using test context or configuration.
+
+        .. versionchanged:: 9.1
+
+            ``indirect``, ``ids`` and ``scope`` are now keyword-only.
         """
         nodeid = self.definition.nodeid
 
@@ -1337,19 +1497,19 @@ class Metafunc:
 
         self._validate_if_using_arg_names(argnames, indirect)
 
-        # Use any already (possibly) generated ids with parametrize Marks.
-        if _param_mark and _param_mark._param_ids_from:
-            generated_ids = _param_mark._param_ids_from._param_ids_generated
-            if generated_ids is not None:
-                ids = generated_ids
+        # Store the raw ids on the source parametrize Mark, so that an iterator
+        # (#759) is consumed only once by all tests sharing the mark. They are
+        # resolved (escaped, made unique) on every call.
+        if _param_mark and (source := _param_mark._param_ids_from):
+            if source._param_ids_generated is not None:
+                ids = source._param_ids_generated
+            elif ids is not None and not callable(ids):
+                ids = self._validate_ids(ids, parametersets)
+                object.__setattr__(source, "_param_ids_generated", ids)
 
         ids = self._resolve_parameter_set_ids(
             argnames, ids, parametersets, nodeid=self.definition.nodeid
         )
-
-        # Store used (possibly generated) ids with parametrize Marks.
-        if _param_mark and _param_mark._param_ids_from and generated_ids is None:
-            object.__setattr__(_param_mark._param_ids_from, "_param_ids_generated", ids)
 
         # Calculate directness.
         arg_directness = _resolve_args_directness(
@@ -1408,7 +1568,7 @@ class Metafunc:
         # more than once) then we accumulate those calls generating the cartesian product
         # of all calls.
         newcalls = []
-        for callspec in self._calls or [CallSpec2()]:
+        for callspec in self._calls or [CallSpec()]:
             for param_index, (param_id, param_set) in enumerate(
                 zip(ids, parametersets, strict=True)
             ):
@@ -1590,7 +1750,8 @@ class Function(PyobjMixin, nodes.Item):
         If given, the object which will be called when the Function is invoked,
         otherwise the callobj will be obtained from ``parent`` using ``originalname``.
     :param keywords:
-        Keywords bound to the function object for "-k" matching.
+        Extra entries for :attr:`~_pytest.nodes.Node.keywords`, taking
+        precedence over the function's attributes and markers.
     :param session:
         The pytest Session object.
     :param fixtureinfo:
@@ -1610,14 +1771,22 @@ class Function(PyobjMixin, nodes.Item):
         name: str,
         parent,
         config: Config | None = None,
-        callspec: CallSpec2 | None = None,
+        callspec: CallSpec | None = None,
         callobj=NOTSET,
         keywords: Mapping[str, Any] | None = None,
         session: Session | None = None,
         fixtureinfo: FuncFixtureInfo | None = None,
         originalname: str | None = None,
     ) -> None:
-        super().__init__(name, parent, config=config, session=session)
+        # Build the NodeId explicitly from callspec (when parametrized)
+        # instead of going through Node.__init__'s generic
+        # `parent.id.child(name).with_params(None)` fallback, which would
+        # only see `name` (with any "[params]" suffix already glued on) and
+        # couldn't recover the per-parametrize()-call structure from callspec.
+        base_name = originalname or name
+        params = callspec.id if callspec is not None and callspec._idlist else None
+        node_id = parent.id.child(base_name).with_params(params)
+        super().__init__(name, parent, config=config, session=session, nodeid=node_id)
 
         if callobj is not NOTSET:
             self._obj = callobj
@@ -1759,3 +1928,10 @@ class FunctionDefinition(Function):
         raise RuntimeError("function definitions are not supposed to be run as tests")
 
     setup = runtest
+
+
+def __getattr__(name: str) -> object:
+    if name == "CallSpec2":
+        warnings.warn(CALLSPEC2_RENAMED.format(), stacklevel=2)
+        return CallSpec
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

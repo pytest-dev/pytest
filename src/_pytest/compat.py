@@ -82,8 +82,8 @@ def getlocation(function, curdir: str | os.PathLike[str] | None = None) -> str:
         except ValueError:
             pass
         else:
-            return f"{relfn}:{lineno + 1}"
-    return f"{fn}:{lineno + 1}"
+            return f"{relfn}:{lineno}"
+    return f"{fn}:{lineno}"
 
 
 def num_mock_patch_args(function) -> int:
@@ -102,6 +102,24 @@ def num_mock_patch_args(function) -> int:
             if not p.attribute_name
             and (p.new is mock_sentinel or p.new is ut_mock_sentinel)
         ]
+    )
+
+
+def mock_patch_kwarg_names(function) -> frozenset[str]:
+    """Return names of keyword arguments passed by ``patch.multiple`` (if any)."""
+    patchings = getattr(function, "patchings", None)
+    if not patchings:
+        return frozenset()
+
+    mock_sentinel = getattr(sys.modules.get("mock"), "DEFAULT", object())
+    ut_mock_sentinel = getattr(sys.modules.get("unittest.mock"), "DEFAULT", object())
+
+    return frozenset(
+        patcher.attribute_name
+        for p in patchings
+        if p.attribute_name
+        for patcher in (p, *p.additional_patchers)
+        if patcher.new is mock_sentinel or patcher.new is ut_mock_sentinel
     )
 
 
@@ -162,6 +180,7 @@ def getfuncargnames(
         # Not using `getattr` because we don't want to resolve the staticmethod.
         # Not using `cls.__dict__` because we want to check the entire MRO.
         cls
+        and not inspect.ismethod(function)
         and not isinstance(
             inspect.getattr_static(cls, name, default=None), staticmethod
         )
@@ -170,6 +189,8 @@ def getfuncargnames(
     # Remove any names that will be replaced with mocks.
     if hasattr(function, "__wrapped__"):
         arg_names = arg_names[num_mock_patch_args(function) :]
+        mock_kwarg_names = mock_patch_kwarg_names(function)
+        arg_names = tuple(arg for arg in arg_names if arg not in mock_kwarg_names)
     return arg_names
 
 
@@ -315,9 +336,20 @@ def running_on_ci() -> bool:
     return any(os.environ.get(var) for var in env_vars)
 
 
-if sys.version_info >= (3, 13):
-    from warnings import deprecated as deprecated
+if sys.version_info >= (3, 12):
+    from typing import override as override
 else:
+    if TYPE_CHECKING:
+        from typing_extensions import override as override
+    else:
+
+        def override(func):
+            return func
+
+
+if sys.version_info >= (3, 13):  # pragma: no cover
+    from warnings import deprecated as deprecated
+else:  # pragma: no cover
     if TYPE_CHECKING:
         from typing_extensions import deprecated as deprecated
     else:

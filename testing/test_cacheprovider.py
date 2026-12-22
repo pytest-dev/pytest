@@ -4,10 +4,13 @@ from collections.abc import Generator
 from collections.abc import Sequence
 from enum import auto
 from enum import Enum
+import errno
 import os
 from pathlib import Path
 import shutil
+import sys
 from typing import Any
+from unittest.mock import mock_open
 
 from _pytest.compat import assert_never
 from _pytest.config import ExitCode
@@ -30,6 +33,41 @@ class TestNewAPI:
 
         p = config.cache.mkdir("name")
         assert p.is_dir()
+
+    def test_config_cache_mkdir_escape(self, pytester: Pytester) -> None:
+        """`..` is a single path part, so it passes the separator check."""
+        pytester.makeini("[pytest]")
+        config = pytester.parseconfigure()
+        assert config.cache is not None
+        with pytest.raises(ValueError):
+            config.cache.mkdir("..")
+
+    @pytest.mark.parametrize(
+        "key",
+        [
+            "../escaped",
+            "plugin/../../escaped",
+            "/absolute/escaped",
+            "//absolute/escaped",
+        ],
+    )
+    def test_cache_key_escape(self, pytester: Pytester, key: str) -> None:
+        """Keys must not resolve outside the cache's values directory."""
+        pytester.makeini("[pytest]")
+        config = pytester.parseconfigure()
+        assert config.cache is not None
+        with pytest.raises(ValueError):
+            config.cache.set(key, 1)
+        with pytest.raises(ValueError):
+            config.cache.get(key, None)
+
+    def test_cache_key_normalized(self, pytester: Pytester) -> None:
+        """A `..` that cancels out within the values directory is fine."""
+        pytester.makeini("[pytest]")
+        config = pytester.parseconfigure()
+        assert config.cache is not None
+        config.cache.set("plugin/sub/../value", 42)
+        assert config.cache.get("plugin/value", None) == 42
 
     def test_cache_dir_permissions(self, pytester: Pytester) -> None:
         """The .pytest_cache directory should have world-readable permissions
@@ -68,6 +106,30 @@ class TestNewAPI:
         cache = config.cache
         assert cache is not None
         cache.set("test/broken", [])
+
+    @pytest.mark.parametrize("failure", ["open", "write", "close"])
+    def test_cache_writefail_warns(
+        self, pytester: Pytester, monkeypatch: MonkeyPatch, failure: str
+    ) -> None:
+        config = pytester.parseconfigure()
+        cache = config.cache
+        assert cache is not None
+        cache.set("test/broken", [])
+        mocked_open = mock_open()
+        failing_operation = {
+            "open": mocked_open,
+            "write": mocked_open.return_value.write,
+            "close": mocked_open.return_value.__exit__,
+        }[failure]
+        failing_operation.side_effect = OSError(errno.ENOSPC, "No space left on device")
+
+        with monkeypatch.context() as m:
+            m.setattr(Path, "open", mocked_open)
+            with pytest.warns(
+                pytest.PytestCacheWarning,
+                match="cache could not write path .*: .*No space left on device",
+            ):
+                cache.set("test/broken", [])
 
     @pytest.fixture
     def unwritable_cache_dir(self, pytester: Pytester) -> Generator[Path]:
@@ -113,7 +175,7 @@ class TestNewAPI:
                 "*/cacheprovider.py:*",
                 "  */cacheprovider.py:*: PytestCacheWarning: could not create cache path "
                 f"{unwritable_cache_dir}/v/cache/nodeids: *",
-                '    config.cache.set("cache/nodeids", sorted(self.cached_nodeids))',
+                '    config.cache.set("cache/nodeids", sorted(str(n) for n in self.cached_nodeids))',
                 "*1 failed, 2 warnings in*",
             ]
         )
@@ -229,6 +291,143 @@ def test_cache_reportheader_external_abspath(
     result.stdout.fnmatch_lines([f"cachedir: {external_cache}"])
 
 
+FAILING_AND_PASSING = """
+def test_fail(): assert False
+def test_pass(): pass
+"""
+
+
+def test_cache_dir_with_dotdot(pytester: Pytester) -> None:
+    """A cache_dir with ``..`` crashed every key access with an INTERNALERROR (#15295)."""
+    rootdir = pytester.mkdir("sub")
+    rootdir.joinpath("pytest.ini").write_text(
+        "[pytest]\ncache_dir = ../.pytest_cache\n", encoding="utf-8"
+    )
+    rootdir.joinpath("test_it.py").write_text(FAILING_AND_PASSING, encoding="utf-8")
+    pytester.runpytest(rootdir).assert_outcomes(passed=1, failed=1)
+
+    result = pytester.runpytest(rootdir, "--lf")
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(["run-last-failure: rerun previous 1 failure"])
+    assert pytester.path.joinpath(".pytest_cache", "v", "cache", "lastfailed").is_file()
+
+
+def test_cache_dir_dotdot_through_symlinked_rootdir(
+    pytester: Pytester, tmp_path_factory: TempPathFactory
+) -> None:
+    """``..`` is resolved the way the OS does.
+
+    POSIX follows the symlink first, so ``link/..`` is the target's parent.
+    Windows collapses ``..`` lexically first, so it is the link's own parent.
+    """
+    from _pytest.pathlib import symlink_or_skip
+
+    elsewhere = tmp_path_factory.mktemp("elsewhere")
+    real_rootdir = elsewhere / "sub"
+    real_rootdir.mkdir()
+    real_rootdir.joinpath("pytest.ini").write_text(
+        "[pytest]\ncache_dir = ../cache\n", encoding="utf-8"
+    )
+    real_rootdir.joinpath("test_it.py").write_text(
+        FAILING_AND_PASSING, encoding="utf-8"
+    )
+    link = pytester.path / "link"
+    symlink_or_skip(real_rootdir, link)
+
+    pytester.runpytest(link).assert_outcomes(passed=1, failed=1)
+    expected, other = elsewhere, pytester.path
+    if sys.platform == "win32":
+        expected, other = other, expected
+    assert expected.joinpath("cache", "v", "cache", "lastfailed").is_file()
+    assert not other.joinpath("cache").exists()
+
+
+def test_tox_env_dir_with_dotdot(pytester: Pytester, monkeypatch: MonkeyPatch) -> None:
+    """``toxworkdir = ../.tox`` crashed every run that configured no cache_dir (#15295)."""
+    rootdir = pytester.mkdir("sub")
+    rootdir.joinpath("pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+    rootdir.joinpath("test_it.py").write_text(FAILING_AND_PASSING, encoding="utf-8")
+    monkeypatch.setenv("TOX_ENV_DIR", str(rootdir / ".." / ".tox" / "py"))
+    pytester.runpytest(rootdir).assert_outcomes(passed=1, failed=1)
+
+    result = pytester.runpytest(rootdir, "--lf", "-v")
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(["run-last-failure: rerun previous 1 failure"])
+    tox_cache = pytester.path.joinpath(".tox", "py", ".pytest_cache")
+    assert tox_cache.joinpath("v", "cache", "lastfailed").is_file()
+    assert not rootdir.joinpath(".pytest_cache").exists()
+
+
+def test_cache_clear_skips_untagged_dir(pytester: Pytester) -> None:
+    """``--cache-clear`` leaves a directory without ``CACHEDIR.TAG`` alone and warns.
+
+    It used to delete ``v/`` and ``d/`` from any directory cache_dir named.
+    """
+    rootdir = pytester.mkdir("sub")
+    rootdir.joinpath("pytest.ini").write_text(
+        "[pytest]\ncache_dir = ..\n", encoding="utf-8"
+    )
+    rootdir.joinpath("test_it.py").write_text("def test_pass(): pass", encoding="utf-8")
+    user_files = [pytester.path.joinpath(d, "important.txt") for d in ("v", "d")]
+    for user_file in user_files:
+        user_file.parent.mkdir()
+        user_file.write_text("keep me", encoding="utf-8")
+
+    result = pytester.runpytest(rootdir, "--cache-clear")
+    result.assert_outcomes(passed=1, warnings=1)
+    result.stdout.fnmatch_lines(
+        [
+            "*PytestCacheWarning: --cache-clear: not clearing *, as it has no "
+            "CACHEDIR.TAG and may not be a pytest cache directory"
+        ]
+    )
+    for user_file in user_files:
+        assert user_file.read_text(encoding="utf-8") == "keep me"
+
+
+def test_cache_clear_clears_pytest_created_dir(pytester: Pytester) -> None:
+    pytester.makepyfile("def test_pass(): pass")
+    pytester.runpytest()
+    nodeids = pytester.path.joinpath(".pytest_cache", "v", "cache", "nodeids")
+    assert nodeids.is_file()
+    cache_subdir = pytester.path.joinpath(".pytest_cache", "d", "x")
+    cache_subdir.mkdir(parents=True)
+    pytester.makeconftest(
+        """
+        def pytest_configure(config):
+            assert config.cache.get("cache/nodeids", None) is None
+        """
+    )
+    pytester.runpytest("--cache-clear").assert_outcomes(passed=1)
+    assert not cache_subdir.parent.exists()
+
+
+def test_cache_clear_clears_precreated_empty_dir(pytester: Pytester) -> None:
+    """A cache dir the user created empty, e.g. a container volume, is still clearable."""
+    pytester.makepyfile("def test_pass(): pass")
+    cachedir = pytester.mkdir(".pytest_cache")
+    pytester.runpytest().assert_outcomes(passed=1)
+    stale = cachedir.joinpath("v", "stale")
+    stale.write_text("{}", encoding="utf-8")
+
+    pytester.runpytest("--cache-clear").assert_outcomes(passed=1, warnings=0)
+    assert not stale.exists()
+
+
+def test_cache_reportheader_symlinked_rootdir(
+    pytester: Pytester, tmp_path_factory: TempPathFactory
+) -> None:
+    from _pytest.pathlib import symlink_or_skip
+
+    real = tmp_path_factory.mktemp("real")
+    real.joinpath("pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+    real.joinpath("test_it.py").write_text("def test_pass(): pass", encoding="utf-8")
+    link = pytester.path / "link"
+    symlink_or_skip(real, link)
+    result = pytester.runpytest(link, "-v")
+    result.stdout.fnmatch_lines(["cachedir: .pytest_cache"])
+
+
 def test_cache_show(pytester: Pytester) -> None:
     result = pytester.runpytest("--cache-show")
     assert result.ret == 0
@@ -279,6 +478,29 @@ def test_cache_show(pytester: Pytester) -> None:
     assert "other/some" not in stdout
     assert "d/mydb/world" not in stdout
     assert result.ret == 0
+
+
+def test_cache_show_escaping_glob(pytester: Pytester) -> None:
+    """A glob with `..` must not reach outside the cache directory."""
+    pytester.makeconftest(
+        """
+        def pytest_configure(config):
+            config.cache.set("my/name", [1, 2, 3])
+            config.cache.mkdir("mydb").joinpath("hello").touch()
+    """
+    )
+    assert pytester.runpytest().ret == 5  # no tests executed
+    pytester.path.joinpath("secret.json").write_text(
+        '{"token": "s3cr3t"}', encoding="utf-8"
+    )
+
+    result = pytester.runpytest("--cache-show", "../../../secret.json")
+    assert result.ret == 0
+    stdout = result.stdout.str()
+    # the glob itself is echoed in the section headers, the contents are not.
+    assert "s3cr3t" not in stdout
+    assert "contains" not in stdout
+    assert "is a file of length" not in stdout
 
 
 class TestLastFailed:
@@ -596,7 +818,7 @@ class TestLastFailed:
         result.stdout.fnmatch_lines(["*3 passed*"])
 
         result, lastfailed = rlf(fail_import=1, fail_run=0)
-        assert sorted(list(lastfailed)) == ["test_maybe.py", "test_maybe2.py"]
+        assert sorted(lastfailed) == ["test_maybe.py", "test_maybe2.py"]
 
         result, lastfailed = rlf(fail_import=0, fail_run=0, args=("test_maybe2.py",))
         assert list(lastfailed) == ["test_maybe.py"]
@@ -1345,6 +1567,7 @@ def test_does_not_create_boilerplate_in_existing_dirs(pytester: Pytester) -> Non
     assert os.path.isdir("v")  # cache contents
     assert not os.path.exists(".gitignore")
     assert not os.path.exists("README.md")
+    assert not os.path.exists("CACHEDIR.TAG")
 
 
 def test_cachedir_tag(pytester: Pytester) -> None:

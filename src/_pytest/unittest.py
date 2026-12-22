@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 from unittest import TestCase
 
 from _pytest import fixtures
+from _pytest import timing
 import _pytest._code
 from _pytest._code import ExceptionInfo
 from _pytest.compat import assert_never
@@ -36,6 +37,7 @@ from _pytest.python import Function
 from _pytest.python import Module
 from _pytest.runner import CallInfo
 from _pytest.runner import check_interactive_exception
+from _pytest.subtests import failed_subtests_key
 from _pytest.subtests import SubtestContext
 from _pytest.subtests import SubtestReport
 
@@ -129,8 +131,6 @@ class UnitTestCase(Class):
         tearDownClass (#517)."""
         setup = getattr(cls, "setUpClass", None)
         teardown = getattr(cls, "tearDownClass", None)
-        if setup is None and teardown is None:
-            return None
         cleanup = getattr(cls, "doClassCleanups", lambda: None)
 
         def process_teardown_exceptions() -> None:
@@ -202,7 +202,7 @@ class UnitTestCase(Class):
         setup = getattr(cls, "setup_method", None)
         teardown = getattr(cls, "teardown_method", None)
         if setup is None and teardown is None:
-            return None
+            return
 
         def unittest_setup_method_fixture(
             request: FixtureRequest,
@@ -443,12 +443,11 @@ class TestCaseFunction(Function):
             case unreachable:
                 assert_never(unreachable)
 
+        # unittest reports subtests after the fact, without timing.
         call_info = CallInfo[None](
-            None,
-            exception_info,
-            start=0,
-            stop=0,
-            duration=0,
+            result=None,
+            excinfo=exception_info,
+            duration=timing.UNMEASURED,
             when="call",
             _ispytest=True,
         )
@@ -460,6 +459,12 @@ class TestCaseFunction(Function):
             captured_output=None,
             captured_logs=None,
         )
+        if sub_report.failed:
+            # Like the subtests fixture, count failed subtests so that the test
+            # is reported as failed even if its own body passed (#13986).
+            failed_subtests = self.config.stash.get(failed_subtests_key, None)
+            if failed_subtests is not None:
+                failed_subtests[self.id] += 1
         self.ihook.pytest_runtest_logreport(report=sub_report)
         if check_interactive_exception(call_info, sub_report):
             self.ihook.pytest_exception_interact(

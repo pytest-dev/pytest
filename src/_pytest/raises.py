@@ -342,17 +342,24 @@ def _check_raw_type(
     return None
 
 
+# Backslash escapes for literal characters produced by re.escape(), plus escaped
+# whitespace.
+_ESCAPED_LITERAL_RE = re.compile(r"\\([{}()+\-.*?^$\[\]\\|&#~\s])")
+# Metacharacters that must be escaped (including '\' so regex escapes like '\d'
+# and trailing unescaped backslashes before '$' are rejected).
+_REGEX_METACHARACTERS = "{}()+.*?^$[]|\\"
+
+
 def is_fully_escaped(s: str) -> bool:
     # we know we won't compile with re.VERBOSE, so whitespace doesn't need to be escaped
-    metacharacters = "{}()+.*?^$[]|"
-    # Strip all escape sequences (backslash + any char), then check if any
-    # metacharacter remains unescaped in the resulting string.
-    stripped = re.sub(r"\\.", "", s)
-    return not any(c in metacharacters for c in stripped)
+    # Strip recognized literal escapes, then verify no metacharacter or
+    # remaining backslash (e.g. regex escapes like \d or trailing \) remains.
+    stripped = _ESCAPED_LITERAL_RE.sub("", s)
+    return not any(c in _REGEX_METACHARACTERS for c in stripped)
 
 
 def unescape(s: str) -> str:
-    return re.sub(r"\\([{}()+-.*?^$\[\]\s\\|])", r"\1", s)
+    return _ESCAPED_LITERAL_RE.sub(r"\1", s)
 
 
 # These classes conceptually differ from ExceptionInfo in that ExceptionInfo is tied, and
@@ -1432,14 +1439,16 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
     def expected_type(self) -> str:
         subexcs = []
         for e in self.expected_exceptions:
-            if isinstance(e, RaisesExc):
-                subexcs.append(repr(e))
-            elif isinstance(e, RaisesGroup):
-                subexcs.append(e.expected_type())
-            elif isinstance(e, type):
-                subexcs.append(e.__name__)
-            else:  # pragma: no cover
-                raise AssertionError("unknown type")
+            match e:
+                case RaisesExc():
+                    subexc = repr(e)
+                case RaisesGroup():
+                    subexc = e.expected_type()
+                case type():
+                    subexc = e.__name__
+                case _:  # pragma: no cover
+                    raise AssertionError("unknown type")
+            subexcs.append(subexc)
         group_type = "Base" if self.is_baseexception else ""
         return f"{group_type}ExceptionGroup({', '.join(subexcs)})"
 

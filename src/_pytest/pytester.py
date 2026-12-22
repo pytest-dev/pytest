@@ -23,6 +23,7 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import site
 import subprocess
 import sys
 import traceback
@@ -368,7 +369,7 @@ class HookRecorder:
                 continue
             if when and rep.when != when:
                 continue
-            if not inamepart or inamepart in rep.nodeid.split("::"):
+            if not inamepart or inamepart in (rep.id.path, *rep.id.names):
                 values.append(rep)
         if not values:
             raise ValueError(
@@ -512,7 +513,8 @@ def _config_for_test() -> Generator[Config]:
 # Regex to match the session duration string in the summary: "74.34s".
 rex_session_duration = re.compile(r"\d+\.\d\ds")
 # Regex to match all the counts and phrases in the summary line: "34 passed, 111 skipped".
-rex_outcome = re.compile(r"(\d+) (\w+)")
+# Subtest counts span two words: "2 subtests passed, 1 subtests failed".
+rex_outcome = re.compile(r"(\d+) ((?:subtests )?\w+)")
 
 
 @final
@@ -563,6 +565,9 @@ class RunResult:
             ======= 1 failed, 1 passed, 1 warning, 1 error in 0.13s ====
 
         Will return ``{"failed": 1, "passed": 1, "warnings": 1, "errors": 1}``.
+
+        This method parses pytest's standard terminal summary. Plugins that
+        modify or remove that summary can make the outcomes unavailable.
         """
         return self.parse_summary_nouns(self.outlines)
 
@@ -582,7 +587,13 @@ class RunResult:
                 ret = {noun: int(count) for (count, noun) in outcomes}
                 break
         else:
-            raise ValueError("Pytest terminal summary report not found")
+            raise ValueError(
+                "Pytest terminal summary report not found. "
+                "Plugins that modify pytest's terminal output can break outcome "
+                "parsing. Disable the plugin for the test run, for example with "
+                "`-p no:<plugin>`, or disable plugin autoloading with "
+                "`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`."
+            )
 
         to_plural = {
             "warning": "warnings",
@@ -606,6 +617,9 @@ class RunResult:
         numbers (0 means it didn't occur) in the text output from a test run.
 
         ``warnings`` and ``deselected`` are only checked if not None.
+
+        This method requires pytest's standard terminal summary; see
+        :meth:`parseoutcomes`.
         """
         __tracebackhide__ = True
         from _pytest.pytester_assertions import assert_outcomes
@@ -697,6 +711,9 @@ class Pytester:
         self._request.addfinalizer(self._finalize)
         self._method = self._request.config.getoption("--runpytest")
         self._test_tmproot = tmp_path_factory.mktemp(f"tmp-{name}", numbered=True)
+        # Paths inserted via syspathinsert(), in insertion order, so they can
+        # also be passed to subprocesses through PYTHONPATH.
+        self._syspathinserts: list[Path] = []
 
         self._monkeypatch = mp = monkeypatch
         self.chdir()
@@ -707,10 +724,19 @@ class Pytester:
         mp.delenv("PYTEST_ADDOPTS", raising=False)
         # Ensure no user config is used.
         tmphome = str(self.path)
+        if (
+            site.ENABLE_USER_SITE
+            and site.getusersitepackages() in sys.path
+            and not os.environ.get("PYTHONUSERBASE")
+        ):
+            mp.setenv("PYTHONUSERBASE", site.getuserbase())
         mp.setenv("HOME", tmphome)
         mp.setenv("USERPROFILE", tmphome)
         # Do not use colors for inner runs by default.
         mp.setenv("PY_COLORS", "0")
+        # Use UTF-8 mode for Python subprocesses before it becomes the default.
+        if sys.version_info < (3, 15) and "PYTHONUTF8" not in os.environ:
+            mp.setenv("PYTHONUTF8", "1")
 
     @property
     def path(self) -> Path:
@@ -912,6 +938,10 @@ class Pytester:
         This is undone automatically when this object dies at the end of each
         test.
 
+        The path is also prepended to ``PYTHONPATH`` for subprocesses started
+        through :py:meth:`popen` (and so :py:meth:`run` and
+        :py:meth:`runpytest_subprocess`).
+
         :param path:
             The path.
         """
@@ -919,6 +949,7 @@ class Pytester:
             path = self.path
 
         self._monkeypatch.syspath_prepend(str(path))
+        self._syspathinserts.append(Path(path))
 
     def mkdir(self, name: str | os.PathLike[str]) -> Path:
         """Create a new (sub)directory.
@@ -1226,9 +1257,12 @@ class Pytester:
             if str(x).startswith("--basetemp"):
                 break
         else:
-            new_args.append(
-                "--basetemp={}".format(self.path.parent.joinpath("basetemp"))
-            )
+            # Use a basetemp private to this Pytester instance. A basetemp
+            # shared by all pytester tests is wiped when each inner session
+            # starts, so inner runs of different tests would reuse the same
+            # numbered tmp_path directories and delete the ones an earlier
+            # (possibly failing) test left behind (#12731).
+            new_args.append("--basetemp={}".format(self._test_tmproot / "basetemp"))
         return new_args
 
     def parseconfig(self, *args: str | os.PathLike[str]) -> Config:
@@ -1357,13 +1391,16 @@ class Pytester:
         """Invoke :py:class:`subprocess.Popen`.
 
         Calls :py:class:`subprocess.Popen` making sure the current working
-        directory is in ``PYTHONPATH``.
+        directory and any paths added with :py:meth:`syspathinsert` are in
+        ``PYTHONPATH``.
 
         You probably want to use :py:meth:`run` instead.
         """
         env = os.environ.copy()
+        # Most recently inserted first, mirroring sys.path.insert(0, ...).
+        syspathinserts = [str(p) for p in reversed(self._syspathinserts)]
         env["PYTHONPATH"] = os.pathsep.join(
-            filter(None, [os.getcwd(), env.get("PYTHONPATH", "")])
+            filter(None, [*syspathinserts, os.getcwd(), env.get("PYTHONPATH", "")])
         )
         kw["env"] = env
 
@@ -1393,7 +1430,7 @@ class Pytester:
         """Run a command with arguments.
 
         Run a process using :py:class:`subprocess.Popen` saving the stdout and
-        stderr.
+        stderr. The output is decoded as UTF-8, with undecodable bytes escaped.
 
         :param cmdargs:
             The sequence of arguments to pass to :py:class:`subprocess.Popen`,
@@ -1459,7 +1496,12 @@ class Pytester:
             f1.flush()
             f2.flush()
 
-        with p1.open(encoding="utf8") as f1, p2.open(encoding="utf8") as f2:
+        # The command may write bytes which are not valid UTF-8. Escaping them
+        # keeps the byte values, and keeps the result printable by _dump_lines.
+        with (
+            p1.open(encoding="utf8", errors="backslashreplace") as f1,
+            p2.open(encoding="utf8", errors="backslashreplace") as f2,
+        ):
             out = f1.read().splitlines()
             err = f2.read().splitlines()
 

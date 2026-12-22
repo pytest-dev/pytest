@@ -1,0 +1,1 @@
+``pytest.xfail`` now accepts a ``pytrace`` parameter. Set it to ``False`` to suppress the Python traceback, for example: ``pytest.xfail(reason="reason", pytrace=False)``.

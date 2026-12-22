@@ -24,6 +24,7 @@ from pathlib import Path
 from pathlib import PurePath
 from posixpath import sep as posix_sep
 import shutil
+import stat
 import sys
 import types
 from types import ModuleType
@@ -69,6 +70,33 @@ def get_lock_path(path: _AnyPurePath) -> _AnyPurePath:
     return path.joinpath(".lock")
 
 
+def _chmod_rwx(p: str) -> bool:
+    """Grant owner sufficient permissions for deletion.
+
+    Directories get ``S_IRWXU`` (read+write+exec for traversal).
+    Regular files get ``S_IRUSR | S_IWUSR`` only, to avoid making
+    non-executable files executable as a side effect.
+
+    Returns True if permissions were actually changed, False if they were
+    already sufficient or couldn't be changed.
+    """
+    try:
+        old_mode = os.stat(p).st_mode
+    except OSError:
+        # Path may have been removed concurrently, or be inaccessible.
+        return False
+    perm_mode = stat.S_IMODE(old_mode)
+    bits = stat.S_IRWXU if stat.S_ISDIR(old_mode) else stat.S_IRUSR | stat.S_IWUSR
+    new_mode = perm_mode | bits
+    if perm_mode == new_mode:
+        return False
+    try:
+        os.chmod(p, new_mode)
+    except OSError:
+        return False
+    return True
+
+
 def on_rm_rf_error(
     func: Callable[..., Any] | None,
     path: str,
@@ -97,32 +125,48 @@ def on_rm_rf_error(
         )
         return False
 
+    p = Path(path)
+
+    if func in (os.open, os.scandir):
+        # Directory traversal failed (e.g. missing S_IXUSR). Fix permissions
+        # on the path and its parent (bounded by start_path), then remove it
+        # ourselves since rmtree skips entries after the error handler returns.
+        # See: https://github.com/pytest-dev/pytest/issues/7940
+        parent_changed = False
+        parent = p.parent
+        # Never chmod outside the tree rooted at start_path.
+        if parent not in (p, start_path):
+            parent_changed = _chmod_rwx(str(parent))
+        path_changed = _chmod_rwx(str(p))
+        if not (parent_changed or path_changed):
+            return False
+        if p.is_dir():
+            rm_rf(p)
+        else:
+            try:
+                os.unlink(str(p))
+            except OSError:
+                return False
+        return True
+
     if func not in (os.rmdir, os.remove, os.unlink):
-        if func not in (os.open,):
-            warnings.warn(
-                PytestWarning(
-                    f"(rm_rf) unknown function {func} when removing {path}:\n{type(exc)}: {exc}"
-                )
+        warnings.warn(
+            PytestWarning(
+                f"(rm_rf) unknown function {func} when removing {path}:\n{type(exc)}: {exc}"
             )
+        )
         return False
 
     # Chmod + retry.
-    import stat
-
-    def chmod_rw(p: str) -> None:
-        mode = os.stat(p).st_mode
-        os.chmod(p, mode | stat.S_IRUSR | stat.S_IWUSR)
-
-    # For files, we need to recursively go upwards in the directories to
-    # ensure they all are also writable.
-    p = Path(path)
-    if p.is_file():
-        for parent in p.parents:
-            chmod_rw(str(parent))
+    # Removing a file or an empty directory requires write access to its
+    # parent, which may also be inaccessible through its own parents.
+    if p.is_file() or func is os.rmdir:
+        for parent in p.parents:  # pragma: no branch
+            _chmod_rwx(str(parent))
             # Stop when we reach the original path passed to rm_rf.
             if parent == start_path:
                 break
-    chmod_rw(str(path))
+    _chmod_rwx(str(path))
 
     func(path)
     return True
@@ -158,11 +202,15 @@ def get_extended_length_path_str(path: str) -> str:
     return long_path_prefix + path
 
 
-def rm_rf(path: Path) -> None:
+def rm_rf(path: Path, *, start_path: Path | None = None) -> None:
     """Remove the path contents recursively, even if some elements
-    are read-only."""
+    are read-only.
+
+    Parent directories are made writable up to ``start_path``, which defaults
+    to ``path``.
+    """
     path = ensure_extended_length_path(path)
-    onerror = partial(on_rm_rf_error, start_path=path)
+    onerror = partial(on_rm_rf_error, start_path=start_path or path)
     if sys.version_info >= (3, 12):
         shutil.rmtree(str(path), onexc=onerror)
     else:
@@ -276,6 +324,26 @@ def register_cleanup_lock_removal(lock_path: Path, register: Any) -> Any:
     return register(cleanup_on_exit)
 
 
+def _rm_rf_lock_last(path: Path) -> None:
+    """Remove a directory, but its lock only after everything else in it,
+    just before the directory itself.
+
+    Subdirectories are removed with rm_rf. An error removing anything else is
+    raised: the caller removes the lock and leaves the directory to a later
+    cleanup.
+    """
+    lock = get_lock_path(path)
+    with os.scandir(path) as it:
+        entries = [entry for entry in it if entry.name != lock.name]
+    for entry in entries:
+        if entry.is_dir(follow_symlinks=False):
+            rm_rf(Path(entry.path), start_path=path)
+        else:
+            os.unlink(entry.path)
+    os.unlink(lock)
+    os.rmdir(path)
+
+
 def maybe_delete_a_numbered_dir(path: Path) -> None:
     """Remove a numbered directory if its lock can be obtained and it does
     not seem to be in use."""
@@ -287,7 +355,11 @@ def maybe_delete_a_numbered_dir(path: Path) -> None:
 
         garbage = parent.joinpath(f"garbage-{uuid.uuid4()}")
         path.rename(garbage)
-        rm_rf(garbage)
+        # The lock moved with the directory. It is removed only after
+        # everything else, so that no other process can lock the directory
+        # while this one empties it (#15435).
+        lock_path = get_lock_path(garbage)
+        _rm_rf_lock_last(garbage)
     except OSError:
         #  known races:
         #  * other process did a cleanup at the same time
@@ -302,6 +374,34 @@ def maybe_delete_a_numbered_dir(path: Path) -> None:
                 lock_path.unlink()
             except OSError:
                 pass
+
+
+def maybe_delete_a_garbage_dir(path: Path) -> None:
+    """Remove a garbage directory, taking it over by renaming it.
+
+    Unlike :func:`maybe_delete_a_numbered_dir`, this writes no lock into the
+    directory first. A garbage directory without a lock may still be being
+    emptied by another process: by this function, which takes no lock, by
+    :func:`maybe_delete_a_numbered_dir` between removing its lock and its last
+    ``rmdir``, or by an older pytest, whose ``rm_rf`` removed the ``.lock``
+    long before its last ``rmdir``. A lock written into the directory in that
+    time is an entry that last ``rmdir`` finds, and it fails with "Directory
+    not empty".
+
+    Renaming is enough to take it over, since only one rename of a name can
+    succeed. A process still emptying the directory then finds its entries
+    already removed, or the directory itself gone, and ``rm_rf`` ignores both.
+    """
+    path = ensure_extended_length_path(path)
+    try:
+        garbage = path.parent.joinpath(f"garbage-{uuid.uuid4()}")
+        path.rename(garbage)
+        rm_rf(garbage)
+    except OSError:
+        #  known races:
+        #  * other process removed or took over the directory first
+        #  * other process emptying the same directory at the same time
+        return
 
 
 def ensure_deletable(path: Path, consider_lock_dead_if_created_before: float) -> bool:
@@ -353,8 +453,14 @@ def cleanup_candidates(root: Path, prefix: str, keep: int) -> Iterator[Path]:
 def cleanup_dead_symlinks(root: Path) -> None:
     for left_dir in root.iterdir():
         if left_dir.is_symlink():
-            if not left_dir.resolve().exists():
-                left_dir.unlink()
+            try:
+                target = left_dir.resolve()
+            except OSError:
+                # The link cannot be followed, for example on Windows with
+                # RedirectionGuard enabled (WinError 448). Leave it alone.
+                continue
+            if not target.exists():
+                left_dir.unlink(missing_ok=True)
 
 
 def cleanup_numbered_dir(
@@ -366,7 +472,8 @@ def cleanup_numbered_dir(
     for path in cleanup_candidates(root, prefix, keep):
         try_cleanup(path, consider_lock_dead_if_created_before)
     for path in root.glob("garbage-*"):
-        try_cleanup(path, consider_lock_dead_if_created_before)
+        if ensure_deletable(path, consider_lock_dead_if_created_before):
+            maybe_delete_a_garbage_dir(path)
 
     cleanup_dead_symlinks(root)
 
@@ -607,8 +714,7 @@ def import_path(
 
         if module_file.endswith((".pyc", ".pyo")):
             module_file = module_file[:-1]
-        if module_file.endswith(os.sep + "__init__.py"):
-            module_file = module_file[: -(len(os.sep + "__init__.py"))]
+        module_file = module_file.removesuffix(os.sep + "__init__.py")
 
         try:
             is_same = _is_same(str(path), module_file)
@@ -1051,4 +1157,12 @@ def samefile_nofollow(p1: Path, p2: Path) -> bool:
 
     Unlike Path.samefile(), does not resolve symlinks.
     """
-    return os.path.samestat(p1.lstat(), p2.lstat())
+    s1, s2 = p1.lstat(), p2.lstat()
+    # On Windows st_ino is the file ID, which file systems are free to not support,
+    # in which case it is 0 for every file -- WinFsp mounts such as sshfs-win are one
+    # example. os.path.samestat() would then consider any two files on the volume to
+    # be the same (python/cpython#78116), so treat a zero file ID as "unknown" and
+    # leave the caller with plain path comparison (#14864).
+    if s1.st_ino == 0 or s2.st_ino == 0:
+        return False
+    return os.path.samestat(s1, s2)
