@@ -684,6 +684,8 @@ class ApproxTimedelta(Approx[datetime | timedelta]):
     Relative tolerance is not supported for datetime comparisons.
     """
 
+    abs: timedelta
+
     def __init__(
         self,
         expected: datetime | timedelta,
@@ -746,9 +748,21 @@ class ApproxTimedelta(Approx[datetime | timedelta]):
     def __repr__(self) -> str:
         return f"{self.expected} ± {self.abs}"
 
+    def _abs_diff(self, actual: Any) -> timedelta:
+        # -timedelta.max is not representable. Subtract the smaller duration
+        # from the larger one so the intermediate result cannot underflow.
+        if (
+            isinstance(self.expected, timedelta)
+            and isinstance(actual, timedelta)
+            and actual > self.expected
+        ):
+            return actual - self.expected
+        difference: timedelta = self.expected - actual
+        return builtins.abs(difference)
+
     def __eq__(self, actual) -> bool:
         try:
-            return bool(builtins.abs(self.expected - actual) <= self.abs)
+            return bool(self._abs_diff(actual) <= self.abs)
         except (TypeError, OverflowError):
             return False
 
@@ -757,7 +771,7 @@ class ApproxTimedelta(Approx[datetime | timedelta]):
 
     def _repr_compare(self, other_side: Any) -> list[str]:
         try:
-            abs_diff = builtins.abs(self.expected - other_side)
+            abs_diff: timedelta | str = self._abs_diff(other_side)
         except (TypeError, OverflowError):
             abs_diff = "N/A"
         return [
