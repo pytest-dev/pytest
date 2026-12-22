@@ -502,6 +502,39 @@ class TestAssert_reprcompare:
             "+ spam",
         ]
 
+    @pytest.mark.parametrize(
+        "left, right",
+        [("cat", pytest.approx(3)), (pytest.approx(3), "cat")],
+        ids=["str-on-the-left", "str-on-the-right"],
+    )
+    def test_approx_wins_over_text(self, left: Any, right: Any) -> None:
+        """``approx`` explains itself even when the other operand is a string.
+
+        The ``approx`` cases are matched before the ``str`` ones, which stop
+        the dispatch; swapping that order silently drops this explanation.
+        """
+        lines = callequal(left, right)
+        assert lines is not None
+        assert lines[1:] == [
+            "",
+            "comparison failed",
+            "Obtained: cat",
+            "Expected: 3 ± 3.0e-06",
+        ]
+
+    @pytest.mark.parametrize(
+        "left, right",
+        [("cat", ["c", "a", "t"]), (["c", "a", "t"], "cat")],
+        ids=["str-on-the-left", "str-on-the-right"],
+    )
+    def test_no_sequence_diff_against_text(self, left: Any, right: Any) -> None:
+        """A string compared to another sequence gets no explanation.
+
+        ``str`` is a ``Sequence``, so the ``str`` cases have to stop the
+        dispatch before the sequence one describes the string per character.
+        """
+        assert callequal(left, right) is None
+
     def test_text_diff_ndiff_style(self) -> None:
         assert list(
             _compare_eq_text(
@@ -1416,6 +1449,39 @@ class TestAssert_reprcompare_dataclass:
         result.assert_outcomes(failed=1, passed=0)
         result.stdout.no_re_match_line(".*AttributeError.*")
 
+    def test_comparing_dataclass_types(self) -> None:
+        @dataclasses.dataclass
+        class A:
+            x: int
+
+        @dataclasses.dataclass
+        class B:
+            x: int = 1
+
+        @dataclasses.dataclass
+        class C:
+            x: int = 1
+
+        @attr.s
+        class D:
+            x = attr.ib()
+
+        # Classes (not instances) have no field values to compare.
+        assert callequal(A, B) is None
+        assert callequal(B, C) is None
+        assert callequal(B, int) is None
+        assert callequal(D, A) is None
+
+        @dataclasses.dataclass
+        class Holder:
+            kind: type
+
+        # A class stored in a field of an instance.
+        lines = callequal(Holder(A), Holder(B))
+        assert lines is not None
+        assert "Differing attributes:" in lines
+        assert not any("AttributeError" in line for line in lines)
+
 
 class TestAssert_reprcompare_attrsclass:
     def test_attrs(self) -> None:
@@ -1968,6 +2034,35 @@ class TestTruncateExplanation:
 
         result.stdout.no_fnmatch_line("*TypeError*")
         result.stdout.fnmatch_lines(["*Full output truncated, use '-vv' to show*"])
+
+    @pytest.mark.parametrize(
+        "name", ["truncation_limit_lines", "truncation_limit_chars"]
+    )
+    def test_truncation_limit_invalid(self, pytester: Pytester, name: str) -> None:
+        """An invalid limit is a usage error, instead of an error on a failing assert."""
+        pytester.makeini(f"[pytest]\n{name} = abc\n")
+        pytester.makepyfile("def test(): assert 1 == 2")
+
+        result = pytester.runpytest()
+
+        assert result.ret == pytest.ExitCode.USAGE_ERROR
+        result.stderr.fnmatch_lines(
+            [f"*config option '{name}' expects an int, got 'abc'"]
+        )
+
+    def test_verbosity_assertions_invalid(self, pytester: Pytester) -> None:
+        """An invalid value is a usage error at startup, even if no assert fails."""
+        pytester.makeini("[pytest]\nverbosity_assertions = abc\n")
+        pytester.makepyfile("def test(): pass")
+
+        result = pytester.runpytest()
+
+        assert result.ret == pytest.ExitCode.USAGE_ERROR
+        result.stderr.fnmatch_lines(
+            [
+                "*config option 'verbosity_assertions' expects an int or 'auto', got 'abc'"
+            ]
+        )
 
 
 class TestMaterializeWithTruncation:
@@ -2654,8 +2749,14 @@ def test_assert_tuple_warning(pytester: Pytester) -> None:
     )
     result = pytester.runpytest()
     result.stdout.fnmatch_lines([f"*test_assert_tuple_warning.py:2:*{msg}*"])
+    result.assert_outcomes(passed=1, warnings=1)
+    # The warning should also appear when importing cached bytecode.
+    assert list(pytester.path.joinpath("__pycache__").glob("*-pytest-*.pyc"))
+    result = pytester.runpytest()
+    result.stdout.fnmatch_lines([f"*test_assert_tuple_warning.py:2:*{msg}*"])
+    result.assert_outcomes(passed=1, warnings=1)
 
-    # tuples with size != 2 should not trigger the warning
+    # An empty tuple is falsy, so it fails instead of triggering the warning.
     pytester.makepyfile(
         """
         def test_tuple():
@@ -2664,6 +2765,25 @@ def test_assert_tuple_warning(pytester: Pytester) -> None:
     )
     result = pytester.runpytest()
     assert msg not in result.stdout.str()
+
+
+@pytest.mark.filterwarnings("default")
+def test_assert_tuple_warning_as_error(pytester: Pytester) -> None:
+    """The warning also errors at collection when loading cached bytecode."""
+    pytester.makepyfile(
+        """
+        def test_tuple():
+            assert(False, 'you shall not pass')
+    """
+    )
+    # An erroring rewrite writes no bytecode, so cache the module with a plain run.
+    pytester.runpytest().assert_outcomes(passed=1, warnings=1)
+    assert list(pytester.path.joinpath("__pycache__").glob("*-pytest-*.pyc"))
+    result = pytester.runpytest("-W", "error::pytest.PytestAssertRewriteWarning")
+    result.assert_outcomes(errors=1)
+    result.stdout.fnmatch_lines(
+        ["*PytestAssertRewriteWarning: assertion is always true*"]
+    )
 
 
 def test_assert_indirect_tuple_no_warning(pytester: Pytester) -> None:
@@ -2740,7 +2860,7 @@ def test_exit_from_assertrepr_compare(monkeypatch) -> None:
     def raise_exit(obj):
         outcomes.exit("Quitting debugger")
 
-    monkeypatch.setattr(_compare_any, "istext", raise_exit)
+    monkeypatch.setattr(_compare_any, "isdatacls", raise_exit)
 
     with pytest.raises(outcomes.Exit, match="Quitting debugger"):
         callequal(1, 1)
@@ -2827,9 +2947,9 @@ def test_exception_before_first_yield_emits_summary_and_notice(monkeypatch) -> N
     def raise_value_error(obj):
         raise ValueError("synthetic repr failure")
 
-    # ``istext`` is called before the first yield, so this triggers the
+    # ``isdatacls`` is called before the first yield, so this triggers the
     # failure path on the very first ``next()``.
-    monkeypatch.setattr(_compare_any, "istext", raise_value_error)
+    monkeypatch.setattr(_compare_any, "isdatacls", raise_value_error)
 
     expl = callequal(1, 1)
     assert expl is not None

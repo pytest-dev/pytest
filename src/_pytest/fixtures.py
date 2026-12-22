@@ -314,12 +314,23 @@ def get_param_argkeys(item: nodes.Item, scope: Scope) -> Iterator[ParamArgKey]:
 
 
 def reorder_items(items: Sequence[nodes.Item]) -> list[nodes.Item]:
+    # Only parametrized items can contribute keys. Keep their collection
+    # order and visit each item once per distinct high scope.
+    items_by_scope: dict[Scope, list[nodes.Item]] = {scope: [] for scope in HIGH_SCOPES}
+    for item in items:
+        callspec = getattr(item, "callspec", None)
+        if callspec is None:
+            continue
+        for scope in set(callspec._arg2scope.values()):
+            if scope is not Scope.Function:
+                items_by_scope[scope].append(item)
+
     argkeys_by_item: dict[Scope, dict[nodes.Item, OrderedSet[ParamArgKey]]] = {}
     items_by_argkey: dict[Scope, dict[ParamArgKey, OrderedDict[nodes.Item, None]]] = {}
     for scope in HIGH_SCOPES:
         scoped_argkeys_by_item = argkeys_by_item[scope] = {}
         scoped_items_by_argkey = items_by_argkey[scope] = defaultdict(OrderedDict)
-        for item in items:
+        for item in items_by_scope[scope]:
             argkeys = dict.fromkeys(get_param_argkeys(item, scope))
             if argkeys:
                 scoped_argkeys_by_item[item] = argkeys
@@ -347,6 +358,11 @@ def reorder_items_atscope(
 
     scoped_items_by_argkey = items_by_argkey[scope]
     scoped_argkeys_by_item = argkeys_by_item[scope]
+
+    if not scoped_argkeys_by_item:
+        return reorder_items_atscope(
+            items, argkeys_by_item, items_by_argkey, scope.next_lower()
+        )
 
     ignore: set[ParamArgKey] = set()
     items_deque = deque(items)
@@ -1134,7 +1150,6 @@ class FixtureDef(Generic[FixtureValue]):
         ids: tuple[object | None, ...] | Callable[[Any], object | None] | None = None,
         *,
         node: nodes.Node | NotSetType = NOTSET,
-        # only used in a deprecationwarning msg, can be removed in pytest9
         _autouse: bool = False,
         _ispytest: bool = False,
     ) -> None:
@@ -1196,8 +1211,8 @@ class FixtureDef(Generic[FixtureValue]):
         self.cached_result: _FixtureCachedResult[FixtureValue] | None = None
         self._finalizers: Final[list[Callable[[], object]]] = []
 
-        # only used to emit a deprecationwarning, can be removed in pytest9
-        self._autouse = _autouse
+        # Whether this fixture was defined with autouse=True.
+        self._autouse: Final = _autouse
 
     @property
     def scope(self) -> ScopeName:
@@ -2485,6 +2500,8 @@ def _show_fixtures_per_test(config: Config, session: Session) -> None:
             return
         prettypath = _pretty_fixture_path(invocation_dir, fixture_def.func)
         tw.write(f"{argname}", green=True)
+        if fixture_def._autouse:
+            tw.write(" [autouse]", cyan=True)
         tw.write(f" -- {prettypath}", yellow=True)
         tw.write("\n")
         fixture_doc = inspect.getdoc(fixture_def.func)
@@ -2532,7 +2549,12 @@ def _showfixtures_main(config: Config, session: Session) -> None:
 
     fm = session._fixturemanager
     available = []
+    seen: set[tuple[str, str]] = set()
     for fixturedef in fm._get_all_fixture_defs():
+        loc = getlocation(fixturedef.func, invocation_dir)
+        if (fixturedef.argname, loc) in seen:
+            continue
+        seen.add((fixturedef.argname, loc))
         available.append(
             (
                 len(fixturedef.baseid),
@@ -2542,7 +2564,11 @@ def _showfixtures_main(config: Config, session: Session) -> None:
                 fixturedef,
             )
         )
-    available.sort()
+    # Sort by the display columns only. The tuple also carries the
+    # FixtureDef itself, which is not orderable: when the display
+    # columns tie (e.g. the same fixture function registered under
+    # two nodes), sorting the bare tuples raises TypeError (#15378).
+    available.sort(key=lambda item: item[:4])
 
     currentmodule = None
     for baseid, module, prettypath, argname, fixturedef in available:
