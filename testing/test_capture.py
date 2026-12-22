@@ -267,6 +267,39 @@ class TestPerTestCapturing:
             ]
         )
 
+    def test_parametrized_fixture_finalizer_captured_by_own_test(
+        self, pytester: Pytester
+    ) -> None:
+        """Finalizer output of a parametrized scoped fixture belongs to the
+        test using that fixture parameter."""
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture(scope="module", params=["A", "B", "C"])
+            def ola(request):
+                param = request.param
+                print(f"{param} setup")
+                request.addfinalizer(lambda: print(f"{param} finalizer"))
+                return param
+
+            def test_me(ola):
+                print(f"{ola} test")
+            """
+        )
+        rec = pytester.inline_run()
+        rec.assertoutcome(passed=3)
+        teardown_outputs = {
+            rep.nodeid.rpartition("::")[2]: rep.capstdout
+            for rep in rec.getreports("pytest_runtest_logreport")
+            if rep.when == "teardown"
+        }
+        assert teardown_outputs == {
+            "test_me[A]": "A setup\nA test\nA finalizer\n",
+            "test_me[B]": "B setup\nB test\nB finalizer\n",
+            "test_me[C]": "C setup\nC test\nC finalizer\n",
+        }
+
     def test_capturing_outerr(self, pytester: Pytester) -> None:
         p1 = pytester.makepyfile(
             """\

@@ -115,6 +115,13 @@ _FixtureCachedResult = (
 )
 
 
+def _cache_key_equal(left: object, right: object) -> bool:
+    try:
+        return bool(left == right)
+    except (ValueError, RuntimeError):
+        return left is right
+
+
 def pytest_sessionstart(session: Session) -> None:
     session._fixturemanager = FixtureManager(session)
 
@@ -1212,7 +1219,7 @@ class FixtureDef(Generic[FixtureValue]):
     def addfinalizer(self, finalizer: Callable[[], object]) -> None:
         self._finalizers.append(finalizer)
 
-    def finish(self, request: SubRequest) -> None:
+    def finish(self, request: FixtureRequest) -> None:
         if self.cached_result is None:
             # Already finished. It is assumed that finalizers cannot be added in
             # this state.
@@ -1259,13 +1266,7 @@ class FixtureDef(Generic[FixtureValue]):
         if self.cached_result is not None:
             request_cache_key = self.cache_key(request)
             cache_key = self.cached_result[1]
-            try:
-                # Attempt to make a normal == check: this might fail for objects
-                # which do not implement the standard comparison (like numpy arrays -- #6497).
-                cache_hit = bool(request_cache_key == cache_key)
-            except (ValueError, RuntimeError):
-                # If the comparison raises, use 'is' as fallback.
-                cache_hit = request_cache_key is cache_key
+            cache_hit = _cache_key_equal(request_cache_key, cache_key)
 
             if cache_hit:
                 if self.cached_result[2] is not None:
@@ -2073,6 +2074,48 @@ class FixtureManager:
     def pytest_collection_modifyitems(self, items: list[nodes.Item]) -> None:
         # Separate parametrized setups.
         items[:] = reorder_items(items)
+
+    @hookimpl(wrapper=True, trylast=True)
+    def pytest_runtest_teardown(
+        self, item: nodes.Item, nextitem: nodes.Item | None
+    ) -> Generator[None]:
+        try:
+            return (yield)
+        finally:
+            self._finalize_parametrized_fixtures(item, nextitem)
+
+    def _finalize_parametrized_fixtures(
+        self, item: nodes.Item, nextitem: nodes.Item | None
+    ) -> None:
+        """Finalize a scoped fixture during teardown when the next item changes
+        its parameter, keeping its output with the current item.
+        """
+        request = getattr(item, "_request", None)
+        callspec = getattr(item, "callspec", None)
+        next_callspec = getattr(nextitem, "callspec", None)
+        next_fixtureinfo = getattr(nextitem, "_fixtureinfo", None)
+        if (
+            not isinstance(request, FixtureRequest)
+            or callspec is None
+            or next_callspec is None
+            or next_fixtureinfo is None
+        ):
+            return
+        for argname, fixturedef in list(request._fixture_defs.items()):
+            if argname not in callspec.params or fixturedef.cached_result is None:
+                continue
+            next_fixturedefs = next_fixtureinfo.name2fixturedefs.get(argname)
+            if (
+                not next_fixturedefs
+                or next_fixturedefs[-1] is not fixturedef
+                or argname not in next_callspec.params
+            ):
+                continue
+            if _cache_key_equal(
+                next_callspec.params[argname], fixturedef.cached_result[1]
+            ):
+                continue
+            fixturedef.finish(request)
 
     def _register_fixture(
         self,
