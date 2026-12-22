@@ -120,6 +120,72 @@ def pytest_runtest_protocol(item: Item, nextitem: Item | None) -> bool:
     return True
 
 
+@dataclasses.dataclass(frozen=True)
+class _ParametrizedExceptionSnapshot:
+    """Links of one parametrized exception, taken before the test runs.
+
+    The snapshot restores itself. ``__suppress_context__`` is assigned last
+    because assigning ``__cause__`` forces that flag on, including when the
+    cause is set back to ``None``.
+    """
+
+    exception: BaseException
+    traceback: types.TracebackType | None
+    context: BaseException | None
+    cause: BaseException | None
+    suppress_context: bool
+
+    @classmethod
+    def capture(cls, exception: BaseException) -> _ParametrizedExceptionSnapshot:
+        return cls(
+            exception,
+            exception.__traceback__,
+            exception.__context__,
+            exception.__cause__,
+            exception.__suppress_context__,
+        )
+
+    def restore(self) -> None:
+        self.exception.__traceback__ = self.traceback
+        self.exception.__context__ = self.context
+        self.exception.__cause__ = self.cause
+        self.exception.__suppress_context__ = self.suppress_context
+
+
+@dataclasses.dataclass(frozen=True)
+class _ParametrizedExceptionSnapshots:
+    """Every exception parameter of one item, restored together (#15483)."""
+
+    snapshots: tuple[_ParametrizedExceptionSnapshot, ...]
+
+    @classmethod
+    def from_item(cls, item: Item) -> _ParametrizedExceptionSnapshots | None:
+        """Snapshot ``BaseException`` values stored on ``item.callspec``.
+
+        ``@pytest.mark.parametrize`` keeps those instances for the whole
+        session. Raising one writes the test traceback onto that object.
+        The same instance used for two arguments is snapshotted once.
+        """
+        callspec = getattr(item, "callspec", None)
+        params = getattr(callspec, "params", None)
+        if not isinstance(params, dict):
+            return None
+        snapshots: list[_ParametrizedExceptionSnapshot] = []
+        seen: set[int] = set()
+        for value in params.values():
+            if not isinstance(value, BaseException) or id(value) in seen:
+                continue
+            seen.add(id(value))
+            snapshots.append(_ParametrizedExceptionSnapshot.capture(value))
+        if not snapshots:
+            return None
+        return cls(tuple(snapshots))
+
+    def restore(self) -> None:
+        for snapshot in self.snapshots:
+            snapshot.restore()
+
+
 def runtestprotocol(
     item: Item, log: bool = True, nextitem: Item | None = None
 ) -> list[TestReport]:
@@ -128,6 +194,7 @@ def runtestprotocol(
         # This only happens if the item is re-run, as is done by
         # pytest-rerunfailures.
         item._initrequest()  # type: ignore[attr-defined]
+    snapshots = _ParametrizedExceptionSnapshots.from_item(item)
     try:
         rep = call_and_report(item, "setup", log)
         reports = [rep]
@@ -143,6 +210,9 @@ def runtestprotocol(
             nextitem = None
         reports.append(call_and_report(item, "teardown", log, nextitem=nextitem))
     finally:
+        # Restore only after the teardown report has copied the exception chain.
+        if snapshots is not None:
+            snapshots.restore()
         # After all teardown hooks have been called (or an exception was reraised)
         # want funcargs and request info to go away.
         if hasrequest:
@@ -296,12 +366,8 @@ class CallInfo(Generic[TResult]):
     _result: TResult | None
     #: The captured exception of the call, if it raised.
     excinfo: ExceptionInfo[BaseException] | None
-    #: The system time when the call started, in seconds since the epoch.
-    start: float
-    #: The system time when the call ended, in seconds since the epoch.
-    stop: float
-    #: The call duration, in seconds.
-    duration: float
+    # The timing of the call; ``start``, ``stop`` and ``duration`` are views on it.
+    _duration: timing.Duration
     #: The context of invocation: "collect", "setup", "call" or "teardown".
     when: Literal["collect", "setup", "call", "teardown"]
 
@@ -309,9 +375,7 @@ class CallInfo(Generic[TResult]):
         self,
         result: TResult | None,
         excinfo: ExceptionInfo[BaseException] | None,
-        start: float,
-        stop: float,
-        duration: float,
+        duration: timing.Duration,
         when: Literal["collect", "setup", "call", "teardown"],
         *,
         _ispytest: bool = False,
@@ -319,10 +383,40 @@ class CallInfo(Generic[TResult]):
         check_ispytest(_ispytest)
         self._result = result
         self.excinfo = excinfo
-        self.start = start
-        self.stop = stop
-        self.duration = duration
+        self._duration = duration
         self.when = when
+
+    @property
+    def start(self) -> float:
+        """The system time when the call started, in seconds since the epoch."""
+        return self._duration.start.time
+
+    @start.setter
+    def start(self, value: float) -> None:
+        start = dataclasses.replace(self._duration.start, time=value)
+        self._duration = dataclasses.replace(self._duration, start=start)
+
+    @property
+    def stop(self) -> float:
+        """The system time when the call ended, in seconds since the epoch."""
+        return self._duration.stop.time
+
+    @stop.setter
+    def stop(self, value: float) -> None:
+        stop = dataclasses.replace(self._duration.stop, time=value)
+        self._duration = dataclasses.replace(self._duration, stop=stop)
+
+    @property
+    def duration(self) -> float:
+        """The call duration, in seconds."""
+        return self._duration.seconds
+
+    @duration.setter
+    def duration(self, value: float) -> None:
+        stop = dataclasses.replace(
+            self._duration.stop, perf_count=self._duration.start.perf_count + value
+        )
+        self._duration = dataclasses.replace(self._duration, stop=stop)
 
     @property
     def result(self) -> TResult:
@@ -364,14 +458,11 @@ class CallInfo(Generic[TResult]):
             if reraise is not None and isinstance(excinfo.value, reraise):
                 raise
             result = None
-        duration = instant.elapsed()
         return cls(
-            start=duration.start.time,
-            stop=duration.stop.time,
-            duration=duration.seconds,
-            when=when,
             result=result,
             excinfo=excinfo,
+            duration=instant.elapsed(),
+            when=when,
             _ispytest=True,
         )
 

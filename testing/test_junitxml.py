@@ -18,6 +18,7 @@ from _pytest.junitxml import _JunitFamily
 from _pytest.junitxml import _JunitLogging
 from _pytest.junitxml import bin_xml_escape
 from _pytest.junitxml import LogXML
+from _pytest.junitxml import shorten_message
 from _pytest.monkeypatch import MonkeyPatch
 from _pytest.pytester import Pytester
 from _pytest.pytester import RunResult
@@ -461,7 +462,7 @@ class TestPython:
         pytester.makepyfile(
             """
             import pytest
-            @pytest.mark.skip(reason="hello24")
+            @pytest.mark.skip(reason="hello world")
             def test_skip():
                 assert True
         """
@@ -475,7 +476,7 @@ class TestPython:
             classname="test_mark_skip_contains_name_reason", name="test_skip"
         )
         snode = tnode.get_first_by_tag("skipped")
-        snode.assert_attr(type="pytest.skip", message="hello24")
+        snode.assert_attr(type="pytest.skip", message="hello world")
 
     @parametrize_families
     def test_mark_skipif_contains_name_reason(
@@ -550,6 +551,17 @@ class TestPython:
         node.assert_attr(failures=1)
         tnode = node.get_first_by_tag("testcase")
         tnode.assert_attr(classname="sub.test_hello", name="test_func")
+
+    def test_file_uses_forward_slashes(
+        self, pytester: Pytester, run_and_parse: RunAndParse
+    ) -> None:
+        """The file attribute uses "/" as separator on all platforms (#15453)."""
+        p = pytester.mkdir("sub").joinpath("test_hello.py")
+        p.write_text("def test_func(): pass", encoding="utf-8")
+        result, dom = run_and_parse(family="xunit1")
+        assert result.ret == 0
+        tnode = dom.get_first_by_tag("testcase")
+        tnode.assert_attr(file="sub/test_hello.py")
 
     @parametrize_families
     def test_internal_error(
@@ -654,6 +666,49 @@ class TestPython:
         tnode = node.get_first_by_tag("testcase")
         fnode = tnode.get_first_by_tag("failure")
         fnode.assert_attr(message="AssertionError: An error\nassert 0")
+
+    def test_failure_message_is_shortened(
+        self, pytester: Pytester, run_and_parse: RunAndParse
+    ) -> None:
+        """Long failure messages are shortened in the attribute, but kept in
+        full in the element text (#12223)."""
+        pytester.makepyfile(
+            """
+            def test_fail():
+                assert list(range(200)) == list(range(199)) + [999]
+        """
+        )
+        _result, dom = run_and_parse("-vv")
+        fnode = dom.get_first_by_tag("failure")
+        message = fnode["message"]
+        assert message.startswith("assert [0, 1, 2, ")
+        assert message.endswith("; full report in element text]")
+        assert len(message) < 1000
+        assert "Full diff:" in fnode.text
+        assert "999" in fnode.text
+
+    def test_error_message_is_shortened(
+        self, pytester: Pytester, run_and_parse: RunAndParse
+    ) -> None:
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture
+            def arg():
+                raise ValueError("a" * 2000)
+
+            def test_function(arg):
+                pass
+        """
+        )
+        _result, dom = run_and_parse()
+        fnode = dom.get_first_by_tag("error")
+        assert fnode["message"].startswith('failed on setup with "ValueError: aaa')
+        assert fnode["message"].endswith(
+            "...\n[truncated; full report in element text]"
+        )
+        assert "a" * 2000 in fnode.text
 
     @parametrize_families
     def test_failure_escape(
@@ -1407,6 +1462,103 @@ def test_record_attribute(pytester: Pytester, run_and_parse: RunAndParse) -> Non
 
 
 @pytest.mark.filterwarnings("default")
+@parametrize_families
+def test_record_attribute_on_test_and_teardown_failure(
+    pytester: Pytester, run_and_parse: RunAndParse, xunit_family: _JunitFamily
+) -> None:
+    pytester.makepyfile(
+        """
+        import pytest
+
+        @pytest.fixture
+        def other(record_xml_attribute):
+            record_xml_attribute("bar", 1)
+            yield
+            record_xml_attribute("baz", 2)
+            assert 0
+
+        def test_record(record_xml_attribute, other):
+            record_xml_attribute("foo", "<1")
+            assert 0
+    """
+    )
+    result, dom = run_and_parse(family=xunit_family)
+    result.assert_outcomes(failed=1, errors=1)
+    failure, error = dom.find_by_tag("testcase")
+    if xunit_family == "xunit1":
+        failure.assert_attr(bar="1", foo="<1")
+        error.assert_attr(bar="1", foo="<1", baz="2")
+    # For xunit2, run_and_parse validates the schema, which rejects the
+    # custom attributes, including the one recorded during teardown.
+
+
+@pytest.mark.filterwarnings("default")
+@parametrize_families
+def test_record_attribute_xdist(
+    pytester: Pytester,
+    monkeypatch: MonkeyPatch,
+    run_and_parse: RunAndParse,
+    xunit_family: _JunitFamily,
+) -> None:
+    """Attributes recorded on xdist workers end up in the XML written by the
+    controller (#8654)."""
+    pytest.importorskip("xdist")
+    monkeypatch.delenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", raising=False)
+    pytester.makepyfile(
+        """
+        import pytest
+
+        class Value:
+            def __str__(self):
+                return "value"
+
+        @pytest.fixture
+        def other(record_xml_attribute):
+            record_xml_attribute("bar", 1)
+        def test_record(record_xml_attribute, other):
+            record_xml_attribute("foo", "<1")
+            record_xml_attribute("obj", Value())
+            record_xml_attribute("classname", "custom_classname")
+    """
+    )
+    result, dom = run_and_parse("-n1", family=xunit_family)
+    tnode = dom.get_first_by_tag("testcase")
+    tnode.assert_attr(classname="custom_classname")
+    if xunit_family == "xunit1":
+        tnode.assert_attr(bar="1", foo="<1", obj="value")
+    else:
+        # run_and_parse validates that the custom attributes are dropped.
+        result.stdout.fnmatch_lines(
+            ["*record_xml_attribute is incompatible with junit_family 'xunit2'*"]
+        )
+    result.stdout.fnmatch_lines(["*record_xml_attribute is an experimental feature"])
+
+
+def test_record_property_xdist(
+    pytester: Pytester, monkeypatch: MonkeyPatch, run_and_parse: RunAndParse
+) -> None:
+    pytest.importorskip("xdist")
+    monkeypatch.delenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", raising=False)
+    pytester.makepyfile(
+        """
+        import pytest
+
+        @pytest.fixture
+        def other(record_property):
+            record_property("bar", 1)
+        def test_record(record_property, other):
+            record_property("foo", "<1")
+    """
+    )
+    _result, dom = run_and_parse("-n1")
+    tnode = dom.get_first_by_tag("testcase")
+    psnode = tnode.get_first_by_tag("properties")
+    pnodes = psnode.find_by_tag("property")
+    pnodes[0].assert_attr(name="bar", value="1")
+    pnodes[1].assert_attr(name="foo", value="<1")
+
+
+@pytest.mark.filterwarnings("default")
 @pytest.mark.parametrize("fixture_name", ["record_xml_attribute", "record_property"])
 def test_record_fixtures_xunit2(
     pytester: Pytester, fixture_name: str, run_and_parse: RunAndParse
@@ -1881,3 +2033,44 @@ def test_invalid_junit_option_value(pytester: Pytester, name: str, value: str) -
     result.stderr.fnmatch_lines(
         [f"*ERROR: *config option '{name}' expects one of *, got '{value}'"]
     )
+
+
+@pytest.mark.parametrize(
+    "msg",
+    [
+        "",
+        "assert 0",
+        "AssertionError: Regex pattern did not match.\n"
+        "  Expected regex: 'foo'\n"
+        "  Actual message: 'bar'",
+        "x" * 500,
+        "trailing newline\n",
+    ],
+)
+def test_shorten_message_keeps_short_messages(msg: str) -> None:
+    assert shorten_message(msg) == msg
+
+
+def test_shorten_message_cuts_on_line_boundary() -> None:
+    msg = "\n".join(f"line {i:3}" for i in range(100))
+    assert shorten_message(msg, budget=20) == (
+        "line   0\nline   1\n[+98 more lines; full report in element text]"
+    )
+
+
+def test_shorten_message_cuts_single_long_line() -> None:
+    assert shorten_message("x" * 30, budget=10) == (
+        "xxxxxxxxxx...\n[truncated; full report in element text]"
+    )
+
+
+def test_shorten_message_cuts_long_first_line_with_more_lines() -> None:
+    assert shorten_message("x" * 30 + "\nsecond", budget=10) == (
+        "xxxxxxxxxx...\n[+1 more line; full report in element text]"
+    )
+
+
+def test_shorten_message_before_escaping() -> None:
+    """Shortening happens on the raw text, so escapes are never split."""
+    escaped = bin_xml_escape(shorten_message("\x1b" * 20, budget=5))
+    assert escaped == "#x1B" * 5 + "...\n[truncated; full report in element text]"

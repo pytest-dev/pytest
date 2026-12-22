@@ -504,13 +504,14 @@ class ExceptionInfo(Generic[E]):
     _assert_start_repr: ClassVar = "AssertionError('assert "
 
     _excinfo: tuple[type[E], E, TracebackType] | None
-    _striptext: str
+    # None means "derive from the exception when needed", see _get_striptext().
+    _striptext: str | None
     _traceback: Traceback | None
 
     def __init__(
         self,
         excinfo: tuple[type[E], E, TracebackType] | None,
-        striptext: str = "",
+        striptext: str | None = None,
         traceback: Traceback | None = None,
         *,
         _ispytest: bool = False,
@@ -557,15 +558,9 @@ class ExceptionInfo(Generic[E]):
         exprinfo: str | None = None,
     ) -> ExceptionInfo[E]:
         """Like :func:`from_exception`, but using old-style exc_info tuple."""
-        _striptext = ""
-        if exprinfo is None and isinstance(exc_info[1], AssertionError):
-            exprinfo = getattr(exc_info[1], "msg", None)
-            if exprinfo is None:
-                exprinfo = saferepr(exc_info[1])
-            if exprinfo and exprinfo.startswith(cls._assert_start_repr):
-                _striptext = "AssertionError: "
-
-        return cls(exc_info, _striptext, _ispytest=True)
+        # An explicit exprinfo has always disabled stripping.
+        striptext = None if exprinfo is None else ""
+        return cls(exc_info, striptext, _ispytest=True)
 
     @classmethod
     def from_current(cls, exprinfo: str | None = None) -> ExceptionInfo[BaseException]:
@@ -621,6 +616,18 @@ class ExceptionInfo(Generic[E]):
         )
         return self._excinfo[2]
 
+    def _get_striptext(self) -> str:
+        if self._striptext is None:
+            self._striptext = ""
+            exc = self.value
+            if isinstance(exc, AssertionError):
+                exprinfo = getattr(exc, "msg", None)
+                if exprinfo is None:
+                    exprinfo = saferepr(exc)
+                if exprinfo and exprinfo.startswith(self._assert_start_repr):
+                    self._striptext = "AssertionError: "
+        return self._striptext
+
     @property
     def typename(self) -> str:
         """The type name of the exception."""
@@ -653,8 +660,10 @@ class ExceptionInfo(Generic[E]):
         information for SyntaxError's.
 
         :param tryshort:
-            If true, and the exception is an AssertionError, strip
-            'AssertionError: ' from the beginning.
+            If true, and the exception is an AssertionError raised by a
+            failing ``assert`` statement (with assertion rewriting active),
+            strip 'AssertionError: ' from the beginning, leaving just the
+            ``assert ...`` explanation.
         """
 
         def _get_single_subexc(
@@ -678,7 +687,7 @@ class ExceptionInfo(Generic[E]):
         text = "".join(lines)
         text = text.rstrip()
         if tryshort:
-            text = text.removeprefix(self._striptext)
+            text = text.removeprefix(self._get_striptext())
         return text
 
     def errisinstance(self, exc: EXCEPTION_OR_MORE) -> bool:
@@ -1474,7 +1483,7 @@ class ReprEntry(TerminalRepr):
                 self.reprlocals.toterminal(tw, indent=" " * 8)
             return
 
-        if self.reprfuncargs:
+        if self.reprfuncargs and self.reprlocals is None:
             self.reprfuncargs.toterminal(tw)
 
         self._write_entry_lines(tw)
@@ -1658,18 +1667,19 @@ def _filter_tracebackexception(
     objects. It recurses into exception group sub-exceptions and into
     ``__cause__`` / ``__context__`` chains.
 
-    Frames are matched by ``(filename, lineno)``: ``TracebackEntry._rawentry.tb_lineno``
-    is 1-based absolute, matching ``FrameSummary.lineno``.
+    Frames are filtered based on the identity of their corresponding raw
+    traceback entries.
     """
     if e.__traceback__ is not None:
         excinfo = ExceptionInfo.from_exception(e)
         filtered = filter_excinfo_traceback(tbfilter, excinfo)
-        kept = {
-            (str(entry.frame.code.path), entry._rawentry.tb_lineno)
-            for entry in filtered
-        }
+        kept = {id(entry._rawentry) for entry in filtered}
         tb_exc.stack = StackSummary.from_list(
-            [fs for fs in tb_exc.stack if (fs.filename, fs.lineno) in kept]
+            [
+                fs
+                for entry, fs in zip(excinfo.traceback, tb_exc.stack, strict=False)
+                if id(entry._rawentry) in kept
+            ]
         )
     if isinstance(e, BaseExceptionGroup):
         sub_tb_excs = getattr(tb_exc, "exceptions", None) or []

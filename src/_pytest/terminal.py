@@ -44,7 +44,9 @@ from _pytest.config import _PluggyPlugin
 from _pytest.config import Config
 from _pytest.config import ExitCode
 from _pytest.config import hookimpl
+from _pytest.config import UsageError
 from _pytest.config.argparsing import Parser
+from _pytest.deprecated import TERMINAL_WRITE_LINE_BYTES
 from _pytest.nodeid import NodeId
 from _pytest.nodes import Item
 from _pytest.nodes import Node
@@ -295,9 +297,10 @@ def pytest_addoption(parser: Parser) -> None:
 
 
 def pytest_configure(config: Config) -> None:
-    # Eagerly validate the value; it is only read lazily during reporting.
+    # Eagerly validate the values; they are only read lazily during reporting.
     config.getini("console_output_style")
     reporter = TerminalReporter(config, sys.stdout)
+    reporter._get_max_warnings()
     config.pluginmanager.register(reporter, "terminalreporter")
     if config.option.debug or config.option.traceconfig:
 
@@ -410,6 +413,7 @@ class TerminalReporter:
         self.isatty = compat.CallableBool(file.isatty())
         self._progress_nodeids_reported: set[NodeId] = set()
         self._timing_nodeids_reported: set[NodeId] = set()
+        self._current_logreport: TestReport | None = None
         self._show_progress_info = self._determine_show_progress_info()
         self._collect_report_last_write = timing.Instant()
         self._already_displayed_warnings: int | None = None
@@ -544,6 +548,7 @@ class TerminalReporter:
 
     def write_line(self, line: str | bytes, **markup: bool) -> None:
         if not isinstance(line, str):
+            warnings.warn(TERMINAL_WRITE_LINE_BYTES.format(), stacklevel=2)
             line = str(line, errors="replace")
         self.ensure_newline()
         self._tw.line(line, **markup)
@@ -634,6 +639,7 @@ class TerminalReporter:
             self.flush()
 
     def pytest_runtest_logreport(self, report: TestReport) -> None:
+        self._current_logreport = report
         self._tests_ran = True
         rep = report
 
@@ -662,7 +668,11 @@ class TerminalReporter:
             else:
                 markup = {}
         self._progress_nodeids_reported.add(rep.id)
-        if self.config.get_verbosity(Config.VERBOSITY_TEST_CASES) <= 0:
+        test_cases_verbosity = self.config.get_verbosity(Config.VERBOSITY_TEST_CASES)
+        if test_cases_verbosity <= -2:
+            # Very quiet mode (-qq): no per-test progress output at all.
+            pass
+        elif test_cases_verbosity <= 0:
             self._tw.write(letter, **markup)
             # When running in xdist, the logreport and logfinish of multiple
             # items are interspersed, e.g. `logreport`, `logreport`,
@@ -720,7 +730,7 @@ class TerminalReporter:
 
         # Write the final/100% progress -- deferred until the loop is complete.
         if (
-            self.config.get_verbosity(Config.VERBOSITY_TEST_CASES) <= 0
+            -2 < self.config.get_verbosity(Config.VERBOSITY_TEST_CASES) <= 0
             and self._show_progress_info
             and self.reported_progress
         ):
@@ -741,6 +751,13 @@ class TerminalReporter:
         if self._show_progress_info == "times":
             if not collected:
                 return ""
+            from _pytest.subtests import SubtestReport
+
+            if isinstance(self._current_logreport, SubtestReport):
+                if self.showlongtestinfo:
+                    return format_node_duration(self._current_logreport.duration)
+                return ""
+
             all_reports = (
                 self._get_reports_to_display("passed")
                 + self._get_reports_to_display("xpassed")
@@ -750,9 +767,18 @@ class TerminalReporter:
                 + self._get_reports_to_display("error")
                 + self._get_reports_to_display("")
             )
-            current_location = all_reports[-1].location[0]
+
+            report = self._current_logreport
+            if report is not None:
+                current_location = report.location[0]
+            else:
+                current_location = all_reports[-1].location[0] if all_reports else ""
+
             not_reported = [
-                r for r in all_reports if r.id not in self._timing_nodeids_reported
+                r
+                for r in all_reports
+                if not isinstance(r, SubtestReport)
+                and r.id not in self._timing_nodeids_reported
             ]
             tests_in_module = sum(
                 i.location[0] == current_location for i in self._session.items
@@ -970,7 +996,13 @@ class TerminalReporter:
         self, session: Session, exitstatus: int | ExitCode
     ) -> Generator[None]:
         result = yield
-        self._tw.line("")
+        # Terminate the line of progress characters. In very quiet mode (-qq)
+        # no progress is written, so avoid emitting a stray blank line.
+        if (
+            self.config.get_verbosity(Config.VERBOSITY_TEST_CASES) > -2
+            or self._tw.width_of_current_line
+        ):
+            self._tw.line("")
         summary_exit_codes = (
             ExitCode.OK,
             ExitCode.TESTS_FAILED,
@@ -1093,7 +1125,13 @@ class TerminalReporter:
             return int(value)
         ini_value: int | str | None = self.config.getini("max_warnings")
         if isinstance(ini_value, str):
-            return int(ini_value)
+            try:
+                return int(ini_value)
+            except ValueError:
+                raise UsageError(
+                    f"{self.config.inipath}: config option 'max_warnings' expects "
+                    f"an int, got {ini_value!r}"
+                ) from None
         return ini_value
 
     #
@@ -1166,24 +1204,22 @@ class TerminalReporter:
                 if not reports:
                     return
                 self.write_sep("=", sep_title)
+                teardown_reports = self._get_teardown_reports()
                 for rep in reports:
                     if rep.sections:
                         msg = self._getfailureheadline(rep)
                         self.write_sep("_", msg, green=True, bold=True)
                         self._outrep_summary(rep)
-                    self._handle_teardown_sections(rep.id)
+                    for report in teardown_reports.get(rep.id, ()):
+                        self.print_teardown_sections(report)
 
-    def _get_teardown_reports(self, node_id: NodeId) -> list[TestReport]:
-        reports = self.getreports("")
-        return [
-            report
-            for report in reports
-            if report.when == "teardown" and report.id == node_id
-        ]
-
-    def _handle_teardown_sections(self, node_id: NodeId) -> None:
-        for report in self._get_teardown_reports(node_id):
-            self.print_teardown_sections(report)
+    def _get_teardown_reports(self) -> dict[NodeId, list[TestReport]]:
+        """Passed teardown reports, grouped by node id."""
+        by_id: dict[NodeId, list[TestReport]] = {}
+        for report in self.getreports(""):
+            if report.when == "teardown":
+                by_id.setdefault(report.id, []).append(report)
+        return by_id
 
     def print_teardown_sections(self, rep: TestReport) -> None:
         showcapture = self.config.option.showcapture
@@ -1227,11 +1263,13 @@ class TerminalReporter:
                         self._outrep_summary(rep)
                         self.write_line(line)
                 else:
+                    teardown_reports = self._get_teardown_reports()
                     for rep in reports:
                         msg = self._getfailureheadline(rep)
                         self.write_sep("_", msg, red=True, bold=True)
                         self._outrep_summary(rep)
-                        self._handle_teardown_sections(rep.id)
+                        for report in teardown_reports.get(rep.id, ()):
+                            self.print_teardown_sections(report)
 
     def summary_errors(self) -> None:
         if self.config.option.tbstyle != "no":
@@ -1470,11 +1508,28 @@ class TerminalReporter:
     def _build_normal_summary_stats_line(
         self,
     ) -> tuple[list[tuple[str, dict[str, bool]]], str]:
+        from _pytest.subtests import SubtestReport
+
         main_color, known_types = self._get_main_color()
         parts = []
 
+        reports_by_key = {key: self._get_reports_to_display(key) for key in known_types}
+        # Failed subtests are stored under "failed" so they are shown in the FAILURES
+        # section and short test summary, but their parent test is also counted as
+        # failed, so count them separately here to avoid counting the failure twice (#13986).
+        # Without the subtests plugin nothing fails the parent test, so keep counting them
+        # as failed then.
+        failed_subtests = [
+            r for r in reports_by_key["failed"] if isinstance(r, SubtestReport)
+        ]
+        if failed_subtests and self.config.pluginmanager.has_plugin("subtests"):
+            reports_by_key["failed"] = [
+                r for r in reports_by_key["failed"] if not isinstance(r, SubtestReport)
+            ]
+            reports_by_key["subtests failed"] += failed_subtests
+
         for key in known_types:
-            reports = self._get_reports_to_display(key)
+            reports = reports_by_key[key]
             if reports:
                 count = len(reports)
                 color = _color_for_type.get(key, _color_for_type_default)
@@ -1670,23 +1725,24 @@ def format_node_duration(seconds: float) -> str:
     """Format the given seconds in a human readable manner to show in the test progress."""
     # The formatting is designed to be compact and readable, with at most 7 characters
     # for durations below 100 hours.
-    if seconds < 0.00001:
-        return f" {seconds * 1000000:.3f}us"
-    if seconds < 0.0001:
-        return f" {seconds * 1000000:.2f}us"
-    if seconds < 0.001:
-        return f" {seconds * 1000000:.1f}us"
-    if seconds < 0.01:
-        return f" {seconds * 1000:.3f}ms"
-    if seconds < 0.1:
-        return f" {seconds * 1000:.2f}ms"
-    if seconds < 1:
-        return f" {seconds * 1000:.1f}ms"
-    if seconds < 60:
-        return f" {seconds:.3f}s"
-    if seconds < 3600:
-        return f" {seconds // 60:.0f}m {seconds % 60:.0f}s"
-    return f" {seconds // 3600:.0f}h {(seconds % 3600) // 60:.0f}m"
+    # Pick the unit based on the rounded value, so that e.g. 999.96us is shown
+    # as "1.000ms" instead of "1000.0us".
+    for scale, unit, precision, limit in (
+        (1000000, "us", 3, 10),
+        (1000000, "us", 2, 100),
+        (1000000, "us", 1, 1000),
+        (1000, "ms", 3, 10),
+        (1000, "ms", 2, 100),
+        (1000, "ms", 1, 1000),
+        (1, "s", 3, 60),
+    ):
+        text = f"{seconds * scale:.{precision}f}"
+        if float(text) < limit:
+            return f" {text}{unit}"
+    whole_seconds = round(seconds)
+    if whole_seconds < 3600:
+        return f" {whole_seconds // 60}m {whole_seconds % 60}s"
+    return f" {whole_seconds // 3600}h {(whole_seconds % 3600) // 60}m"
 
 
 def _get_raw_skip_reason(report: TestReport) -> str:

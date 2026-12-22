@@ -118,6 +118,63 @@ def test_timeout(pytester: Pytester, enabled: bool) -> None:
     assert result.ret == 0
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"), [(5, 5), (0.01, 0.01), ('"0.01"', "0.01")]
+)
+def test_timeout_toml(
+    pytester: Pytester, value: float | str, expected: float | str
+) -> None:
+    """The timeout accepts native TOML numbers and strings."""
+    pytester.maketoml(
+        f"""
+        [pytest]
+        faulthandler_timeout = {value}
+        """
+    )
+    config = pytester.parseconfig()
+    assert config.getini("faulthandler_timeout") == expected
+
+
+def test_timeout_invalid(pytester: Pytester) -> None:
+    """An invalid timeout is a usage error, not an internal error."""
+    pytester.makeini("[pytest]\nfaulthandler_timeout = abc\n")
+    pytester.makepyfile("def test(): pass")
+
+    result = pytester.runpytest()
+
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    result.stderr.fnmatch_lines(
+        ["*config option 'faulthandler_timeout' expects a number, got 'abc'"]
+    )
+    result.stdout.no_fnmatch_line("*INTERNALERROR*")
+
+
+@pytest.mark.parametrize(
+    "value, shown",
+    [
+        ("inf", "inf"),
+        ("-inf", "-inf"),
+        ("nan", "nan"),
+        ("1e20", "1e+20"),
+    ],
+)
+def test_timeout_not_finite_or_too_large(
+    pytester: Pytester, value: str, shown: str
+) -> None:
+    """A timeout faulthandler can't take is a usage error, and nan doesn't
+    silently disable the timeout."""
+    pytester.makeini(f"[pytest]\nfaulthandler_timeout = {value}\n")
+    pytester.makepyfile("def test(): pass")
+
+    result = pytester.runpytest()
+
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    result.stderr.fnmatch_lines(
+        [f"*config option 'faulthandler_timeout' expects a finite number*, got {shown}"]
+    )
+    result.stdout.no_fnmatch_line("*INTERNALERROR*")
+
+
 @pytest.mark.keep_ci_var
 @pytest.mark.skipif(
     "CI" in os.environ and sys.platform == "linux" and sys.version_info >= (3, 14),
