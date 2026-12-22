@@ -2834,6 +2834,53 @@ class TestOverrideIniArgs:
         )
         assert result.ret == _pytest.config.ExitCode.USAGE_ERROR
 
+    @pytest.mark.parametrize("source", ["cmdline", "env", "ini"])
+    def test_required_option_from_plugin(
+        self, pytester: Pytester, monkeypatch: MonkeyPatch, source: str
+    ) -> None:
+        """A required option of a plugin passed to main() is accepted (#11240)."""
+
+        class Plugin:
+            def pytest_addoption(self, parser):
+                parser.addoption("--param", required=True)
+
+        pytester.makepyfile(
+            """
+            def test_param(pytestconfig):
+                assert pytestconfig.getoption("param") == "foo"
+        """
+        )
+        args: list[str] = []
+        if source == "cmdline":
+            args = ["--param", "foo"]
+        elif source == "env":
+            monkeypatch.setenv("PYTEST_ADDOPTS", "--param foo")
+        else:
+            pytester.makeini(
+                """
+                [pytest]
+                addopts = --param foo
+            """
+            )
+
+        result = pytester.runpytest(*args, plugins=[Plugin()])
+
+        result.assert_outcomes(passed=1)
+
+    def test_required_option_from_plugin_missing(self, pytester: Pytester) -> None:
+        """A required option which is not given at all is still reported (#11240)."""
+
+        class Plugin:
+            def pytest_addoption(self, parser):
+                parser.addoption("--param", required=True)
+
+        result = pytester.runpytest(plugins=[Plugin()])
+
+        result.stderr.fnmatch_lines(
+            ["*error: the following arguments are required: --param*"]
+        )
+        assert result.ret == _pytest.config.ExitCode.USAGE_ERROR
+
     def test_override_ini_does_not_contain_paths(
         self, _config_for_test, _sys_snapshot
     ) -> None:
