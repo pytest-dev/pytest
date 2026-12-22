@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import site
 import subprocess
 import sys
 from types import ModuleType
@@ -674,6 +675,31 @@ def test_popen_stdin_bytes(pytester: Pytester) -> None:
     assert proc.returncode == 0
 
 
+def test_popen_uses_utf8_mode_by_default(
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("PYTHONUTF8", raising=False)
+    monkeypatch.delenv("PYTHONIOENCODING", raising=False)
+    pytester = Pytester(request, tmp_path_factory, monkeypatch, _ispytest=True)
+
+    result = pytester.runpython_c("import sys; print(sys.flags.utf8_mode); print('✓')")
+    assert result.stdout.lines == ["1", "✓"]
+
+
+def test_popen_respects_pythonutf8_env(
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PYTHONUTF8", "0")
+    pytester = Pytester(request, tmp_path_factory, monkeypatch, _ispytest=True)
+
+    result = pytester.runpython_c("import sys; print(sys.flags.utf8_mode)")
+    assert result.stdout.lines == ["0"]
+
+
 def test_popen_default_stdin_stderr_and_stdin_None(pytester: Pytester) -> None:
     # stdout, stderr default to pipes,
     # stdin can be None to not close the pipe, avoiding
@@ -754,6 +780,62 @@ def test_spawn_uses_tmphome(pytester: Pytester) -> None:
     child = pytester.spawn_pytest(str(p1))
     out = child.read()
     assert child.wait() == 0, out.decode("utf8")
+
+
+def test_pytester_pins_user_site_when_enabled(
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("PYTHONUSERBASE", raising=False)
+    monkeypatch.setattr(site, "ENABLE_USER_SITE", True)
+    monkeypatch.setattr(sys, "path", [*sys.path, site.getusersitepackages()])
+    pytester = Pytester(request, tmp_path_factory, monkeypatch, _ispytest=True)
+
+    assert os.environ["PYTHONUSERBASE"] == site.getuserbase()
+    result = pytester.runpython_c("import site; print(site.getusersitepackages())")
+    assert result.ret == 0
+    assert result.stdout.lines == [site.getusersitepackages()]
+
+
+@pytest.mark.parametrize(
+    ("user_site_enabled", "user_site_on_path"),
+    [
+        (True, False),
+        (False, True),
+        (False, False),
+        (None, True),
+    ],
+)
+def test_pytester_does_not_pin_inactive_user_site(
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    user_site_enabled: bool | None,
+    user_site_on_path: bool,
+) -> None:
+    user_site = site.getusersitepackages()
+    monkeypatch.delenv("PYTHONUSERBASE", raising=False)
+    monkeypatch.setattr(site, "ENABLE_USER_SITE", user_site_enabled)
+    if user_site_on_path:
+        monkeypatch.setattr(sys, "path", [*sys.path, user_site])
+    else:
+        monkeypatch.setattr(sys, "path", [p for p in sys.path if p != user_site])
+    Pytester(request, tmp_path_factory, monkeypatch, _ispytest=True)
+
+    assert "PYTHONUSERBASE" not in os.environ
+
+
+def test_pytester_keeps_explicit_pythonuserbase(
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(site, "ENABLE_USER_SITE", True)
+    monkeypatch.setattr(sys, "path", [*sys.path, site.getusersitepackages()])
+    monkeypatch.setenv("PYTHONUSERBASE", "/explicit/userbase")
+    Pytester(request, tmp_path_factory, monkeypatch, _ispytest=True)
+    assert os.environ["PYTHONUSERBASE"] == "/explicit/userbase"
 
 
 def test_run_result_repr() -> None:
@@ -939,3 +1021,49 @@ def test_runpytest_keeps_inner_tmp_path_of_earlier_tests(
     )
     result = pytester.runpytest("-p", "pytester", f"--runpytest={method}")
     result.assert_outcomes(passed=3)
+
+
+def test_syspathinsert_runpytest_subprocess(pytester: Pytester) -> None:
+    """Paths added with syspathinsert() are importable in a pytest
+    subprocess (#10651)."""
+    pytester.mkdir("lib")
+    pytester.path.joinpath("lib", "mylib.py").write_text("x = 1", encoding="utf-8")
+    pytester.syspathinsert(pytester.path / "lib")
+    pytester.makepyfile(
+        """
+        import mylib
+
+        def test_mylib():
+            assert mylib.x == 1
+        """
+    )
+    result = pytester.runpytest_subprocess()
+    result.assert_outcomes(passed=1)
+
+
+@pytest.mark.parametrize("method", ["inprocess", "subprocess"])
+def test_syspathinsert_multiple_calls(pytester: Pytester, method: str) -> None:
+    """All paths from several syspathinsert() calls are importable, and the
+    most recently inserted one takes precedence, like sys.path.insert(0, ...)."""
+    for name in ("first", "second"):
+        d = pytester.mkdir(name)
+        d.joinpath(f"mod_{name}.py").write_text(f"x = {name!r}", encoding="utf-8")
+        d.joinpath("shadowed.py").write_text(f"x = {name!r}", encoding="utf-8")
+        pytester.syspathinsert(d)
+    pytester.makepyfile(
+        """
+        import mod_first
+        import mod_second
+        import shadowed
+
+        def test_imports():
+            assert mod_first.x == "first"
+            assert mod_second.x == "second"
+            assert shadowed.x == "second"
+        """
+    )
+    if method == "inprocess":
+        result = pytester.runpytest_inprocess()
+    else:
+        result = pytester.runpytest_subprocess()
+    result.assert_outcomes(passed=1)
