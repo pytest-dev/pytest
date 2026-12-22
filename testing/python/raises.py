@@ -351,6 +351,36 @@ class TestRaises:
             with pytest.raises(IndexError, match="nomatch"):
                 int("asdf")
 
+    def test_raises_match_failure_fills_excinfo(self) -> None:
+        """The exception stays available if only match= fails (#13509)."""
+        raised = ValueError("actual")
+
+        with pytest.raises(AssertionError, match="Regex pattern did not match"):
+            with pytest.raises(ValueError, match="expected") as excinfo:
+                raise raised
+
+        assert excinfo.type is ValueError
+        assert excinfo.value is raised
+
+    def test_raises_check_failure_fills_excinfo(self) -> None:
+        """The exception stays available if only check= fails (#13509)."""
+        raised = ValueError("actual")
+
+        with pytest.raises(AssertionError, match="did not return True"):
+            with pytest.raises(ValueError, check=lambda e: False) as excinfo:
+                raise raised
+
+        assert excinfo.value is raised
+
+    def test_raises_wrong_type_leaves_excinfo_unfilled(self) -> None:
+        """An exception of another type is not stored, it just propagates."""
+        with pytest.raises(ValueError):
+            with pytest.raises(IndexError) as excinfo:
+                raise ValueError("actual")
+
+        with pytest.raises(AssertionError, match="context manager exits"):
+            _ = excinfo.value
+
     def test_raises_exception_looks_iterable(self):
         class Meta(type):
             def __getitem__(self, item):
