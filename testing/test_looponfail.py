@@ -3,11 +3,14 @@ from __future__ import annotations
 from collections.abc import Callable
 import os
 from pathlib import Path
+import sys
 from typing import TYPE_CHECKING
 
 from _pytest.config import ExitCode
+from _pytest.looponfail import get_command
 from _pytest.looponfail import PollingWatcher
 from _pytest.monkeypatch import MonkeyPatch
+from _pytest.pathlib import symlink_or_skip
 from _pytest.pytester import Pytester
 import pytest
 
@@ -31,10 +34,18 @@ def write(path: Path, content: str) -> None:
 def spawn(pytester: Pytester, request: pytest.FixtureRequest) -> Spawn:
     def spawn(args: str) -> pexpect.spawn:
         child = pytester.spawn_pytest(f"--looponfail {args}", expect_timeout=20.0)
-        request.addfinalizer(lambda: child.close(force=True))
+        request.addfinalizer(lambda: stop(child))
         return child
 
     return spawn
+
+
+def stop(child: pexpect.spawn) -> None:
+    """End the loop like a user does, so the process can exit normally."""
+    if child.isalive():
+        child.sendintr()
+        child.read()
+    child.close(force=True)
 
 
 class TestLoop:
@@ -103,7 +114,7 @@ class TestLoop:
         child = pytester.spawn_pytest("", expect_timeout=20.0)
         child.expect("1 passed")
         child.expect(WAITING)
-        child.close(force=True)
+        stop(child)
 
     def test_interrupt_while_waiting(self, pytester: Pytester, spawn: Spawn) -> None:
         pytester.makepyfile("def test_a(): pass")
@@ -118,6 +129,7 @@ class TestLoop:
         """The child completes its teardown and report."""
         pytester.makepyfile(
             """
+            from pathlib import Path
             import time
             import pytest
 
@@ -125,10 +137,9 @@ class TestLoop:
             def slow_teardown():
                 yield
                 time.sleep(1)
-                open("teardown", "w").close()
+                Path("teardown").touch()
 
             def test_a(slow_teardown):
-                open("started", "w").close()
                 print("STARTED")
                 time.sleep(30)
             """
@@ -170,7 +181,7 @@ class TestLoop:
             """
         )
         pytester.makepyfile("def test_a(): pass")
-        child = spawn("")
+        child = spawn("-p no:capture")
         child.expect("1 passed")
         child.expect("CUSTOM")
         child.expect("1 passed")
@@ -212,6 +223,16 @@ class TestUsageErrors:
         result.stdout.no_fnmatch_line("*--looponfail-child*")
 
 
+def test_command_uses_the_current_interpreter(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    """``sys.orig_argv`` has the base interpreter for macOS virtual environments."""
+    config = pytester.parseconfig("--capture=no")
+    args = list(config.invocation_params.args)
+    monkeypatch.setattr(sys, "orig_argv", ["/base/python", "-m", "pytest", *args])
+    assert get_command(config) == ([sys.executable, "-m", "pytest"], args)
+
+
 def test_polling_watcher(pytester: Pytester) -> None:
     pytester.makeini("[pytest]")
     path = pytester.makepyfile("")
@@ -234,3 +255,9 @@ def test_polling_watcher(pytester: Pytester) -> None:
         assert changed(), watched
     path.unlink()
     assert changed()
+
+
+def test_polling_watcher_ignores_broken_symlinks(pytester: Pytester) -> None:
+    symlink_or_skip("missing.py", pytester.path / "broken.py")
+    watcher = PollingWatcher(pytester.parseconfig("--capture=no"))
+    assert pytester.path / "broken.py" not in watcher._state

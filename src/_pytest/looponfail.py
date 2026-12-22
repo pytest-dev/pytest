@@ -59,7 +59,8 @@ def get_command(config: Config) -> tuple[list[str], list[str]]:
     """Split the command of this process into the part before pytest's arguments, and
     pytest's arguments."""
     args = list(config.invocation_params.args)
-    command = sys.orig_argv
+    # In a virtual environment on macOS, orig_argv starts with the base interpreter.
+    command = [sys.executable, *sys.orig_argv[1:]]
     split = len(command) - len(args)
     if config._parser.prog == "pytest.main()" or command[split:] != args:
         raise UsageError("--looponfail is only supported on the command line")
