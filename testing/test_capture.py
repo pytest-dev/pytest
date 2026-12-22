@@ -2183,6 +2183,21 @@ class TestTerminalStdout:
             finally:
                 out.close()
 
+    def test_writes_when_other_streams_cannot_be_flushed(
+        self, terminal_stdout, monkeypatch: MonkeyPatch
+    ) -> None:
+        """Tests may close the original stdout or replace ``sys.stdout`` with an
+        object that has no ``flush``; terminal output must survive both."""
+        out, f, path = terminal_stdout()
+        f.close()
+        try:
+            with monkeypatch.context() as mp:
+                mp.setattr(sys, "stdout", object())
+                out.write("hello")
+            assert path.read_text(encoding="utf-8") == "hello"
+        finally:
+            out.close()
+
     def test_close_releases_the_duplicated_descriptor(self, terminal_stdout) -> None:
         out, f, _ = terminal_stdout()
         with f:
