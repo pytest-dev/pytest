@@ -115,7 +115,7 @@ class TestPDB:
         monkeypatch = request.getfixturevalue("monkeypatch")
         pdblist = []
 
-        def mypdb(*args):
+        def mypdb(*args, **kwargs):
             pdblist.append(args)
 
         plugin = request.config.pluginmanager.getplugin("debugging")
@@ -262,6 +262,79 @@ class TestPDB:
         assert _pytest._code.Traceback(tb)[-1].name == "test_func"
         if sys.version_info >= (3, 13):
             assert isinstance(exc_or_tb, BaseExceptionGroup)
+
+    EXCEPTION_GROUP_FROM_CAUSE = """
+        import sys
+        if sys.version_info < (3, 11):
+            from exceptiongroup import ExceptionGroup
+
+        def failing_call(value):
+            local_value = value
+            raise ValueError(value)
+
+        def test_func():
+            errors = []
+            for value in ("first", "second"):
+                try:
+                    failing_call(value)
+                except ValueError as exc:
+                    errors.append(exc)
+            raise ExceptionGroup("failures", [RuntimeError("no traceback"), *errors]) from KeyError("cause")
+    """
+
+    def test_pdb_exception_group_names_selected_member(
+        self, pytester: Pytester
+    ) -> None:
+        path = pytester.makepyfile(self.EXCEPTION_GROUP_FROM_CAUSE)
+        child = pytester.spawn_pytest(f"--pdb {path}")
+        child.expect_exact(
+            "exception group: starting at member 2 of 3, ValueError: first"
+        )
+        child.expect("Pdb")
+        child.sendline("p local_value")
+        child.expect_exact("'first'")
+        child.sendline("continue")
+        child.expect_exact("1 failed")
+        self.flush(child)
+
+    @pytest.mark.skipif(
+        sys.version_info < (3, 13), reason="pdb lists exceptions since 3.13"
+    )
+    def test_pdb_exception_group_keeps_group_and_cause(
+        self, pytester: Pytester
+    ) -> None:
+        path = pytester.makepyfile(self.EXCEPTION_GROUP_FROM_CAUSE)
+        child = pytester.spawn_pytest(f"--pdb {path}")
+        child.expect("Pdb")
+        child.sendline("exceptions")
+        # The cause and the group come first, then the other members; the
+        # selected member is last and current.
+        child.expect(r"    - KeyError\('cause'\)")
+        child.expect(r"    1 ExceptionGroup\('failures'")
+        child.expect(r"    - RuntimeError\('no traceback'\)")
+        child.expect(r"    3 ValueError\('second'\)")
+        child.expect(r">   4 ValueError\('first'\)")
+        # The group's traceback leads back to the test function.
+        child.sendline("exceptions 1")
+        child.sendline("p value")
+        child.expect_exact("'second'")
+        child.sendline("continue")
+        child.expect_exact("1 failed")
+        self.flush(child)
+
+    @pytest.mark.skipif(
+        sys.version_info < (3, 13), reason="pdb lists exceptions since 3.13"
+    )
+    def test_pdb_exception_group_select_second_member(self, pytester: Pytester) -> None:
+        path = pytester.makepyfile(self.EXCEPTION_GROUP_FROM_CAUSE)
+        child = pytester.spawn_pytest(f"--pdb {path}")
+        child.expect("Pdb")
+        child.sendline("exceptions 3")
+        child.sendline("p local_value")
+        child.expect_exact("'second'")
+        child.sendline("continue")
+        child.expect_exact("1 failed")
+        self.flush(child)
 
     def test_pdb_on_skip(self, pytester, pdblist) -> None:
         rep = runpdb_and_get_report(

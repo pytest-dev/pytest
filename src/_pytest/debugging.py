@@ -7,6 +7,8 @@ from __future__ import annotations
 import argparse
 from collections.abc import Callable
 from collections.abc import Generator
+from collections.abc import Sequence
+import dataclasses
 import functools
 import importlib
 import sys
@@ -155,6 +157,29 @@ class pytestPDB:
         class PytestPdbWrapper(pdb_cls):
             _pytest_capman = capman
             _continued = False
+            # Set by post_mortem() when it starts in a member of an exception group.
+            _pytest_group_member: _GroupMember | None = None
+
+            if hasattr(pdb_cls, "_get_tb_and_exceptions"):
+                # Python 3.13+: post_mortem() receives the selected member, so
+                # pdb would only list that member and its own chain. Keep the
+                # group, its chain and the other members reachable with the
+                # ``exceptions`` command, with the selected member current.
+                def _get_tb_and_exceptions(self, tb_or_exc):
+                    exceptions, tb = super()._get_tb_and_exceptions(tb_or_exc)
+                    selected = self._pytest_group_member
+                    if selected is None or tb_or_exc is not selected.member:
+                        return exceptions, tb
+                    group_chain, _ = super()._get_tb_and_exceptions(selected.group)
+                    ordered: list[BaseException] = []
+                    for exc in (*group_chain, *selected.others, *exceptions[:-1]):
+                        if exc is not selected.member and not any(
+                            exc is seen for seen in ordered
+                        ):
+                            ordered.append(exc)
+                    # pdb makes the last exception the current one.
+                    ordered.append(selected.member)
+                    return tuple(ordered), tb
 
             def do_debug(self, arg):
                 cls._recursive_debug += 1
@@ -301,8 +326,8 @@ class PdbInvoke:
         _enter_pdb(node, call.excinfo, report)
 
     def pytest_internalerror(self, excinfo: ExceptionInfo[BaseException]) -> None:
-        exc_or_tb = _postmortem_exc_or_tb(excinfo)
-        post_mortem(exc_or_tb)
+        exc_or_tb, group_member = _postmortem_exc_or_tb(excinfo)
+        post_mortem(exc_or_tb, group_member=group_member)
 
 
 class PdbTrace:
@@ -363,15 +388,56 @@ def _enter_pdb(
     tw.sep(">", "traceback")
     rep.toterminal(tw)
     tw.sep(">", "entering PDB")
-    tb_or_exc = _postmortem_exc_or_tb(excinfo)
+    tb_or_exc, group_member = _postmortem_exc_or_tb(excinfo)
     rep._pdbshown = True  # type: ignore[attr-defined]
-    post_mortem(tb_or_exc)
+    post_mortem(tb_or_exc, group_member=group_member)
     return rep
+
+
+@dataclasses.dataclass(frozen=True)
+class _GroupMember:
+    """The exception-group member the default debugger starts in."""
+
+    group: BaseExceptionGroup[BaseException]
+    member: BaseException
+    #: 1-based position among the group's non-group exceptions (nested included).
+    index: int
+    total: int
+    #: Every other exception in the group, nested groups included, in display order.
+    others: Sequence[BaseException]
+
+    def describe(self) -> str:
+        return (
+            f"exception group: starting at member {self.index} of {self.total}, "
+            f"{type(self.member).__name__}: {self.member}"
+        )
+
+
+def _select_group_member(
+    group: BaseExceptionGroup[BaseException],
+) -> _GroupMember | None:
+    """Pick the first non-group exception with a traceback, depth first.
+
+    The group's traceback does not lead to the frames of its members.
+    """
+    members: list[BaseException] = []
+    pending = list(reversed(group.exceptions))
+    while pending:
+        exc = pending.pop()
+        members.append(exc)
+        if isinstance(exc, BaseExceptionGroup):
+            pending.extend(reversed(exc.exceptions))
+    leaves = [exc for exc in members if not isinstance(exc, BaseExceptionGroup)]
+    for index, leaf in enumerate(leaves, start=1):
+        if leaf.__traceback__ is not None:
+            others = [exc for exc in members if exc is not leaf]
+            return _GroupMember(group, leaf, index, len(leaves), others)
+    return None
 
 
 def _postmortem_exc_or_tb(
     excinfo: ExceptionInfo[BaseException],
-) -> types.TracebackType | BaseException:
+) -> tuple[types.TracebackType | BaseException, _GroupMember | None]:
     from doctest import UnexpectedException
 
     get_exc = sys.version_info >= (3, 13)
@@ -390,31 +456,38 @@ def _postmortem_exc_or_tb(
         assert excinfo._excinfo is not None
         tb = excinfo._excinfo[2]
 
+    group_member = None
     config = pytestPDB._config
     if isinstance(exc, BaseExceptionGroup) and (
         config is None or config.getoption("usepdb_cls") is None
     ):
-        # The group's traceback does not lead to the frames of its members.
         # Custom debuggers may support navigating the complete group themselves.
-        pending = list(reversed(exc.exceptions))
-        while pending:
-            member = pending.pop()
-            if isinstance(member, BaseExceptionGroup):
-                pending.extend(reversed(member.exceptions))
-            elif member.__traceback__ is not None:
-                exc, tb = member, member.__traceback__
-                break
+        group_member = _select_group_member(exc)
+        if group_member is not None:
+            exc, tb = group_member.member, group_member.member.__traceback__
 
     if get_exc:
-        return exc
+        return exc, group_member
 
     assert tb is not None
-    return tb
+    return tb, group_member
 
 
-def post_mortem(tb_or_exc: types.TracebackType | BaseException) -> None:
+def post_mortem(
+    tb_or_exc: types.TracebackType | BaseException,
+    *,
+    group_member: _GroupMember | None = None,
+) -> None:
     p = pytestPDB._init_pdb("post_mortem")
     p.reset()
+    if group_member is not None:
+        p._pytest_group_member = group_member
+        hint = (
+            "use 'exceptions' to list the group, its causes and the other members"
+            if hasattr(p, "_get_tb_and_exceptions")
+            else "the traceback above shows the complete group"
+        )
+        p.message(f"{group_member.describe()} ({hint})")
     p.interaction(None, tb_or_exc)
     if p.quitting:
         outcomes.exit("Quitting debugger")
