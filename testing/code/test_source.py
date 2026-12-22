@@ -659,6 +659,14 @@ match x:
         source = getstatement(4, self.source)
         assert str(source) == "        y = 5"
 
+    @pytest.mark.parametrize("first_case", ["", "    case 1:\n        pass\n"])
+    def test_parenthesized_pattern(self, first_case: str) -> None:
+        """The case line itself is included if its pattern starts on a later line."""
+        case = "    case (\n        str()\n        | int()\n    ) if check(x):"
+        source = f"match x:\n{first_case}{case}\n        pass\n"
+        lineno = source.splitlines().index("    ) if check(x):")
+        assert str(getstatement(lineno, source)) == case
+
 
 def test_semicolon() -> None:
     s = """\
