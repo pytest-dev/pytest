@@ -712,10 +712,9 @@ class RaisesExc(AbstractRaises[BaseExcT_co_default]):
             "Internal error - should have been constructed in __enter__"
         )
 
-        if not self.matches(exc_val):
-            if self._just_propagate:
-                return False
-            raise AssertionError(self._fail_reason) from None
+        matched = self.matches(exc_val)
+        if self._just_propagate:
+            return False
 
         # Cast to narrow the exception type now that it's verified....
         # even though the TypeGuard in self.matches should be narrowing
@@ -723,7 +722,11 @@ class RaisesExc(AbstractRaises[BaseExcT_co_default]):
             "tuple[type[BaseExcT_co_default], BaseExcT_co_default, types.TracebackType]",
             (exc_type, exc_val, exc_tb),
         )
+        # Fill before failing on match= or check=, so the caller can still
+        # inspect the exception (#13509).
         self.excinfo.fill_unfilled(exc_info)
+        if not matched:
+            raise AssertionError(self._fail_reason) from None
         return True
 
 
