@@ -1,1 +1,1 @@
-pytest now finalizes scoped parametrized fixtures during the teardown of the test using that parameter, so finalizer output stays with that test.
+pytest now finalizes a scoped parametrized fixture when the next test using it needs another parameter, so finalizer output and errors stay with the old parameter's test.
