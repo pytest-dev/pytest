@@ -44,6 +44,7 @@ from _pytest.config import _PluggyPlugin
 from _pytest.config import Config
 from _pytest.config import ExitCode
 from _pytest.config import hookimpl
+from _pytest.config import UsageError
 from _pytest.config.argparsing import Parser
 from _pytest.deprecated import TERMINAL_WRITE_LINE_BYTES
 from _pytest.nodeid import NodeId
@@ -296,9 +297,10 @@ def pytest_addoption(parser: Parser) -> None:
 
 
 def pytest_configure(config: Config) -> None:
-    # Eagerly validate the value; it is only read lazily during reporting.
+    # Eagerly validate the values; they are only read lazily during reporting.
     config.getini("console_output_style")
     reporter = TerminalReporter(config, sys.stdout)
+    reporter._get_max_warnings()
     config.pluginmanager.register(reporter, "terminalreporter")
     if config.option.debug or config.option.traceconfig:
 
@@ -1113,7 +1115,13 @@ class TerminalReporter:
             return int(value)
         ini_value: int | str | None = self.config.getini("max_warnings")
         if isinstance(ini_value, str):
-            return int(ini_value)
+            try:
+                return int(ini_value)
+            except ValueError:
+                raise UsageError(
+                    f"{self.config.inipath}: config option 'max_warnings' expects "
+                    f"an int, got {ini_value!r}"
+                ) from None
         return ini_value
 
     #

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+from collections.abc import Callable
 from collections.abc import Generator
 from collections.abc import Mapping
 import dis
@@ -30,6 +31,7 @@ from _pytest.assertion.rewrite import _get_assertion_exprs
 from _pytest.assertion.rewrite import _get_maxsize_for_saferepr
 from _pytest.assertion.rewrite import _saferepr
 from _pytest.assertion.rewrite import AssertionRewritingHook
+from _pytest.assertion.rewrite import BOOLOP_MAP
 from _pytest.assertion.rewrite import get_cache_dir
 from _pytest.assertion.rewrite import PYC_TAIL
 from _pytest.assertion.rewrite import PYTEST_TAG
@@ -734,6 +736,76 @@ class TestAssertionRewrite:
             assert False or 4 % 2
 
         assert getmsg(f2) == "assert (False or (4 % 2))"
+
+    def test_coalesce_short_circuit(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """``??`` only evaluates the next operand when the left one is None (#15642).
+
+        The rewritten code never emits the BoolOp node itself, so this runs on
+        every Python version by swapping the operator of a parsed ``and``.
+        """
+
+        class FakeCoalesce(ast.boolop):
+            pass
+
+        coalesce = getattr(ast, "Coalesce", FakeCoalesce)
+        monkeypatch.setitem(BOOLOP_MAP, coalesce, "??")
+        src = "def f(a, b):\n    assert a() and b()\n"
+        tree = ast.parse(src)
+        assert_stmt = tree.body[0].body[0]  # type: ignore[attr-defined]
+        assert_stmt.test.op = coalesce()
+        rewrite_asserts(tree, src.encode())
+        ns: dict[str, object] = {}
+        exec(compile(tree, "<test>", "exec"), ns)
+        f = cast("Callable[..., None]", ns["f"])
+
+        calls: list[str] = []
+
+        def left(value: object) -> Callable[[], object]:
+            def inner() -> object:
+                calls.append("a")
+                return value
+
+            return inner
+
+        def right() -> object:
+            calls.append("b")
+            return 0
+
+        f(left(True), right)
+        assert calls == ["a"]
+        # A falsy left operand that is not None still short-circuits.
+        with pytest.raises(AssertionError, match=r"^assert \(0\)"):
+            f(left(0), right)
+        assert calls == ["a", "a"]
+        with pytest.raises(AssertionError, match=r"^assert \(None \?\? 0\)"):
+            f(left(None), right)
+        assert calls == ["a", "a", "a", "b"]
+
+    @pytest.mark.skipif(
+        not hasattr(ast, "Coalesce"), reason="?? operator requires Python 3.16+"
+    )
+    def test_coalesce_operator(self, pytester: Pytester) -> None:
+        """``??`` (PEP 824) only evaluates the next operand when the left one is None (#15642)."""
+        pytester.makepyfile(
+            """
+            def test_fallback():
+                assert None ?? True
+
+            def test_short_circuit():
+                assert True ?? (1 / 0)
+
+            def test_falsy_left():
+                assert (0 ?? 5) == 0
+
+            def test_fail():
+                x = None
+                y = 0
+                assert x ?? y
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=3, failed=1)
+        result.stdout.fnmatch_lines(["*assert (None ?? 0)"])
 
     def test_at_operator_issue1290(self, pytester: Pytester) -> None:
         pytester.makepyfile(

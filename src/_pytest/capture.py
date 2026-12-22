@@ -16,7 +16,6 @@ import sys
 from tempfile import TemporaryFile
 from types import TracebackType
 from typing import Any
-from typing import AnyStr
 from typing import BinaryIO
 from typing import cast
 from typing import Final
@@ -26,6 +25,7 @@ from typing import Literal
 from typing import NamedTuple
 from typing import TextIO
 from typing import TYPE_CHECKING
+from typing import TypeVar
 
 
 if TYPE_CHECKING:
@@ -41,6 +41,10 @@ from _pytest.nodes import Collector
 from _pytest.nodes import File
 from _pytest.nodes import Item
 from _pytest.reports import CollectReport
+
+
+# typing.AnyStr is deprecated from Python 3.16 on.
+AnyStr = TypeVar("AnyStr", str, bytes)
 
 
 _CaptureMethod = Literal["fd", "sys", "no", "tee-sys"]
