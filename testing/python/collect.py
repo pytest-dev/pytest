@@ -170,6 +170,46 @@ class TestModule:
         )
         result.stdout.no_fnmatch_line("*parent package*")
 
+    def test_package_init_missing_import_keeps_old_hint(
+        self, pytester: Pytester
+    ) -> None:
+        pkg = pytester.mkdir("pkg")
+        pkg.joinpath("__init__.py").write_text(
+            "import nonexistent_third_party_pkg_xyz\n", encoding="utf-8"
+        )
+        pkg.joinpath("test_a.py").write_text("def test_a(): pass\n", encoding="utf-8")
+
+        result = pytester.runpytest()
+        result.stdout.fnmatch_lines(
+            [
+                "ImportError while importing test module*test_a.py*",
+                "Hint: make sure your test modules/packages have valid Python names.",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*parent package*")
+
+    def test_module_shadowing_package_reports_conflict(
+        self, pytester: Pytester
+    ) -> None:
+        a = pytester.mkdir("a")
+        a.joinpath("tests.py").write_text("def test_a(): pass\n", encoding="utf-8")
+
+        b = pytester.mkdir("b")
+        b_tests = b / "tests"
+        b_tests.mkdir()
+        b_tests.joinpath("__init__.py").touch()
+        b_tests.joinpath("test_b.py").write_text(
+            "def test_b(): pass\n", encoding="utf-8"
+        )
+
+        result = pytester.runpytest("a/tests.py", "b/tests/test_b.py")
+        result.stdout.fnmatch_lines(
+            [
+                "Hint: parent package 'tests' is already imported from '*tests.py', "
+                "which conflicts with '*b*tests'.",
+            ]
+        )
+
     @pytest.mark.parametrize("verbose", [0, 1, 2])
     def test_show_traceback_import_error(
         self, pytester: Pytester, verbose: int

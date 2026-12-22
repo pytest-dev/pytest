@@ -628,12 +628,18 @@ def find_conflicting_parent_package(
         mod = sys.modules.get(parent_name)
         if mod is None:
             return None
+        expected_dir = pkg_root.joinpath(*parts[:i]).resolve()
         mod_paths = getattr(mod, "__path__", None)
         if mod_paths is not None:
-            expected_dir = pkg_root.joinpath(*parts[:i]).resolve()
             existing_dirs = [Path(p).resolve() for p in mod_paths]
             if expected_dir not in existing_dirs:
                 return parent_name, existing_dirs[0], expected_dir
+        else:
+            mod_file = getattr(mod, "__file__", None)
+            existing_path = (
+                Path(mod_file).resolve() if mod_file is not None else Path("<unknown>")
+            )
+            return parent_name, existing_path, expected_dir
     return None
 
 
