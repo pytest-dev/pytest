@@ -881,6 +881,68 @@ class ExceptionInfo(Generic[E]):
 TracebackFilter: TypeAlias = bool | Callable[[ExceptionInfo[BaseException]], Traceback]
 
 
+def _collapse_parametrize_values(
+    source: Source, tree: ast.AST, firstlineno: int, relline: int
+) -> tuple[Source, int]:
+    """Replace the multiline argument values of the parametrize decorators in
+    the source of a function by ``[...]``, to keep tracebacks short (#8484).
+
+    Only literals above the failing line ``relline`` are replaced. Return the
+    new source and the number of lines which were removed.
+    """
+    # Cheap check, to avoid walking the tree for undecorated functions.
+    if not source.lines or not source.lines[0].lstrip().startswith("@"):
+        return source, 0
+    function = next(
+        (
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+            and node.decorator_list
+            and node.decorator_list[0].lineno - 1 == firstlineno
+        ),
+        None,
+    )
+    values: list[ast.List | ast.Tuple | ast.Set] = []
+    for decorator in function.decorator_list if function else []:
+        if isinstance(decorator, ast.Call) and ast.unparse(decorator.func) in (
+            "pytest.mark.parametrize",
+            "mark.parametrize",
+        ):
+            argvalues = decorator.args[1:2] + [
+                kw.value for kw in decorator.keywords if kw.arg == "argvalues"
+            ]
+            values.extend(
+                value
+                for value in argvalues
+                if isinstance(value, ast.List | ast.Tuple | ast.Set)
+            )
+
+    lines = list(source.raw_lines)
+    removed = 0
+    # Bottom up, so that the line numbers of the values further up stay valid.
+    for value in reversed(values):
+        assert value.end_lineno is not None and value.end_col_offset is not None
+        start = value.lineno - 1 - firstlineno
+        end = value.end_lineno - 1 - firstlineno
+        if start == end or end >= relline:
+            continue
+        start_col = _byte_offset_to_character_offset(lines[start], value.col_offset)
+        end_col = _byte_offset_to_character_offset(lines[end], value.end_col_offset)
+        match value:
+            case ast.List():
+                placeholder = "[...]"
+            case ast.Tuple():
+                placeholder = "(...)"
+            case _:
+                placeholder = "{...}"
+        lines[start : end + 1] = [
+            lines[start][:start_col] + placeholder + lines[end][end_col:]
+        ]
+        removed += end - start
+    return (Source(lines), removed) if removed else (source, 0)
+
+
 @dataclasses.dataclass
 class ExceptionInfoFormatter:
     """Helper object to format ExceptionInfo's and individual exception parts
@@ -1095,6 +1157,15 @@ class ExceptionInfoFormatter:
             else:
                 line_index = entry.relline
                 end_line_index = entry.end_lineno_relative
+                tree = self.astcache.get(entry.frame.code.path)
+                # Like the arguments, the values are shown in full with -vvv.
+                if self.truncate_args and tree is not None:
+                    source, removed = _collapse_parametrize_values(
+                        source, tree, entry.getfirstlinesource(), line_index
+                    )
+                    line_index -= removed
+                    if end_line_index is not None:
+                        end_line_index -= removed
                 colno = entry.colno
                 end_colno = entry.end_colno
             short = style == "short"
