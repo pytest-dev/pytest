@@ -830,6 +830,15 @@ class TestConfigCmdlineParsing:
         with pytest.raises(UsageError, match="is a directory"):
             pytester.parseconfig("-c", "somedir")
 
+    @pytest.mark.parametrize("name", ["setup", "custom"])
+    def test_explicitly_specified_cfg_file_unparsable(
+        self, pytester: Pytester, name: str
+    ) -> None:
+        """A .cfg passed to -c has to parse, even without a pytest section (#8923)."""
+        pytester.makefile(".cfg", **{name: "[options]\n    x = 1\n"})
+        with pytest.raises(UsageError, match="unexpected value continuation"):
+            pytester.parseconfig("-c", f"{name}.cfg")
+
     @pytest.mark.skipif(
         sys.platform.startswith("win32"), reason="requires a POSIX null device"
     )

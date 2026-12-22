@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from dataclasses import KW_ONLY
 import os
 from pathlib import Path
+import re
 import sys
 from typing import Literal
 from typing import TypeAlias
@@ -105,27 +106,12 @@ def _load_ini_file(path: Path) -> ConfigDict | None:
     return None
 
 
-def _has_pytest_cfg_section(path: Path) -> bool:
-    """Whether the file has a line that looks like a ``[tool:pytest]`` or ``[pytest]`` header."""
-    text = path.read_text(encoding="utf-8", errors="replace")
-    return any(
-        line.strip() in ("[tool:pytest]", "[pytest]") for line in text.splitlines()
-    )
-
-
 def _load_cfg_file(path: Path) -> ConfigDict | None:
     """Load a '.cfg' file (e.g. ``setup.cfg``).
 
     Only considered if it contains a ``[tool:pytest]`` section.
     """
-    try:
-        iniconfig = _parse_ini_config(path)
-    except UsageError:
-        # The file may be valid for other tools (e.g. setuptools) but not for
-        # iniconfig; only report the error if it could hold pytest config (#8923).
-        if _has_pytest_cfg_section(path):
-            raise
-        return None
+    iniconfig = _parse_ini_config(path)
 
     if "tool:pytest" in iniconfig.sections:
         return {
@@ -301,6 +287,32 @@ def load_config_dict_from_file(
     return loader(filepath)
 
 
+def _has_pytest_cfg_section(path: Path) -> bool:
+    """Whether a line in the file starts like a ``[tool:pytest]`` or ``[pytest]`` header.
+
+    The rest of the line is not checked, so a header with a comment or without
+    the closing bracket counts too.
+    """
+    header = re.compile(r"\s*\[(tool:)?pytest(?![\w.-])")
+    text = path.read_text(encoding="utf-8-sig")
+    return any(header.match(line) for line in text.splitlines())
+
+
+def _load_discovered_config(path: Path) -> ConfigDict | None:
+    """Load a config file that was found by its name, not passed via ``-c``.
+
+    A ``setup.cfg`` may be meant only for other tools (e.g. setuptools), which
+    accept syntax that iniconfig rejects. So its parse errors are only reported
+    if it seems to have a pytest section (#8923).
+    """
+    try:
+        return CONFIG_LOADERS_BY_NAME[path.name](path)
+    except UsageError:
+        if path.name == "setup.cfg" and not _has_pytest_cfg_section(path):
+            return None
+        raise
+
+
 def locate_config(
     invocation_dir: Path,
     args: Iterable[Path],
@@ -319,21 +331,16 @@ def locate_config(
     for arg in args:
         argpath = absolutepath(arg)
         for base in (argpath, *argpath.parents):
-            for index, (config_name, loader) in enumerate(
-                CONFIG_LOADERS_BY_NAME.items()
-            ):
+            for index, config_name in enumerate(config_names):
                 p = base / config_name
                 if p.is_file():
                     if p.name == "pyproject.toml" and found_pyproject_toml is None:
                         found_pyproject_toml = p
-                    ini_config = loader(p)
+                    ini_config = _load_discovered_config(p)
                     if ini_config is not None:
                         for remainder in config_names[index + 1 :]:
                             p2 = base / remainder
-                            if (
-                                p2.is_file()
-                                and CONFIG_LOADERS_BY_NAME[remainder](p2) is not None
-                            ):
+                            if p2.is_file() and _load_discovered_config(p2) is not None:
                                 ignored_config_files.append(remainder)
                         return base, p, ini_config, ignored_config_files
     if found_pyproject_toml is not None:

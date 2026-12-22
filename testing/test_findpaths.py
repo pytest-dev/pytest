@@ -11,6 +11,7 @@ from _pytest.config.findpaths import get_common_ancestor
 from _pytest.config.findpaths import get_dirs_from_args
 from _pytest.config.findpaths import is_fs_root
 from _pytest.config.findpaths import load_config_dict_from_file
+from _pytest.config.findpaths import locate_config
 import pytest
 
 
@@ -63,21 +64,6 @@ class TestLoadConfigDictFromFile:
         fn = tmp_path / "custom.cfg"
         fn.write_text("[pytest]", encoding="utf-8")
         with pytest.raises(pytest.fail.Exception):
-            load_config_dict_from_file(fn)
-
-    def test_unparsable_cfg_file_without_pytest_section(self, tmp_path: Path) -> None:
-        """https://github.com/pytest-dev/pytest/issues/8923"""
-        fn = tmp_path / "setup.cfg"
-        fn.write_text(
-            "[options.extras_require]\n    tests =\n        pytest\n", encoding="utf-8"
-        )
-        assert load_config_dict_from_file(fn) is None
-
-    def test_unparsable_cfg_file_with_pytest_section(self, tmp_path: Path) -> None:
-        """Parse errors are still reported for .cfg files with a [tool:pytest] section (#8923)."""
-        fn = tmp_path / "setup.cfg"
-        fn.write_text("[tool:pytest]\n    x = 1\n", encoding="utf-8")
-        with pytest.raises(UsageError):
             load_config_dict_from_file(fn)
 
     def test_invalid_toml_file(self, tmp_path: Path) -> None:
@@ -227,6 +213,45 @@ class TestLoadConfigDictFromFile:
         fn = tmp_path / "pytest.config"
         fn.write_text("", encoding="utf-8")
         assert load_config_dict_from_file(fn) is None
+
+
+class TestLocateConfig:
+    @pytest.mark.parametrize("cfg_dir", ["", "sub"])
+    def test_unparsable_setup_cfg_without_pytest_section(
+        self, tmp_path: Path, cfg_dir: str
+    ) -> None:
+        """A setup.cfg that only other tools can parse is skipped, whether it is
+        found before pytest.ini or next to it (#8923)."""
+        inipath = tmp_path / "pytest.ini"
+        inipath.touch()
+        fn = tmp_path / cfg_dir / "setup.cfg"
+        fn.parent.mkdir(exist_ok=True)
+        fn.write_text(
+            "[pytest-watch]\n[options.extras_require]\n    tests =\n        pytest\n",
+            encoding="utf-8",
+        )
+        assert locate_config(tmp_path, [fn.parent]) == (tmp_path, inipath, {}, [])
+
+    @pytest.mark.parametrize(
+        "header",
+        [
+            "[tool:pytest]",
+            "[tool:pytest]  # comment",
+            "[tool:pytest] ; comment",
+            "[tool:pytest]#comment; more",
+            "[pytest]  # comment",
+            "\ufeff[tool:pytest]",  # File saved with a BOM.
+            "[tool:pytest",  # Closing bracket missing.
+        ],
+    )
+    def test_unparsable_setup_cfg_with_pytest_section(
+        self, tmp_path: Path, header: str
+    ) -> None:
+        """Parse errors are still reported if there is a pytest section (#8923)."""
+        fn = tmp_path / "setup.cfg"
+        fn.write_text(f"{header}\nx = 1\n[other]\n    y = 1\n", encoding="utf-8")
+        with pytest.raises(UsageError):
+            locate_config(tmp_path, [tmp_path])
 
 
 class TestCommonAncestor:
