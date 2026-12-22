@@ -2304,6 +2304,47 @@ def test_no_terminal_discovery_error(pytester: Pytester) -> None:
     assert result.ret == ExitCode.INTERRUPTED
 
 
+def test_no_terminal_keeps_reporting_options(pytester: Pytester) -> None:
+    """The reporting options do not depend on the terminal plugin (#6963)."""
+    pytester.makepyfile("def test_ok(): pass")
+    pytester.makeini(
+        """
+        [pytest]
+        addopts = -p no:terminal --tb=short -rA --color=no
+        console_output_style = count
+        verbosity_test_cases = 2
+        """
+    )
+    args = ("--strict-config", "-vv", "-q", "--showlocals", "--no-header")
+
+    config = pytester.parseconfig(*args)
+    assert not config.pluginmanager.has_plugin("terminal")
+    assert config.option.tbstyle == "short"
+    assert config.option.reportchars == "A"
+    assert config.option.color == "no"
+    assert config.option.showlocals is True
+    assert config.option.no_header is True
+    assert config.get_verbosity() == 1
+    assert config.get_verbosity(Config.VERBOSITY_TEST_CASES) == 2
+
+    result = pytester.runpytest(*args)
+    assert result.ret == ExitCode.OK
+    assert result.stdout.str() == ""
+    assert result.stderr.str() == ""
+
+
+@pytest.mark.parametrize("option", ["--fixtures", "--fixtures-per-test", "--markers"])
+def test_no_terminal_listing_options(pytester: Pytester, option: str) -> None:
+    """Terminal writers can be created without the terminal plugin (#6963)."""
+    pytester.makepyfile("def test_ok(tmp_path): pass")
+    result = pytester.runpytest("-p", "no:terminal", option)
+    assert result.ret == ExitCode.OK
+    result.stdout.fnmatch_lines(
+        ["@pytest.mark.skipif*" if option == "--markers" else "tmp_path*"]
+    )
+    assert result.stderr.str() == ""
+
+
 def test_load_initial_conftest_last_ordering(_config_for_test):
     pm = _config_for_test.pluginmanager
 

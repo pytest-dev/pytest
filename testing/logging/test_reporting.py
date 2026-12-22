@@ -1656,3 +1656,20 @@ def test_log_file_cli_fallback_options(pytester: Pytester) -> None:
         assert "info text going to logger" not in contents
         assert "warning text going to logger" not in contents
         assert "error text going to logger" in contents
+
+
+def test_captured_log_is_plain_without_terminal_plugin(pytester: Pytester) -> None:
+    """``--color`` does not put escapes into report sections without a terminal reporter."""
+    pytester.makepyfile(
+        """
+        import logging
+
+        def test_log():
+            logging.warning("message")
+            assert False
+        """
+    )
+    reprec = pytester.inline_run("-p", "no:terminal", "--color=yes")
+    [report] = reprec.getfailures()
+    assert "message" in report.caplog
+    assert "\x1b" not in report.caplog
