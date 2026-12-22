@@ -628,6 +628,38 @@ else:
         assert str(source) == "    y = 7"
 
 
+class TestMatch:
+    def setup_class(self) -> None:
+        self.source = """\
+match x:
+    case 1:
+        y = 3
+    case _ if check(x):
+        y = 5
+"""
+
+    def test_match_line(self) -> None:
+        source = getstatement(0, self.source)
+        assert str(source) == "match x:"
+
+    def test_first_case_line(self) -> None:
+        source = getstatement(1, self.source)
+        assert str(source) == "    case 1:"
+
+    def test_first_case_body(self) -> None:
+        source = getstatement(2, self.source)
+        assert str(source) == "        y = 3"
+
+    def test_later_case_line(self) -> None:
+        """A later case is not part of the previous case's body (#15704)."""
+        source = getstatement(3, self.source)
+        assert str(source) == "    case _ if check(x):"
+
+    def test_later_case_body(self) -> None:
+        source = getstatement(4, self.source)
+        assert str(source) == "        y = 5"
+
+
 def test_semicolon() -> None:
     s = """\
 hello ; pytest.skip()
