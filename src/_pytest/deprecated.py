@@ -29,6 +29,12 @@ DEPRECATED_EXTERNAL_PLUGINS = {
     "pytest_subtests",
 }
 
+# Plugins replaced by core which are part of a package that is still useful. They are
+# ignored without a warning, because users cannot uninstall only the plugin.
+REPLACED_EXTERNAL_PLUGINS = {
+    "xdist.looponfail",
+}
+
 
 # This could have been removed pytest 8, but it's harmless and common, so no rush to remove.
 YIELD_FIXTURE = UnformattedWarning(
