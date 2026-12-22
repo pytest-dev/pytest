@@ -1,0 +1,1 @@
+Fixed :meth:`pytest.Config.fromdictargs` to apply ``option_dict`` and its ``plugins`` settings before importing default and entry-point plugins or parsing command-line arguments.

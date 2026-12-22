@@ -29,6 +29,7 @@ from _pytest.config import console_main
 from _pytest.config import ExitCode
 from _pytest.config import parse_warning_filter
 from _pytest.config import PluginImportFailure
+from _pytest.config import PytestPluginManager
 from _pytest.config.argparsing import get_ini_default_for_type
 from _pytest.config.argparsing import Parser
 from _pytest.config.exceptions import UsageError
@@ -1905,6 +1906,69 @@ class TestConfigFromdictargs:
             "value", origin="file", mode="ini"
         )
         assert config._inicfg.get("should_not_be_set") is None
+
+    def test_disabled_default_plugin_not_imported(self, _sys_snapshot) -> None:
+        """Regression test for #1743: no:<plugin> in option_dict blocks default plugin before import."""
+        config = Config.fromdictargs(
+            {"plugins": ["no:cacheprovider"], "capture": "no"}, []
+        )
+
+        assert not config.pluginmanager.hasplugin("cacheprovider")
+        assert config.pluginmanager.is_blocked("cacheprovider")
+        assert not hasattr(config.option, "lf")
+
+    def test_plugin_from_option_dict_loaded_before_parse(
+        self, pytester: Pytester, monkeypatch: MonkeyPatch, _sys_snapshot
+    ) -> None:
+        """Regression test for #1743: plugins in option_dict are loaded before parsing args."""
+        pytester.makepyfile(
+            my_fromdict_plugin="""
+                loaded_initial_conftests = False
+
+                def pytest_addoption(parser):
+                    parser.addoption("--my-fromdict-opt", default="default")
+
+                def pytest_load_initial_conftests(early_config, parser, args):
+                    global loaded_initial_conftests
+                    loaded_initial_conftests = True
+            """
+        )
+        monkeypatch.syspath_prepend(str(pytester.path))
+
+        config = Config.fromdictargs(
+            {"plugins": ["my_fromdict_plugin"], "capture": "no"},
+            ["--my-fromdict-opt=custom"],
+        )
+
+        assert config.pluginmanager.hasplugin("my_fromdict_plugin")
+        assert config.option.my_fromdict_opt == "custom"
+        plugin = config.pluginmanager.get_plugin("my_fromdict_plugin")
+        assert plugin is not None
+        assert plugin.loaded_initial_conftests is True
+
+    def test_disabled_entrypoint_plugin_blocked_before_autoload(
+        self, monkeypatch: MonkeyPatch, _sys_snapshot
+    ) -> None:
+        """Regression test for #1743: no:<plugin> in option_dict blocks entrypoint plugins before autoload."""
+        blocked_when_autoloading: list[bool] = []
+        orig_load = PytestPluginManager.load_setuptools_entrypoints
+
+        def spy_load(
+            self: PytestPluginManager, group: str, name: str | None = None
+        ) -> int:
+            blocked_when_autoloading.append(self.is_blocked("my_ep_plugin"))
+            return orig_load(self, group, name=name)
+
+        monkeypatch.setattr(
+            PytestPluginManager, "load_setuptools_entrypoints", spy_load
+        )
+
+        config = Config.fromdictargs(
+            {"plugins": ["no:my_ep_plugin"], "capture": "no"}, []
+        )
+
+        assert blocked_when_autoloading == [True]
+        assert config.pluginmanager.is_blocked("my_ep_plugin")
 
 
 def test_options_on_small_file_do_not_blow_up(pytester: Pytester) -> None:
