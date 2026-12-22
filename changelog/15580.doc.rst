@@ -1,0 +1,1 @@
+Clarified the contributing guide's instructions for finding bugs and beginner-friendly issues.
