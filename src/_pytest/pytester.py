@@ -23,6 +23,7 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import site
 import subprocess
 import sys
 import traceback
@@ -709,6 +710,9 @@ class Pytester:
         self._request.addfinalizer(self._finalize)
         self._method = self._request.config.getoption("--runpytest")
         self._test_tmproot = tmp_path_factory.mktemp(f"tmp-{name}", numbered=True)
+        # Paths inserted via syspathinsert(), in insertion order, so they can
+        # also be passed to subprocesses through PYTHONPATH.
+        self._syspathinserts: list[Path] = []
 
         self._monkeypatch = mp = monkeypatch
         self.chdir()
@@ -719,10 +723,19 @@ class Pytester:
         mp.delenv("PYTEST_ADDOPTS", raising=False)
         # Ensure no user config is used.
         tmphome = str(self.path)
+        if (
+            site.ENABLE_USER_SITE
+            and site.getusersitepackages() in sys.path
+            and not os.environ.get("PYTHONUSERBASE")
+        ):
+            mp.setenv("PYTHONUSERBASE", site.getuserbase())
         mp.setenv("HOME", tmphome)
         mp.setenv("USERPROFILE", tmphome)
         # Do not use colors for inner runs by default.
         mp.setenv("PY_COLORS", "0")
+        # Use UTF-8 mode for Python subprocesses before it becomes the default.
+        if sys.version_info < (3, 15) and "PYTHONUTF8" not in os.environ:
+            mp.setenv("PYTHONUTF8", "1")
 
     @property
     def path(self) -> Path:
@@ -924,6 +937,10 @@ class Pytester:
         This is undone automatically when this object dies at the end of each
         test.
 
+        The path is also prepended to ``PYTHONPATH`` for subprocesses started
+        through :py:meth:`popen` (and so :py:meth:`run` and
+        :py:meth:`runpytest_subprocess`).
+
         :param path:
             The path.
         """
@@ -931,6 +948,7 @@ class Pytester:
             path = self.path
 
         self._monkeypatch.syspath_prepend(str(path))
+        self._syspathinserts.append(Path(path))
 
     def mkdir(self, name: str | os.PathLike[str]) -> Path:
         """Create a new (sub)directory.
@@ -1238,9 +1256,12 @@ class Pytester:
             if str(x).startswith("--basetemp"):
                 break
         else:
-            new_args.append(
-                "--basetemp={}".format(self.path.parent.joinpath("basetemp"))
-            )
+            # Use a basetemp private to this Pytester instance. A basetemp
+            # shared by all pytester tests is wiped when each inner session
+            # starts, so inner runs of different tests would reuse the same
+            # numbered tmp_path directories and delete the ones an earlier
+            # (possibly failing) test left behind (#12731).
+            new_args.append("--basetemp={}".format(self._test_tmproot / "basetemp"))
         return new_args
 
     def parseconfig(self, *args: str | os.PathLike[str]) -> Config:
@@ -1369,13 +1390,16 @@ class Pytester:
         """Invoke :py:class:`subprocess.Popen`.
 
         Calls :py:class:`subprocess.Popen` making sure the current working
-        directory is in ``PYTHONPATH``.
+        directory and any paths added with :py:meth:`syspathinsert` are in
+        ``PYTHONPATH``.
 
         You probably want to use :py:meth:`run` instead.
         """
         env = os.environ.copy()
+        # Most recently inserted first, mirroring sys.path.insert(0, ...).
+        syspathinserts = [str(p) for p in reversed(self._syspathinserts)]
         env["PYTHONPATH"] = os.pathsep.join(
-            filter(None, [os.getcwd(), env.get("PYTHONPATH", "")])
+            filter(None, [*syspathinserts, os.getcwd(), env.get("PYTHONPATH", "")])
         )
         kw["env"] = env
 
@@ -1405,7 +1429,7 @@ class Pytester:
         """Run a command with arguments.
 
         Run a process using :py:class:`subprocess.Popen` saving the stdout and
-        stderr.
+        stderr. The output is decoded as UTF-8, with undecodable bytes escaped.
 
         :param cmdargs:
             The sequence of arguments to pass to :py:class:`subprocess.Popen`,
@@ -1471,7 +1495,12 @@ class Pytester:
             f1.flush()
             f2.flush()
 
-        with p1.open(encoding="utf8") as f1, p2.open(encoding="utf8") as f2:
+        # The command may write bytes which are not valid UTF-8. Escaping them
+        # keeps the byte values, and keeps the result printable by _dump_lines.
+        with (
+            p1.open(encoding="utf8", errors="backslashreplace") as f1,
+            p2.open(encoding="utf8", errors="backslashreplace") as f2,
+        ):
             out = f1.read().splitlines()
             err = f2.read().splitlines()
 

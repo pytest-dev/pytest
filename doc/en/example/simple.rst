@@ -414,7 +414,6 @@ running from a test you can do this:
 
     import os
 
-
     if os.environ.get("PYTEST_VERSION") is not None:
         # Things you want to do if your code is called by pytest.
         ...
@@ -647,7 +646,7 @@ If we run this:
 
     test_step.py:11: AssertionError
     ========================= short test summary info ==========================
-    XFAIL test_step.py::TestUserHandling::test_deletion - previous test failed (test_modification)
+    XFAIL at setup of test_step.py::TestUserHandling::test_deletion - previous test failed (test_modification)
     ================== 1 failed, 2 passed, 1 xfailed in 0.12s ==================
 
 We'll see that ``test_deletion`` was not executed because ``test_modification``

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+import math
 import os
 import sys
+import threading
 
 from _pytest.config import Config
+from _pytest.config import UsageError
 from _pytest.config.argparsing import Parser
 from _pytest.nodes import Item
 from _pytest.stash import StashKey
@@ -32,6 +35,9 @@ def pytest_addoption(parser: Parser) -> None:
 
 def pytest_configure(config: Config) -> None:
     import faulthandler
+
+    # Eagerly validate the value; it is only read lazily when a test runs.
+    get_timeout_config_value(config)
 
     # at teardown we want to restore the original faulthandler fileno
     # but faulthandler has no api to return the original fileno
@@ -76,7 +82,22 @@ def get_stderr_fileno() -> int:
 
 
 def get_timeout_config_value(config: Config) -> float:
-    return float(config.getini("faulthandler_timeout") or 0.0)
+    value = config.getini("faulthandler_timeout")
+    try:
+        timeout = float(value or 0.0)
+    except ValueError:
+        raise UsageError(
+            f"{config.inipath}: config option 'faulthandler_timeout' expects a "
+            f"number, got {value!r}"
+        ) from None
+    # nan would silently disable the timeout, and faulthandler.dump_traceback_later
+    # raises OverflowError for values above threading.TIMEOUT_MAX (inf included).
+    if not math.isfinite(timeout) or timeout > threading.TIMEOUT_MAX:
+        raise UsageError(
+            f"{config.inipath}: config option 'faulthandler_timeout' expects a "
+            f"finite number up to {threading.TIMEOUT_MAX:g}, got {value!r}"
+        )
+    return timeout
 
 
 def get_exit_on_timeout_config_value(config: Config) -> bool:
