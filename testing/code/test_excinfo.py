@@ -2349,3 +2349,125 @@ def test_check_error_notes_failure(
     with pytest.raises(AssertionError):
         with pytest.raises(type(error), match=match):
             raise error
+
+
+class TestCollapsedParametrizeValues:
+    """Long argument value lists don't flood the traceback (#8484)."""
+
+    SOURCE = """
+        import pytest
+
+        @pytest.mark.parametrize(
+            "number",
+            [
+                1,
+                2,
+            ],
+        )
+        @pytest.mark.parametrize("letter", ("a",))
+        def test_number(number, letter):
+            assert number == 1
+    """
+
+    def test_multiline_values_are_collapsed(self, pytester: Pytester) -> None:
+        pytester.makepyfile(self.SOURCE)
+
+        result = pytester.runpytest()
+
+        result.stdout.fnmatch_lines(
+            [
+                "    @pytest.mark.parametrize(",
+                '        "number",',
+                "        [[]...[]],",
+                "    )",
+                '    @pytest.mark.parametrize("letter", ("a",))',
+                "    def test_number(number, letter):",
+                ">       assert number == 1",
+                "E       assert 2 == 1",
+                "",
+                "test_multiline_values_are_collapsed.py:12: AssertionError",
+            ],
+            consecutive=True,
+        )
+
+    def test_full_values_when_very_verbose(self, pytester: Pytester) -> None:
+        pytester.makepyfile(self.SOURCE)
+
+        result = pytester.runpytest("-vvv")
+
+        result.stdout.fnmatch_lines(
+            ["        [[]", "            1,", "            2,", "        []],"],
+            consecutive=True,
+        )
+
+    def test_stacked_and_keyword_values(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            from pytest import mark
+
+            class TestClass:
+                @mark.parametrize("a, b", (
+                    (1, "é"),
+                    (2, "é"),
+                ), ids=["one", "two"])
+                @mark.parametrize(
+                    argnames="c", argvalues={
+                        3,
+                    }
+                )
+                def test_it(self, a, b, c):
+                    assert a == 1
+        """
+        )
+
+        result = pytester.runpytest()
+
+        result.stdout.fnmatch_lines(
+            [
+                '    @mark.parametrize("a, b", (...), ids=[[]"one", "two"[]])',
+                "    @mark.parametrize(",
+                '        argnames="c", argvalues={...}',
+                "    )",
+                "    def test_it(self, a, b, c):",
+                ">       assert a == 1",
+            ],
+            consecutive=True,
+        )
+
+    def test_other_values_and_decorators_are_kept(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.mark.parametrize(
+                "a",
+                list(
+                    range(2)
+                ),
+            )
+            @pytest.mark.skipif(
+                [
+                    False,
+                ] == [],
+                reason="never",
+            )
+            def test_it(a):
+                assert a == 0
+        """
+        )
+
+        result = pytester.runpytest()
+
+        result.stdout.fnmatch_lines(
+            [
+                "        list(",
+                "            range(2)",
+                "        ),",
+                "    )",
+                "    @pytest.mark.skipif(",
+                "        [[]",
+                "            False,",
+                "        []] == [[][]],",
+            ],
+            consecutive=True,
+        )
