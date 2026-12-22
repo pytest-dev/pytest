@@ -2717,6 +2717,128 @@ class TestOverlappingCollectionArguments:
             consecutive=True,
         )
 
+    def test_nested_testpaths_with_norecursedirs_star(self, pytester: Pytester) -> None:
+        """Regression test for #12605: nested testpaths with norecursedirs = *."""
+        pytester.makeini(
+            """
+            [pytest]
+            norecursedirs = *
+            testpaths = . plugins plugins/tests
+            """
+        )
+        pytester.makepyfile(
+            test_root="def test_root(): pass\n",
+            **{
+                "plugins/test_plugins.py": "def test_plugins(): pass\n",
+                "plugins/tests/test_sub.py": "def test_sub(): pass\n",
+                "plugins/disabled/test_disabled.py": "def test_disabled(): pass\n",
+                "other/test_other.py": "def test_other(): pass\n",
+            },
+        )
+
+        items, _reprec = pytester.inline_genitems()
+        assert [item.nodeid for item in items] == [
+            "test_root.py::test_root",
+            "plugins/test_plugins.py::test_plugins",
+            "plugins/tests/test_sub.py::test_sub",
+        ]
+
+    def test_nested_grandchild_with_norecursedirs_does_not_collect_intermediate(
+        self, pytester: Pytester
+    ) -> None:
+        """When an intermediate dir is ignored, collecting root and grandchild does not leak intermediate."""
+        pytester.makeini(
+            """
+            [pytest]
+            norecursedirs = *
+            testpaths = . plugins/tests
+            """
+        )
+        pytester.makepyfile(
+            test_root="def test_root(): pass\n",
+            **{
+                "plugins/test_plugins.py": "def test_plugins(): pass\n",
+                "plugins/tests/test_sub.py": "def test_sub(): pass\n",
+            },
+        )
+
+        items, _reprec = pytester.inline_genitems()
+        assert [item.nodeid for item in items] == [
+            "test_root.py::test_root",
+            "plugins/tests/test_sub.py::test_sub",
+        ]
+
+    def test_selective_norecursedirs_dedups_non_ignored_descendants(
+        self, pytester: Pytester
+    ) -> None:
+        """Non-ignored descendants remain deduplicated while ignored subtrees are preserved."""
+        pytester.makeini(
+            """
+            [pytest]
+            norecursedirs = ignored
+            """
+        )
+        pytester.makepyfile(
+            test_root="def test_root(): pass\n",
+            **{
+                "ignored/test_ignored.py": "def test_ignored(): pass\n",
+                "ignored/sub/test_sub.py": "def test_sub(): pass\n",
+                "normal/test_normal.py": "def test_normal(): pass\n",
+            },
+        )
+
+        items, _reprec = pytester.inline_genitems(
+            ".", "ignored", "ignored/sub", "normal"
+        )
+        assert [item.nodeid for item in items] == [
+            "normal/test_normal.py::test_normal",
+            "test_root.py::test_root",
+            "ignored/sub/test_sub.py::test_sub",
+            "ignored/test_ignored.py::test_ignored",
+        ]
+
+    def test_nested_package_with_norecursedirs_star(self, pytester: Pytester) -> None:
+        """Package collectors also avoid dropping or duplicating nested args under norecursedirs = *."""
+        pytester.makeini(
+            """
+            [pytest]
+            norecursedirs = *
+            """
+        )
+        pytester.makepyfile(
+            test_root="def test_root(): pass\n",
+            **{
+                "pkg/__init__.py": "",
+                "pkg/test_pkg.py": "def test_pkg(): pass\n",
+                "pkg/sub/__init__.py": "",
+                "pkg/sub/test_sub.py": "def test_sub(): pass\n",
+            },
+        )
+
+        items, _reprec = pytester.inline_genitems(".", "pkg", "pkg/sub")
+        assert [item.nodeid for item in items] == [
+            "test_root.py::test_root",
+            "pkg/test_pkg.py::test_pkg",
+            "pkg/sub/test_sub.py::test_sub",
+        ]
+
+    def test_parent_dir_and_explicit_ignored_file(self, pytester: Pytester) -> None:
+        """Explicitly passing an --ignore'd file alongside its parent dir collects it once."""
+        pytester.makepyfile(
+            **{
+                "a/test_a.py": "def test_a(): pass\n",
+                "a/test_ignored.py": "def test_ignored(): pass\n",
+            },
+        )
+
+        items, _reprec = pytester.inline_genitems(
+            "--ignore=a/test_ignored.py", "a", "a/test_ignored.py"
+        )
+        assert [item.nodeid for item in items] == [
+            "a/test_a.py::test_a",
+            "a/test_ignored.py::test_ignored",
+        ]
+
 
 @pytest.mark.parametrize(
     ["x_y", "expected_duplicates"],

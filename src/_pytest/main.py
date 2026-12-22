@@ -838,7 +838,17 @@ class Session(nodes.Collector):
 
             if not self.config.getoption("keepduplicates"):
                 # Normalize the collection arguments -- remove duplicates and overlaps.
-                self._initial_parts = normalize_collection_arguments(collection_args)
+                def _is_ignored(path: Path) -> bool:
+                    ihook = self.gethookproxy(path.parent)
+                    return bool(
+                        ihook.pytest_ignore_collect(
+                            collection_path=path, config=self.config
+                        )
+                    )
+
+                self._initial_parts = normalize_collection_arguments(
+                    collection_args, is_ignored=_is_ignored
+                )
             else:
                 self._initial_parts = collection_args
 
@@ -1059,6 +1069,24 @@ class Session(nodes.Collector):
             rep, duplicate = self._collect_one_node(node, handle_dupes)
             if rep.passed:
                 for subnode in rep.result:
+                    # Directory collectors bypass pytest_ignore_collect for
+                    # initpaths (and their parents) so Session.collect() can
+                    # reach explicit nested arguments. When expanding a parent
+                    # directory here, skip any child that was only exposed for
+                    # that traversal; the nested argument itself will be
+                    # expanded separately (#12605).
+                    if (
+                        isinstance(node, nodes.Directory)
+                        and isinstance(subnode, (nodes.Directory, nodes.File))
+                        and self.isinitpath(
+                            subnode.path,
+                            with_parents=isinstance(subnode, nodes.Directory),
+                        )
+                        and node.ihook.pytest_ignore_collect(
+                            collection_path=subnode.path, config=self.config
+                        )
+                    ):
+                        continue
                     yield from self.genitems(subnode)
             if not duplicate:
                 node.ihook.pytest_collectreport(report=rep)
@@ -1191,15 +1219,26 @@ def resolve_collection_argument(
 
 
 def is_collection_argument_subsumed_by(
-    arg: CollectionArgument, by: CollectionArgument
+    arg: CollectionArgument,
+    by: CollectionArgument,
+    *,
+    is_ignored: Callable[[Path], bool] | None = None,
 ) -> bool:
     """Check if `arg` is subsumed (contained) by `by`."""
     # First check path subsumption.
     if by.path != arg.path:
         # `by` subsumes `arg` if `by` is a parent directory of `arg` and has no
-        # parts (collects everything in that directory).
-        if not by.parts:
-            return arg.path.is_relative_to(by.path)
+        # parts (collects everything in that directory), unless recursion from
+        # `by` to `arg` is blocked by an ignored path (e.g. `norecursedirs` or
+        # `--ignore`).
+        if not by.parts and arg.path.is_relative_to(by.path):
+            if is_ignored is not None:
+                cur = by.path
+                for part in arg.path.relative_to(by.path).parts:
+                    cur = cur / part
+                    if is_ignored(cur):
+                        return False
+            return True
         return False
     # Paths are equal, check parts.
     # For example: ("TestClass",) is a prefix of ("TestClass", "test_method").
@@ -1216,27 +1255,38 @@ def is_collection_argument_subsumed_by(
 
 def normalize_collection_arguments(
     collection_args: Sequence[CollectionArgument],
+    *,
+    is_ignored: Callable[[Path], bool] | None = None,
 ) -> list[CollectionArgument]:
     """Normalize collection arguments to eliminate overlapping paths and parts.
 
     Detects when collection arguments overlap in either paths or parts and only
     keeps the shorter prefix, or the earliest argument if duplicate, preserving
-    order. The result is prefix-free.
+    order. The result is prefix-free (except where recursion from a parent
+    directory to a nested argument is blocked by ``is_ignored``).
     """
     # A quadratic algorithm is not acceptable since large inputs are possible.
     # So this uses an O(n*log(n)) algorithm which takes advantage of the
     # property that after sorting, a collection argument will immediately
-    # precede collection arguments it subsumes. An O(n) algorithm is not worth
-    # it.
+    # precede collection arguments it subsumes. Maintaining a stack of active
+    # kept path prefixes preserves O(n) merging even when an ignored subtree is
+    # kept underneath a broader directory argument.
     collection_args_sorted = sorted(
         collection_args,
         key=lambda arg: (arg.path, arg.parts, arg.parametrization or ""),
     )
     normalized: list[CollectionArgument] = []
-    last_kept = None
+    kept_stack: list[CollectionArgument] = []
     for arg in collection_args_sorted:
-        if last_kept is None or not is_collection_argument_subsumed_by(arg, last_kept):
-            normalized.append(arg)
-            last_kept = arg
+        while kept_stack and not arg.path.is_relative_to(kept_stack[-1].path):
+            kept_stack.pop()
+        if kept_stack and is_collection_argument_subsumed_by(
+            arg, kept_stack[-1], is_ignored=is_ignored
+        ):
+            continue
+        while kept_stack and kept_stack[-1].path == arg.path:
+            kept_stack.pop()
+        normalized.append(arg)
+        kept_stack.append(arg)
     normalized.sort(key=lambda arg: arg.original_index)
     return normalized
