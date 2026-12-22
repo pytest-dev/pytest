@@ -561,10 +561,13 @@ class ApproxScalar(Approx[ExpectedT]):
             # numpy<1.13.  See #3748.
             return all(self.__eq__(a) for a in asarray.flat)
 
-        # Short-circuit exact equality, except for bool and np.bool_
-        if _is_bool(self.expected) and not _is_bool(actual):
+        # Short-circuit exact equality; mixed bool/number is unequal
+        if _is_bool(self.expected):
+            if not _is_bool(actual):
+                return False
+        elif _is_bool(actual) and isinstance(self.expected, Complex | Decimal):
             return False
-        elif actual == self.expected:
+        if actual == self.expected:
             return True
 
         # If either type is non-numeric, fall back to strict equality.
