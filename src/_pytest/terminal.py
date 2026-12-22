@@ -44,7 +44,10 @@ from _pytest.config import _PluggyPlugin
 from _pytest.config import Config
 from _pytest.config import ExitCode
 from _pytest.config import hookimpl
+from _pytest.config import UsageError
 from _pytest.config.argparsing import Parser
+from _pytest.deprecated import TERMINAL_WRITE_LINE_BYTES
+from _pytest.nodeid import NodeId
 from _pytest.nodes import Item
 from _pytest.nodes import Node
 from _pytest.pathlib import absolutepath
@@ -294,9 +297,10 @@ def pytest_addoption(parser: Parser) -> None:
 
 
 def pytest_configure(config: Config) -> None:
-    # Eagerly validate the value; it is only read lazily during reporting.
+    # Eagerly validate the values; they are only read lazily during reporting.
     config.getini("console_output_style")
     reporter = TerminalReporter(config, sys.stdout)
+    reporter._get_max_warnings()
     config.pluginmanager.register(reporter, "terminalreporter")
     if config.option.debug or config.option.traceconfig:
 
@@ -407,8 +411,9 @@ class TerminalReporter:
         # isatty should be a method but was wrongly implemented as a boolean.
         # We use CallableBool here to support both.
         self.isatty = compat.CallableBool(file.isatty())
-        self._progress_nodeids_reported: set[str] = set()
-        self._timing_nodeids_reported: set[str] = set()
+        self._progress_nodeids_reported: set[NodeId] = set()
+        self._timing_nodeids_reported: set[NodeId] = set()
+        self._current_logreport: TestReport | None = None
         self._show_progress_info = self._determine_show_progress_info()
         self._collect_report_last_write = timing.Instant()
         self._already_displayed_warnings: int | None = None
@@ -486,7 +491,7 @@ class TerminalReporter:
         return char in self.reportchars
 
     def write_fspath_result(self, nodeid: str, res: str, **markup: bool) -> None:
-        fspath = self.config.rootpath / nodeid.split("::", maxsplit=1)[0]
+        fspath = self.config.rootpath / NodeId.parse(nodeid).path
         if self.currentfspath is None or fspath != self.currentfspath:
             if self.currentfspath is not None and self._show_progress_info:
                 self._write_progress_information_filling_space()
@@ -543,6 +548,7 @@ class TerminalReporter:
 
     def write_line(self, line: str | bytes, **markup: bool) -> None:
         if not isinstance(line, str):
+            warnings.warn(TERMINAL_WRITE_LINE_BYTES.format(), stacklevel=2)
             line = str(line, errors="replace")
         self.ensure_newline()
         self._tw.line(line, **markup)
@@ -625,7 +631,7 @@ class TerminalReporter:
         # Ensure that the path is printed before the
         # 1st test of a module starts running.
         if self.showlongtestinfo:
-            line = self._locationline(nodeid, fspath, lineno, domain)
+            line = self._locationline(NodeId.parse(nodeid), fspath, lineno, domain)
             self.write_ensure_prefix(line, "")
             self.flush()
         elif self.showfspath:
@@ -633,6 +639,7 @@ class TerminalReporter:
             self.flush()
 
     def pytest_runtest_logreport(self, report: TestReport) -> None:
+        self._current_logreport = report
         self._tests_ran = True
         rep = report
 
@@ -660,7 +667,7 @@ class TerminalReporter:
                 markup = {"yellow": True}
             else:
                 markup = {}
-        self._progress_nodeids_reported.add(rep.nodeid)
+        self._progress_nodeids_reported.add(rep.id)
         if self.config.get_verbosity(Config.VERBOSITY_TEST_CASES) <= 0:
             self._tw.write(letter, **markup)
             # When running in xdist, the logreport and logfinish of multiple
@@ -672,7 +679,7 @@ class TerminalReporter:
             if self._show_progress_info and not self._is_last_item:
                 self._write_progress_information_if_past_edge()
         else:
-            line = self._locationline(rep.nodeid, *rep.location)
+            line = self._locationline(rep.id, *rep.location)
             running_xdist = hasattr(rep, "node")
             if not running_xdist:
                 self.write_ensure_prefix(line, word, **markup)
@@ -740,6 +747,13 @@ class TerminalReporter:
         if self._show_progress_info == "times":
             if not collected:
                 return ""
+            from _pytest.subtests import SubtestReport
+
+            if isinstance(self._current_logreport, SubtestReport):
+                if self.showlongtestinfo:
+                    return format_node_duration(self._current_logreport.duration)
+                return ""
+
             all_reports = (
                 self._get_reports_to_display("passed")
                 + self._get_reports_to_display("xpassed")
@@ -749,9 +763,18 @@ class TerminalReporter:
                 + self._get_reports_to_display("error")
                 + self._get_reports_to_display("")
             )
-            current_location = all_reports[-1].location[0]
+
+            report = self._current_logreport
+            if report is not None:
+                current_location = report.location[0]
+            else:
+                current_location = all_reports[-1].location[0] if all_reports else ""
+
             not_reported = [
-                r for r in all_reports if r.nodeid not in self._timing_nodeids_reported
+                r
+                for r in all_reports
+                if not isinstance(r, SubtestReport)
+                and r.id not in self._timing_nodeids_reported
             ]
             tests_in_module = sum(
                 i.location[0] == current_location for i in self._session.items
@@ -763,7 +786,7 @@ class TerminalReporter:
             )
             last_in_module = tests_completed == tests_in_module
             if self.showlongtestinfo or last_in_module:
-                self._timing_nodeids_reported.update(r.nodeid for r in not_reported)
+                self._timing_nodeids_reported.update(r.id for r in not_reported)
                 return format_node_duration(
                     sum(r.duration for r in not_reported if isinstance(r, TestReport))
                 )
@@ -938,7 +961,7 @@ class TerminalReporter:
         test_cases_verbosity = self.config.get_verbosity(Config.VERBOSITY_TEST_CASES)
         if test_cases_verbosity < 0:
             if test_cases_verbosity < -1:
-                counts = Counter(item.nodeid.split("::", 1)[0] for item in items)
+                counts = Counter(item.id.path for item in items)
                 for name, count in sorted(counts.items()):
                     self._tw.line(f"{name}: {count}")
             else:
@@ -1050,10 +1073,10 @@ class TerminalReporter:
                 )
 
     def _locationline(
-        self, nodeid: str, fspath: str, lineno: int | None, domain: str
+        self, nodeid: NodeId, fspath: str, lineno: int | None, domain: str
     ) -> str:
-        def mkrel(nodeid: str) -> str:
-            line = self.config.cwd_relative_nodeid(nodeid)
+        def mkrel() -> str:
+            line = str(self.config.cwd_relative_nodeid(nodeid))
             if domain and line.endswith(domain):
                 line = line[: -len(domain)]
                 values = domain.split("[")
@@ -1063,10 +1086,8 @@ class TerminalReporter:
 
         # fspath comes from testid which has a "/"-normalized path.
         if fspath:
-            res = mkrel(nodeid)
-            if self.verbosity >= 2 and (
-                nodeid.split("::", maxsplit=1)[0] != nodes.norm_sep(fspath)
-            ):
+            res = mkrel()
+            if self.verbosity >= 2 and (nodeid.path != nodes.norm_sep(fspath)):
                 res += " <- " + bestrelpath(self.startpath, Path(fspath))
         else:
             res = "[location]"
@@ -1092,10 +1113,16 @@ class TerminalReporter:
         value = self.config.option.max_warnings
         if value is not None:
             return int(value)
-        ini_value = self.config.getini("max_warnings")
-        if ini_value:
-            return int(ini_value)
-        return None
+        ini_value: int | str | None = self.config.getini("max_warnings")
+        if isinstance(ini_value, str):
+            try:
+                return int(ini_value)
+            except ValueError:
+                raise UsageError(
+                    f"{self.config.inipath}: config option 'max_warnings' expects "
+                    f"an int, got {ini_value!r}"
+                ) from None
+        return ini_value
 
     #
     # Summaries for sessionfinish.
@@ -1123,12 +1150,7 @@ class TerminalReporter:
                 reports_grouped_by_message.setdefault(wr.message, []).append(wr)
 
             def collapsed_location_report(reports: list[WarningReport]) -> str:
-                locations = []
-                for w in reports:
-                    location = w.get_location(self.config)
-                    if location:
-                        locations.append(location)
-
+                locations = [x for w in reports if (x := w.get_location(self.config))]
                 if len(locations) < 10:
                     return "\n".join(map(str, locations))
 
@@ -1172,24 +1194,22 @@ class TerminalReporter:
                 if not reports:
                     return
                 self.write_sep("=", sep_title)
+                teardown_reports = self._get_teardown_reports()
                 for rep in reports:
                     if rep.sections:
                         msg = self._getfailureheadline(rep)
                         self.write_sep("_", msg, green=True, bold=True)
                         self._outrep_summary(rep)
-                    self._handle_teardown_sections(rep.nodeid)
+                    for report in teardown_reports.get(rep.id, ()):
+                        self.print_teardown_sections(report)
 
-    def _get_teardown_reports(self, nodeid: str) -> list[TestReport]:
-        reports = self.getreports("")
-        return [
-            report
-            for report in reports
-            if report.when == "teardown" and report.nodeid == nodeid
-        ]
-
-    def _handle_teardown_sections(self, nodeid: str) -> None:
-        for report in self._get_teardown_reports(nodeid):
-            self.print_teardown_sections(report)
+    def _get_teardown_reports(self) -> dict[NodeId, list[TestReport]]:
+        """Passed teardown reports, grouped by node id."""
+        by_id: dict[NodeId, list[TestReport]] = {}
+        for report in self.getreports(""):
+            if report.when == "teardown":
+                by_id.setdefault(report.id, []).append(report)
+        return by_id
 
     def print_teardown_sections(self, rep: TestReport) -> None:
         showcapture = self.config.option.showcapture
@@ -1233,11 +1253,13 @@ class TerminalReporter:
                         self._outrep_summary(rep)
                         self.write_line(line)
                 else:
+                    teardown_reports = self._get_teardown_reports()
                     for rep in reports:
                         msg = self._getfailureheadline(rep)
                         self.write_sep("_", msg, red=True, bold=True)
                         self._outrep_summary(rep)
-                        self._handle_teardown_sections(rep.nodeid)
+                        for report in teardown_reports.get(rep.id, ()):
+                            self.print_teardown_sections(report)
 
     def summary_errors(self) -> None:
         if self.config.option.tbstyle != "no":
@@ -1525,14 +1547,13 @@ class TerminalReporter:
         return parts, main_color
 
 
-def _get_node_id_with_markup(tw: TerminalWriter, config: Config, rep: BaseReport):
-    nodeid = config.cwd_relative_nodeid(rep.nodeid)
-    path, *parts = nodeid.split("::")
-    if parts:
-        parts_markup = tw.markup("::".join(parts), bold=True)
-        return path + "::" + parts_markup
-    else:
-        return path
+def _get_node_id_with_markup(
+    tw: TerminalWriter, config: Config, rep: BaseReport
+) -> str:
+    nodeid = config.cwd_relative_nodeid(rep.id)
+    if nodeid.rest is not None:
+        return f"{nodeid.path}::{tw.markup(nodeid.rest, bold=True)}"
+    return nodeid.path
 
 
 def _format_trimmed(format: str, msg: str, available_width: int) -> str | None:
@@ -1677,23 +1698,24 @@ def format_node_duration(seconds: float) -> str:
     """Format the given seconds in a human readable manner to show in the test progress."""
     # The formatting is designed to be compact and readable, with at most 7 characters
     # for durations below 100 hours.
-    if seconds < 0.00001:
-        return f" {seconds * 1000000:.3f}us"
-    if seconds < 0.0001:
-        return f" {seconds * 1000000:.2f}us"
-    if seconds < 0.001:
-        return f" {seconds * 1000000:.1f}us"
-    if seconds < 0.01:
-        return f" {seconds * 1000:.3f}ms"
-    if seconds < 0.1:
-        return f" {seconds * 1000:.2f}ms"
-    if seconds < 1:
-        return f" {seconds * 1000:.1f}ms"
-    if seconds < 60:
-        return f" {seconds:.3f}s"
-    if seconds < 3600:
-        return f" {seconds // 60:.0f}m {seconds % 60:.0f}s"
-    return f" {seconds // 3600:.0f}h {(seconds % 3600) // 60:.0f}m"
+    # Pick the unit based on the rounded value, so that e.g. 999.96us is shown
+    # as "1.000ms" instead of "1000.0us".
+    for scale, unit, precision, limit in (
+        (1000000, "us", 3, 10),
+        (1000000, "us", 2, 100),
+        (1000000, "us", 1, 1000),
+        (1000, "ms", 3, 10),
+        (1000, "ms", 2, 100),
+        (1000, "ms", 1, 1000),
+        (1, "s", 3, 60),
+    ):
+        text = f"{seconds * scale:.{precision}f}"
+        if float(text) < limit:
+            return f" {text}{unit}"
+    whole_seconds = round(seconds)
+    if whole_seconds < 3600:
+        return f" {whole_seconds // 60}m {whole_seconds % 60}s"
+    return f" {whole_seconds // 3600}h {(whole_seconds % 3600) // 60}m"
 
 
 def _get_raw_skip_reason(report: TestReport) -> str:

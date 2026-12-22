@@ -14,6 +14,7 @@ import re
 import sys
 from typing import Any
 from typing import final
+from typing import Literal
 from typing import overload
 from typing import TypeVar
 import warnings
@@ -108,6 +109,20 @@ def derive_importpath(import_path: str, raising: bool) -> tuple[str, object]:
     if raising:
         annotated_getattr(target, attr, ann=module)
     return attr, target
+
+
+def _is_data_descriptor(cls: type, name: str) -> bool:
+    """Return True if looking up ``name`` on ``cls`` finds a data descriptor.
+
+    Data descriptors take precedence over the instance ``__dict__``, so
+    ``setattr()`` on an instance is routed through the descriptor instead of
+    writing an entry into the instance ``__dict__``.
+    """
+    for klass in cls.__mro__:
+        if name in klass.__dict__:
+            descr_type = type(klass.__dict__[name])
+            return hasattr(descr_type, "__set__") or hasattr(descr_type, "__delete__")
+    return False
 
 
 @final
@@ -244,6 +259,16 @@ class MonkeyPatch:
         # avoid class descriptors like staticmethod/classmethod
         if inspect.isclass(target):
             oldval = target.__dict__.get(name, NOTSET)
+        elif not _is_data_descriptor(type(target), name):
+            # With no data descriptor in the way, the `setattr()` below writes
+            # into the instance `__dict__`, so `undo()` has to restore that
+            # `__dict__` entry. Assigning an inherited `oldval` back onto the
+            # instance would instead leave behind a new entry shadowing the
+            # class attribute, which permanently freezes descriptors that
+            # resolve dynamically (#10644).
+            target_dict = getattr(target, "__dict__", None)
+            if isinstance(target_dict, Mapping):
+                oldval = target_dict.get(name, NOTSET)
         setattr(target, name, value)
         self._setattr.append((target, name, oldval))
 
@@ -282,14 +307,15 @@ class MonkeyPatch:
             # Avoid class descriptors like staticmethod/classmethod.
             if inspect.isclass(target):
                 oldval = target.__dict__.get(name, NOTSET)
-            self._setattr.append((target, name, oldval))
             delattr(target, name)
+            self._setattr.append((target, name, oldval))
 
     def setitem(self, dic: Mapping[K, V], name: K, value: V) -> None:
         """Set dictionary entry ``name`` to value."""
-        self._setitem.append((dic, name, dic.get(name, NOTSET)))
+        oldval = dic.get(name, NOTSET)
         # Not all Mapping types support indexing, but MutableMapping doesn't support TypedDict
         dic[name] = value  # type: ignore[index]
+        self._setitem.append((dic, name, oldval))
 
     def delitem(self, dic: Mapping[K, V], name: K, raising: bool = True) -> None:
         """Delete ``name`` from dict.
@@ -301,17 +327,36 @@ class MonkeyPatch:
             if raising:
                 raise KeyError(name)
         else:
-            self._setitem.append((dic, name, dic.get(name, NOTSET)))
+            oldval = dic.get(name, NOTSET)
             # Not all Mapping types support indexing, but MutableMapping doesn't support TypedDict
             del dic[name]  # type: ignore[attr-defined]
+            self._setitem.append((dic, name, oldval))
 
-    def setenv(self, name: str, value: str, prepend: str | None = None) -> None:
+    def setenv(
+        self,
+        name: str,
+        value: str,
+        prepend: str | None = None,
+        *,
+        empty: Literal["keep", "skip"] | None = None,
+    ) -> None:
         """Set environment variable ``name`` to ``value``.
 
         If ``prepend`` is a character, read the current environment variable
         value and prepend the ``value`` adjoined with the ``prepend``
         character.
+
+        An empty value is not the same as an unset one for every variable:
+        for example, an empty entry in ``PATH`` means the current directory,
+        while other variables treat an empty value as unset. So if the
+        variable is set but empty, ``empty`` controls the result of
+        ``prepend``: ``"keep"`` gives ``value + prepend``, and ``"skip"``
+        gives just ``value``. If ``empty`` is not given, the ``"keep"``
+        behavior is used and a :class:`pytest.PytestWarning` is issued.
+        ``empty`` is ignored when ``prepend`` is not given.
         """
+        if empty not in (None, "keep", "skip"):
+            raise ValueError(f"empty must be 'keep', 'skip' or None, got {empty!r}")
         if not isinstance(value, str):
             warnings.warn(  # type: ignore[unreachable]
                 PytestWarning(
@@ -322,7 +367,22 @@ class MonkeyPatch:
             )
             value = str(value)
         if prepend and name in os.environ:
-            value = value + prepend + os.environ[name]
+            current = os.environ[name]
+            if current:
+                value = value + prepend + current
+            elif empty != "skip":
+                if empty is None:
+                    warnings.warn(
+                        PytestWarning(
+                            f"Environment variable {name} is set but empty, so prepending "
+                            f"gives {value + prepend!r}. An empty value means different "
+                            f"things for different variables (an empty entry in PATH is "
+                            f"the current directory). Pass empty='keep' to keep this "
+                            f"result or empty='skip' to set just {value!r}."
+                        ),
+                        stacklevel=2,
+                    )
+                value = value + prepend
         self.setitem(os.environ, name, value)
 
     def delenv(self, name: str, raising: bool = True) -> None:
@@ -359,7 +419,7 @@ class MonkeyPatch:
                     ns_pkg_path = path_obj / ns_pkg.replace(".", os.sep)
                     if ns_pkg_path.is_dir():
                         warnings.warn(
-                            MONKEYPATCH_LEGACY_NAMESPACE_PACKAGES, stacklevel=2
+                            MONKEYPATCH_LEGACY_NAMESPACE_PACKAGES.format(), stacklevel=2
                         )
                         break
 
@@ -414,12 +474,12 @@ class MonkeyPatch:
             if value is NOTSET:
                 try:
                     # Not all Mapping types support indexing, but MutableMapping doesn't support TypedDict
-                    del dictionary[key]  # type: ignore[attr-defined]
+                    del dictionary[key]
                 except KeyError:
                     pass  # Was already deleted, so we have the desired state.
             else:
                 # Not all Mapping types support indexing, but MutableMapping doesn't support TypedDict
-                dictionary[key] = value  # type: ignore[index]
+                dictionary[key] = value
         self._setitem[:] = []
         if self._savesyspath is not None:
             sys.path[:] = self._savesyspath
