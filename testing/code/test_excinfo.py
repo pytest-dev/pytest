@@ -98,6 +98,78 @@ def test_excinfo_getstatement():
     # xxx
 
 
+def test_excinfo_later_match_case_statement() -> None:
+    def boom(v):
+        raise ValueError("bad guard")
+
+    def test_guard():
+        x = 2
+        match x:
+            case 1:
+                pass
+            case _ if boom(x):
+                pass
+
+    try:
+        test_guard()
+    except ValueError:
+        excinfo = _pytest._code.ExceptionInfo.from_current()
+    entry = next(e for e in excinfo.traceback if e.name == "test_guard")
+    assert "case _ if boom(x):" in str(entry.statement)
+    source = entry.getsource()
+    assert source is not None
+    assert "case _ if boom(x):" in str(source)
+
+
+def test_traceback_later_match_case_line(pytester: Pytester) -> None:
+    pytester.makepyfile(
+        """
+        def boom(v):
+            raise ValueError("bad guard")
+
+        def test_guard():
+            x = 2
+            match x:
+                case 1:
+                    y = "one"
+                case _ if boom(x):
+                    y = "other"
+        """
+    )
+    result = pytester.runpytest("--tb=short")
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(["*case _ if boom(x):*"])
+    result.stdout.no_re_match_line(r".*\?\?\?.*")
+
+    result = pytester.runpytest("--tb=long")
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines([">*case _ if boom(x):*"])
+    result.stdout.no_re_match_line(r".*\?\?\?.*")
+
+
+def test_traceback_multiline_match_case_guard(pytester: Pytester) -> None:
+    pytester.makepyfile(
+        """
+        def boom(v):
+            raise ValueError("bad guard")
+
+        def test_guard():
+            x = 2
+            match x:
+                case 1:
+                    y = "one"
+                case (
+                    _
+                ) if boom(x):
+                    y = "other"
+        """
+    )
+    result = pytester.runpytest("--tb=short")
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(["*) if boom(x):*"])
+    result.stdout.no_re_match_line(r".*\?\?\?.*")
+
+
 # testchain for getentries test below
 
 

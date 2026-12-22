@@ -628,6 +628,115 @@ else:
         assert str(source) == "    y = 7"
 
 
+class TestMatch:
+    def setup_class(self) -> None:
+        self.source = """\
+match x:
+    case 1:
+        y = "one"
+    case _ if boom(x):
+        y = "other"
+"""
+
+    def test_match_line(self) -> None:
+        source = getstatement(0, self.source)
+        assert str(source) == "match x:"
+
+    def test_first_case(self) -> None:
+        source = getstatement(1, self.source)
+        assert str(source) == "    case 1:"
+
+    def test_first_case_body(self) -> None:
+        source = getstatement(2, self.source)
+        assert str(source) == '        y = "one"'
+
+    def test_second_case_guard(self) -> None:
+        source = getstatement(3, self.source)
+        assert str(source) == "    case _ if boom(x):"
+
+    def test_second_case_body(self) -> None:
+        source = getstatement(4, self.source)
+        assert str(source) == '        y = "other"'
+
+
+def test_match_multiline_case_pattern() -> None:
+    source = """\
+match x:
+    case 1:
+        y = 1
+    case (
+        3
+        | boom()
+    ):
+        y = 2
+"""
+    assert str(getstatement(3, source)) == "    case ("
+    assert str(getstatement(4, source)) == "        3"
+    assert str(getstatement(5, source)) == "        | boom()"
+    assert str(getstatement(6, source)) == "    ):"
+    assert str(getstatement(7, source)) == "        y = 2"
+
+
+def test_match_multiline_case_guard() -> None:
+    source = """\
+match x:
+    case 1:
+        y = 1
+    case (
+        _
+    ) if boom(x):
+        y = 2
+"""
+    assert str(getstatement(3, source)) == "    case ("
+    assert str(getstatement(4, source)) == "        _"
+    assert str(getstatement(5, source)) == "    ) if boom(x):"
+    assert str(getstatement(6, source)) == "        y = 2"
+
+
+def test_match_guard_continuation() -> None:
+    source = """\
+match x:
+    case 1:
+        y = 1
+    case _ if (
+        boom(x)
+    ):
+        y = 2
+"""
+    assert str(getstatement(3, source)) == "    case _ if ("
+    assert str(getstatement(4, source)) == "        boom(x)"
+    assert str(getstatement(5, source)) == "    ):"
+
+
+def test_match_backslash_case() -> None:
+    source = """\
+match x:
+    case 1:
+        y = 1
+    case \\
+        2:
+        y = 2
+"""
+    assert str(getstatement(3, source)) == "    case \\"
+    assert str(getstatement(4, source)) == "        2:"
+
+
+def test_match_nested_case() -> None:
+    source = """\
+match x:
+    case 1:
+        match x:
+            case 2:
+                y = 2
+            case _ if boom():
+                y = 3
+    case _:
+        y = 4
+"""
+    assert str(getstatement(5, source)) == "            case _ if boom():"
+    assert str(getstatement(7, source)) == "    case _:"
+
+
 def test_semicolon() -> None:
     s = """\
 hello ; pytest.skip()

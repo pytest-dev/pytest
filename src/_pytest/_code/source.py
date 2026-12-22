@@ -176,8 +176,8 @@ def _statement_linenos(node: ast.AST) -> list[int]:
     values: list[int] | None = getattr(node, "_pytest_statement_linenos", None)
     if values is not None:
         return values
-    # Flatten all statements and except handlers into one lineno-list.
-    # AST's line numbers start indexing at 1.
+    # Flatten all statements, except handlers, and match cases into one
+    # lineno-list. AST's line numbers start indexing at 1.
     values = []
     for x in ast.walk(node):
         if isinstance(x, ast.stmt | ast.ExceptHandler):
@@ -191,6 +191,18 @@ def _statement_linenos(node: ast.AST) -> list[int]:
                 if val:
                     # Treat the finally/orelse part as its own statement.
                     values.append(val[0].lineno - 1 - 1)
+            if isinstance(x, ast.Match):
+                # match_case is not a stmt and has no lineno, so case headers
+                # would otherwise be skipped. Index every line from the end of
+                # the previous clause up to the case body, which covers later
+                # cases, guards, and multi-line patterns.
+                prev_end = x.subject.end_lineno or x.lineno
+                for case in x.cases:
+                    body_start = case.body[0].lineno
+                    for case_lineno in range(prev_end + 1, body_start):
+                        values.append(case_lineno - 1)
+                    last = case.body[-1]
+                    prev_end = last.end_lineno or last.lineno
     values.sort()
     try:
         node._pytest_statement_linenos = values  # type: ignore[attr-defined]
