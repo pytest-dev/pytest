@@ -10,6 +10,7 @@ import os
 import sys
 from typing import Any
 
+from _pytest._io import TerminalWriter
 from _pytest.config import Config
 from _pytest.config import ExitCode
 from _pytest.config import PrintHelp
@@ -22,7 +23,7 @@ import pytest
 
 class HelpAction(argparse.Action):
     """An argparse Action that will raise a PrintHelp exception in order to skip
-    the rest of the argument parsing when --help is passed.
+    the rest of the argument parsing when a help option is passed.
 
     This prevents argparse from raising UsageError when `--help` is used along
     with missing required arguments when any are defined, for example by
@@ -34,15 +35,22 @@ class HelpAction(argparse.Action):
     """
 
     def __init__(
-        self, option_strings: Sequence[str], dest: str, *, help: str | None = None
+        self,
+        option_strings: Sequence[str],
+        dest: str,
+        *,
+        help: str | None = None,
+        nargs: int | str | None = 0,
+        metavar: str | None = None,
     ) -> None:
         super().__init__(
             option_strings=option_strings,
             dest=dest,
-            nargs=0,
+            nargs=nargs,
             const=True,
             default=False,
             help=help,
+            metavar=metavar,
         )
 
     def __call__(
@@ -52,7 +60,11 @@ class HelpAction(argparse.Action):
         values: str | Sequence[Any] | None,
         option_string: str | None = None,
     ) -> None:
-        setattr(namespace, self.dest, self.const)
+        if self.nargs == 0:
+            setattr(namespace, self.dest, self.const)
+        else:
+            setattr(namespace, self.dest, values)
+        setattr(namespace, "help", True)
 
         if getattr(namespace, "_raise_print_help", False):
             raise PrintHelp
@@ -75,6 +87,14 @@ def pytest_addoption(parser: Parser) -> None:
         action=HelpAction,
         dest="help",
         help="Show help message and configuration info",
+    )
+    group.addoption(
+        "--help-group",
+        action=HelpAction,
+        nargs=None,
+        dest="help_group",
+        metavar="name",
+        help="Show help for a specific option group.",
     )
     group._addoption(  # private to use reserved lower-case short option
         "-p",
@@ -179,12 +199,42 @@ def pytest_cmdline_main(config: Config) -> int | ExitCode | None:
     return None
 
 
+def _format_group_help(config: Config, name: str) -> str:
+    """Format the --help section for the option group called ``name``.
+
+    The name has already been validated in ``Config._preparse``.
+    """
+    group = next(g for g in config._parser._groups if g.name == name)
+    arggroup = group._arggroup
+    formatter = config._parser.optparser._get_formatter()
+    if not arggroup._group_actions:
+        # argparse drops sections that have no actions, which would print nothing.
+        return f"{arggroup.title}:\n  (no options in this group)\n"
+    formatter.start_section(arggroup.title)
+    formatter.add_text(arggroup.description)
+    formatter.add_arguments(arggroup._group_actions)
+    formatter.end_section()
+    return formatter.format_help()
+
+
 def showhelp(config: Config) -> None:
     reporter: TerminalReporter | None = config.pluginmanager.get_plugin(
         "terminalreporter"
     )
     assert reporter is not None
     tw = reporter._tw
+
+    help_group = getattr(config.option, "help_group", False)
+    if isinstance(help_group, str):
+        tw.write(_format_group_help(config, help_group))
+    else:
+        _write_full_help(config, tw)
+
+    for warningreport in reporter.stats.get("warnings", []):
+        tw.line("warning : " + warningreport.message, red=True)
+
+
+def _write_full_help(config: Config, tw: TerminalWriter) -> None:
     tw.write(config._parser.optparser.format_help())
     tw.line()
     tw.line(
@@ -246,9 +296,6 @@ def showhelp(config: Config) -> None:
         "if not specified; fixtures with leading '_' are only shown "
         "with the '-v' option"
     )
-
-    for warningreport in reporter.stats.get("warnings", []):
-        tw.line("warning : " + warningreport.message, red=True)
 
 
 def getpluginversioninfo(config: Config) -> list[str]:

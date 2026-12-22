@@ -3472,6 +3472,12 @@ Version and Help
 
     Show help message and configuration info.
 
+.. option:: --help-group=NAME
+
+    Show help for a specific option group only, for example ``--help-group=general``
+    or a group added by a plugin or ``conftest.py``. An unknown name is a usage error
+    that lists the available groups. If given more than once, the last one wins.
+
 Complete Help Output
 ~~~~~~~~~~~~~~~~~~~~
 
@@ -3642,6 +3648,7 @@ All the command-line flags can also be obtained by running ``pytest --help``::
                             plugins. When given twice, also display information
                             about plugins.
       -h, --help            Show help message and configuration info
+      --help-group=name     Show help for a specific option group.
       -p name               Early-load given plugin module name or entry point
                             (multi-allowed). To avoid loading of plugins, use
                             the `no:` prefix, e.g. `no:doctest`. See also
