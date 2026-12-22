@@ -1,0 +1,1 @@
+Tracebacks now show multiline argument value lists of ``@pytest.mark.parametrize`` as ``[...]``, so that long lists no longer hide the failing code. Use ``-vvv`` to see them in full.
