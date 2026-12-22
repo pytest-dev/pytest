@@ -336,6 +336,36 @@ class TestPDB:
         child.expect_exact("1 failed")
         self.flush(child)
 
+    @pytest.mark.skipif(
+        sys.version_info < (3, 13), reason="pdb lists exceptions since 3.13"
+    )
+    def test_pdb_exception_group_lists_each_exception_once(
+        self, pytester: Pytester
+    ) -> None:
+        # "outer" is raised while handling "inner", and the group while
+        # handling "outer": both members are also in the group's chain.
+        path = pytester.makepyfile(
+            """
+            def test_func():
+                try:
+                    raise ValueError("inner")
+                except ValueError as inner:
+                    try:
+                        raise TypeError("outer")
+                    except TypeError as outer:
+                        raise ExceptionGroup("failures", [outer, inner])
+            """
+        )
+        child = pytester.spawn_pytest(f"--pdb {path}")
+        child.expect("Pdb")
+        child.sendline("exceptions")
+        child.expect(r"    0 ValueError\('inner'\)")
+        child.expect(r"    1 ExceptionGroup\('failures'")
+        child.expect(r">   2 TypeError\('outer'\)")
+        child.sendline("continue")
+        child.expect_exact("1 failed")
+        self.flush(child)
+
     def test_pdb_on_skip(self, pytester, pdblist) -> None:
         rep = runpdb_and_get_report(
             pytester,
