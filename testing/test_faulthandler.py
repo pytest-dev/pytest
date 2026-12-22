@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import bdb
-from collections.abc import Iterator
 import io
 import os
 import sys
@@ -277,20 +276,18 @@ class TestDumpTracebackTimer:
         return armed
 
     @pytest.fixture
+    def item(self, pytester: Pytester) -> pytest.Item:
+        return pytester.getitem("def test_func(): pass")
+
+    @pytest.fixture
     def timer(
-        self, armed: list[float], mock_timing: MockTiming, pytestconfig: pytest.Config
-    ) -> Iterator[DumpTracebackTimer]:
+        self, armed: list[float], mock_timing: MockTiming, item: pytest.Item
+    ) -> DumpTracebackTimer:
         """A running timer with a timeout of 10s, used by the plugin's hooks."""
-        stash = pytestconfig.stash
-        original = stash.get(dump_traceback_timer_key, None)
         timer = DumpTracebackTimer(10, file=2, exit=False)
-        stash[dump_traceback_timer_key] = timer
+        item.config.stash[dump_traceback_timer_key] = timer
         timer.resume()
-        yield timer
-        if original is None:
-            del stash[dump_traceback_timer_key]
-        else:
-            stash[dump_traceback_timer_key] = original
+        return timer
 
     def test_paused_time_does_not_count(
         self, timer: DumpTracebackTimer, armed: list[float], mock_timing: MockTiming
@@ -314,37 +311,36 @@ class TestDumpTracebackTimer:
         assert armed == []
 
     def test_pdb(
-        self, timer: DumpTracebackTimer, armed: list[float], pytestconfig: pytest.Config
+        self, timer: DumpTracebackTimer, armed: list[float], item: pytest.Item
     ) -> None:
         debugger = bdb.Bdb()
-        faulthandler_plugin.pytest_enter_pdb(pytestconfig)
+        faulthandler_plugin.pytest_enter_pdb(item.config)
         assert armed == []
-        faulthandler_plugin.pytest_leave_pdb(pytestconfig, debugger)
+        faulthandler_plugin.pytest_leave_pdb(item.config, debugger)
         assert armed == [10]
 
     def test_pdb_might_prompt_again(
         self,
         timer: DumpTracebackTimer,
         armed: list[float],
-        pytestconfig: pytest.Config,
-        request: pytest.FixtureRequest,
+        item: pytest.Item,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """Stay paused with breakpoints left, and in a recursive debugger."""
         debugger = bdb.Bdb()
-        faulthandler_plugin.pytest_enter_pdb(pytestconfig)
+        faulthandler_plugin.pytest_enter_pdb(item.config)
 
         with monkeypatch.context() as mp:
             mp.setattr(debugger, "breaks", {__file__: [1]})
-            faulthandler_plugin.pytest_leave_pdb(pytestconfig, debugger)
+            faulthandler_plugin.pytest_leave_pdb(item.config, debugger)
             assert armed == []
         with monkeypatch.context() as mp:
             mp.setattr(pytestPDB, "_recursive_debug", 1)
-            faulthandler_plugin.pytest_leave_pdb(pytestconfig, debugger)
+            faulthandler_plugin.pytest_leave_pdb(item.config, debugger)
             assert armed == []
 
         # A later failure does not resume it either.
-        hook = faulthandler_plugin.pytest_exception_interact(request.node)
+        hook = faulthandler_plugin.pytest_exception_interact(item)
         next(hook)
         with pytest.raises(StopIteration):
             next(hook)
@@ -354,9 +350,9 @@ class TestDumpTracebackTimer:
         self,
         timer: DumpTracebackTimer,
         armed: list[float],
-        request: pytest.FixtureRequest,
+        item: pytest.Item,
     ) -> None:
-        hook = faulthandler_plugin.pytest_exception_interact(request.node)
+        hook = faulthandler_plugin.pytest_exception_interact(item)
         next(hook)
         assert armed == []
         with pytest.raises(StopIteration):
