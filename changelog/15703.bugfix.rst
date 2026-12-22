@@ -1,0 +1,1 @@
+Fixed repeated directory and package re-collection when passing multiple explicit test file paths from the same parent directory or package. Ancestor collectors now reuse ``Session._collection_cache`` while duplicate leaf file arguments under ``--keep-duplicates`` remain supported.

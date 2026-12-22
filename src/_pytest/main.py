@@ -990,14 +990,7 @@ class Session(nodes.Collector):
                     assert isinstance(matchparts[0], Path)
                     subnodes = matchnode._collect_path(matchparts[0], path_cache)
                 else:
-                    # For backward compat, files given directly multiple
-                    # times on the command line should not be deduplicated.
-                    handle_dupes = not (
-                        len(matchparts) == 1
-                        and isinstance(matchparts[0], Path)
-                        and matchparts[0].is_file()
-                    )
-                    rep, duplicate = self._collect_one_node(matchnode, handle_dupes)
+                    rep, duplicate = self._collect_one_node(matchnode)
                     if not duplicate and not rep.passed:
                         # Report collection failures here to avoid failing to
                         # run some test specified in the command line because

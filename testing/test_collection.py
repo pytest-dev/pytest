@@ -2704,10 +2704,8 @@ class TestOverlappingCollectionArguments:
             [
                 "<Dir *>",
                 "  <Package top1>",
-                # NOTE: That <Module test_1.py> is duplicated here is not great.
                 "    <Module test_1.py>",
                 "      <Function test_3>",
-                "    <Module test_1.py>",
                 "      <Function test_1>",
                 "      <Class TestIt>",
                 "        <Function test_2>",
@@ -2809,3 +2807,59 @@ def test_strict_parametrization_ids_with_hidden_param(pytester: Pytester) -> Non
             "Duplicates:     a",
         ]
     )
+
+
+def test_explicit_files_reuse_parent_package_collection_cache(
+    pytester: Pytester,
+) -> None:
+    """Multiple explicit file arguments in the same package only collect the
+    parent Package once, while preserving duplicate leaf file collection under
+    --keep-duplicates (#15703).
+    """
+    pytester.makepyfile(
+        **{
+            "pkg/__init__.py": "",
+            "pkg/test_a.py": "def test_a(): pass",
+            "pkg/test_b.py": "def test_b(): pass",
+            "pkg/test_c.py": "def test_c(): pass",
+        }
+    )
+
+    class CollectCounterPlugin:
+        def __init__(self) -> None:
+            self.package_starts = 0
+            self.dir_starts = 0
+            self.file_starts: list[str] = []
+
+        def pytest_collectstart(self, collector: pytest.Collector) -> None:
+            if isinstance(collector, pytest.Package) and collector.name == "pkg":
+                self.package_starts += 1
+            elif isinstance(collector, pytest.Dir) and collector.path == pytester.path:
+                self.dir_starts += 1
+            elif isinstance(collector, pytest.Module):
+                self.file_starts.append(collector.path.name)
+
+    plugin = CollectCounterPlugin()
+    reprec = pytester.inline_run(
+        "pkg/test_a.py",
+        "pkg/test_b.py",
+        "pkg/test_c.py",
+        plugins=[plugin],
+    )
+    reprec.assertoutcome(passed=3)
+    assert plugin.dir_starts == 1
+    assert plugin.package_starts == 1
+    assert plugin.file_starts == ["test_a.py", "test_b.py", "test_c.py"]
+
+    dup_plugin = CollectCounterPlugin()
+    dup_reprec = pytester.inline_run(
+        "--keep-duplicates",
+        "pkg/test_a.py",
+        "pkg/test_b.py",
+        "pkg/test_a.py",
+        plugins=[dup_plugin],
+    )
+    dup_reprec.assertoutcome(passed=3)
+    assert dup_plugin.dir_starts == 1
+    assert dup_plugin.package_starts == 1
+    assert dup_plugin.file_starts == ["test_a.py", "test_b.py", "test_a.py"]
