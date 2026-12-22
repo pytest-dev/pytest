@@ -33,6 +33,7 @@ from _pytest.raises import AbstractRaises
 from _pytest.scope import ScopeName
 from _pytest.warning_types import PytestCollectionWarning
 from _pytest.warning_types import PytestUnknownMarkWarning
+from _pytest.warning_types import PytestWarning
 
 
 if TYPE_CHECKING:
@@ -213,6 +214,17 @@ class ParameterSet(NamedTuple):
                 PARAMETRIZE_NON_COLLECTION_ITERABLE.format(
                     nodeid=nodeid,
                     type_name=type(argvalues).__name__,
+                ),
+                stacklevel=3,
+            )
+        elif isinstance(argvalues, Mapping):
+            warnings.warn(
+                PytestWarning(
+                    f"Passing a {type(argvalues).__name__} to parametrize only iterates over its keys.\n"
+                    f"Test: {nodeid}\n"
+                    "To parametrize over the keys, pass `list(...)` or `.keys()`.\n"
+                    "To pass the mapping as a single parameter value, wrap it in a list or tuple "
+                    "(e.g. `[value]` or `(value,)`)."
                 ),
                 stacklevel=3,
             )

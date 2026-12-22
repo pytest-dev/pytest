@@ -1,0 +1,1 @@
+Passing a ``dict`` or other ``Mapping`` as ``argvalues`` to ``@pytest.mark.parametrize`` or ``Metafunc.parametrize`` now emits a :class:`~pytest.PytestWarning` explaining that only the keys are iterated and suggesting ``list(...)`` / ``.keys()`` or wrapping the mapping in a list or tuple.

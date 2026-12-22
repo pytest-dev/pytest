@@ -8,9 +8,11 @@ import itertools
 import re
 import sys
 import textwrap
+import types
 from typing import Any
 from typing import cast
 from typing import ClassVar
+import warnings
 
 import hypothesis
 from hypothesis import strategies
@@ -1281,6 +1283,36 @@ class TestMetafunc:
         ):
             metafunc.parametrize("x", data_generator())
 
+    def test_parametrize_mapping_warning(self) -> None:
+        """Passing a Mapping as argvalues warns that only keys are iterated (#11632)."""
+
+        def func(x: object) -> None:
+            raise NotImplementedError()
+
+        data = {"a": 1, "b": 2}
+        metafunc = self.Metafunc(func)
+        with pytest.warns(
+            pytest.PytestWarning,
+            match=r"Passing a dict to parametrize only iterates over its keys",
+        ):
+            metafunc.parametrize("x", data)
+        assert [c.params for c in metafunc._calls] == [{"x": "a"}, {"x": "b"}]
+
+        proxy = types.MappingProxyType(data)
+        metafunc = self.Metafunc(func)
+        with pytest.warns(
+            pytest.PytestWarning,
+            match=r"Passing a mappingproxy to parametrize only iterates over its keys",
+        ):
+            metafunc.parametrize("x", proxy)
+        assert [c.params for c in metafunc._calls] == [{"x": "a"}, {"x": "b"}]
+
+        # Explicit keys view or wrapped single-element list must not warn.
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            self.Metafunc(func).parametrize("x", data.keys())
+            self.Metafunc(func).parametrize("x", [data])
+
 
 class TestMetafuncFunctional:
     def test_attributes(self, pytester: Pytester) -> None:
@@ -1935,6 +1967,58 @@ class TestMetafuncFunctional:
                 "*PytestRemovedIn10Warning: Passing a non-Collection iterable*",
             ]
         )
+
+    def test_parametrize_mapping_warning(self, pytester: Pytester) -> None:
+        """Passing a Mapping to @pytest.mark.parametrize emits a warning (#11632)."""
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture
+            def fix(request):
+                return request.param
+
+            @pytest.mark.parametrize("fix", {"a": 1, "b": 2}, indirect=True)
+            def test_indirect_dict(fix):
+                assert fix in ("a", "b")
+
+            @pytest.mark.parametrize("val", {"x": 10})
+            def test_direct_dict(val):
+                assert val == "x"
+            """
+        )
+        result = pytester.runpytest("-v", "-Wdefault")
+        result.assert_outcomes(passed=3)
+        result.stdout.fnmatch_lines(
+            [
+                "*PytestWarning: Passing a dict to parametrize only iterates over its keys.*",
+                "*Test: test_parametrize_mapping_warning.py::test_indirect_dict*",
+                "*To parametrize over the keys, pass `list(...)` or `.keys()`.*",
+                "*To pass the mapping as a single parameter value, wrap it in a list or tuple*",
+                "*= 3 passed, 2 warnings in *",
+            ]
+        )
+
+        # Wrapping in a list or passing .keys() passes cleanly even with -Werror.
+        pytester.makepyfile(
+            test_clean="""
+            import pytest
+
+            @pytest.fixture
+            def fix(request):
+                return request.param
+
+            @pytest.mark.parametrize("fix", [{"a": 1, "b": 2}], indirect=True)
+            def test_wrapped_dict(fix):
+                assert fix == {"a": 1, "b": 2}
+
+            @pytest.mark.parametrize("val", {"x": 10}.keys())
+            def test_keys_view(val):
+                assert val == "x"
+            """
+        )
+        clean_result = pytester.runpytest("-Werror", "test_clean.py")
+        clean_result.assert_outcomes(passed=2)
 
 
 class TestMetafuncFunctionalAuto:
