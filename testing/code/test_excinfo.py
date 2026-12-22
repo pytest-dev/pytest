@@ -718,6 +718,50 @@ raise ValueError()
         assert repr.reprtraceback.reprentries[1].lines[0] == ">   ???"
         assert repr.chain[0][0].reprentries[1].lines[0] == ">   ???"
 
+    def test_repr_source_later_match_case(self, importasmod) -> None:
+        """An exception in a case after the first one shows its source (#15704)."""
+        mod = importasmod(
+            """
+            def func(x):
+                match x:
+                    case 1:
+                        pass
+                    case _ if 1 / 0:
+                        pass
+            """
+        )
+        excinfo = pytest.raises(ZeroDivisionError, mod.func, 2)
+        lines = ExceptionInfoFormatter().repr_excinfo(excinfo).reprtraceback
+        assert ">           case _ if 1 / 0:" in lines.reprentries[-1].lines
+
+    def test_repr_source_parenthesized_match_case(self, importasmod) -> None:
+        """An exception in the guard of a multi-line case shows its source (#15704)."""
+        mod = importasmod(
+            """
+            def later(x):
+                match x:
+                    case 1:
+                        pass
+                    case (
+                        str()
+                        | int()
+                    ) if 1 / 0:
+                        pass
+
+            def first(x):
+                match x:
+                    case (
+                        str()
+                        | int()
+                    ) if 1 / 0:
+                        pass
+            """
+        )
+        for func in (mod.later, mod.first):
+            excinfo = pytest.raises(ZeroDivisionError, func, 2)
+            traceback = ExceptionInfoFormatter().repr_excinfo(excinfo).reprtraceback
+            assert ">           ) if 1 / 0:" in traceback.reprentries[-1].lines
+
     def test_repr_source_failing_fullsource(self, monkeypatch) -> None:
         pr = ExceptionInfoFormatter()
 
