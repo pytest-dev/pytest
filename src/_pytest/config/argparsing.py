@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Callable
+from collections.abc import Iterator
 from collections.abc import Sequence
+import contextlib
 import dataclasses
 import os
 import re
@@ -228,6 +230,26 @@ class Parser:
             return self.optparser.parse_intermixed_args(strargs, namespace=namespace)
         finally:
             del namespace._raise_print_help
+
+    @contextlib.contextmanager
+    def _required_options_ignored(self) -> Iterator[None]:
+        """Don't enforce required options inside this context.
+
+        For the early parsing passes, which only see some of the arguments and
+        so cannot tell whether a required option is missing (#11240).
+        """
+        required = [
+            action
+            for action in self.optparser._actions
+            if action.required and action.option_strings
+        ]
+        for action in required:
+            action.required = False
+        try:
+            yield
+        finally:
+            for action in required:
+                action.required = True
 
     def parse_known_args(
         self,

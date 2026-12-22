@@ -1583,9 +1583,11 @@ class Config:
         """Validate known args."""
         self._parser.extra_info["config source"] = via
         try:
-            self._parser.parse_known_and_unknown_args(
-                args, namespace=copy.copy(self.option)
-            )
+            # Required options may be given outside of these args.
+            with self._parser._required_options_ignored():
+                self._parser.parse_known_and_unknown_args(
+                    args, namespace=copy.copy(self.option)
+                )
         finally:
             self._parser.extra_info.pop("config source", None)
 
@@ -1736,7 +1738,9 @@ class Config:
 
         # At this point, self.option contains only defaults from the _processopt
         # callback.
-        ns = self._parser.parse_known_args(args, namespace=copy.copy(self.option))
+        # The ini `addopts` are not added yet, so they may still provide required options.
+        with self._parser._required_options_ignored():
+            ns = self._parser.parse_known_args(args, namespace=copy.copy(self.option))
         rootpath, inipath, inicfg, ignored_config_files = determine_setup(
             inifile=ns.inifilename,
             override_ini=ns.override_ini,
