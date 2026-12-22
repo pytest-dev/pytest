@@ -99,6 +99,8 @@ SOME_TOLERANCE = rf"({SOME_FLOAT}|[+-]?[0-9]+(\.[0-9]+)?[eE][+-]?[0-9]+\s*)"
 
 
 class TestApprox:
+    # pylint: disable=nan-comparison
+
     def test_error_messages_native_dtypes(self, assert_approx_raises_regex):
         # Treat bool exactly.
         assert_approx_raises_regex(
@@ -1573,7 +1575,7 @@ class TestApproxDatetime:
         from datetime import timedelta
 
         with pytest.raises(ValueError, match="relative tolerance can't be NaN"):
-            approx(timedelta(seconds=1), rel=float("nan"))
+            approx(timedelta(seconds=1), rel=nan)
 
     def test_timedelta_rel_must_not_be_infinite(self):
         from datetime import timedelta

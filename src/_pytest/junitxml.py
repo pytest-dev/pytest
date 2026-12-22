@@ -118,7 +118,7 @@ def merge_family(left, right) -> None:
     left.update(result)
 
 
-families = {  # pylint: disable=dict-init-mutate
+families = {
     "_base": {"testcase": ["classname", "name"]},
     "_base_legacy": {"testcase": ["file", "line", "url"]},
 }
