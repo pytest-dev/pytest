@@ -360,6 +360,71 @@ class TestConfigTmpPath:
             # Check the base dir itself is gone
             assert len(list(base_dir)) == 0
 
+    def test_policy_failed_removes_read_only_tmp_path(self, pytester: Pytester) -> None:
+        """A passed test's tmp_path is removed even if it has a read-only file,
+        which blocks removal on Windows, in a read-only directory, which blocks
+        it elsewhere."""
+        pytester.makepyfile(
+            """
+            def test_pass(tmp_path):
+                subdir = tmp_path / "subdir"
+                subdir.mkdir()
+                subdir.joinpath("file.txt").touch(mode=0o400)
+                subdir.chmod(0o500)
+
+            # Keeps the base directory from being removed after the session.
+            def test_fail(tmp_path):
+                assert 0
+            """
+        )
+        pytester.makeini("[pytest]\ntmp_path_retention_policy = failed")
+
+        pytester.inline_run().assertoutcome(passed=1, failed=1)
+
+        remaining = {p.name for p in pytester._test_tmproot.glob("*/pytest-0/test_*0")}
+        assert remaining == {"test_fail0"}
+
+    def test_policy_failed_removes_read_only_basetemp(self, pytester: Pytester) -> None:
+        """Same as above, for the base directory when all tests passed."""
+        pytester.makepyfile(
+            """
+            def test_pass(tmp_path_factory):
+                subdir = tmp_path_factory.mktemp("subdir")
+                subdir.joinpath("file.txt").touch(mode=0o400)
+                subdir.chmod(0o500)
+            """
+        )
+        pytester.makeini("[pytest]\ntmp_path_retention_policy = failed")
+
+        pytester.inline_run().assertoutcome(passed=1)
+
+        assert not list(pytester._test_tmproot.glob("*/pytest-0"))
+
+    def test_policy_failed_ignores_file_that_cannot_be_removed(
+        self, pytester: Pytester
+    ) -> None:
+        """An open file, which Windows does not remove, neither fails the run nor
+        keeps the other files from being removed."""
+        pytester.makepyfile(
+            """
+            def test_pass(tmp_path, request):
+                # Closed after the base directory was cleaned up.
+                file = open(tmp_path / "a_open.txt", "w")
+                request.config.add_cleanup(file.close)
+                read_only = tmp_path / "b_read_only.txt"
+                read_only.touch()
+                read_only.chmod(0o400)
+            """
+        )
+        pytester.makeini("[pytest]\ntmp_path_retention_policy = failed")
+
+        reprec = pytester.inline_run("-Werror")
+
+        reprec.assertoutcome(passed=1)
+        assert reprec.ret == 0
+        remaining = [p.name for p in pytester._test_tmproot.glob("*/pytest-0/*/*.txt")]
+        assert remaining == (["a_open.txt"] if sys.platform == "win32" else [])
+
     # issue #10502
     def test_policy_failed_removes_dir_when_skipped_from_fixture(
         self, pytester: Pytester

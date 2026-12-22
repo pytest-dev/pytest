@@ -217,6 +217,27 @@ def rm_rf(path: Path, *, start_path: Path | None = None) -> None:
         shutil.rmtree(str(path), onerror=onerror)
 
 
+def rm_rf_best_effort(path: Path) -> None:
+    """Remove the path contents recursively, even if some elements are
+    read-only, and skip whatever cannot be removed.
+
+    Unlike :func:`rm_rf`, this goes on after a failure, such as a file that is
+    still open on Windows, and neither raises nor warns about it.
+    """
+
+    def onerror(func: Callable[..., Any], failed_path: str, excinfo: Any) -> None:
+        with warnings.catch_warnings(), contextlib.suppress(OSError):
+            warnings.simplefilter("ignore", PytestWarning)
+            # Removing path itself may fail too, so let the handler stop at its
+            # parent instead of walking up to the filesystem root.
+            on_rm_rf_error(func, failed_path, excinfo, start_path=path.parent)
+
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(str(path), onexc=onerror)
+    else:
+        shutil.rmtree(str(path), onerror=onerror)
+
+
 def find_prefixed(root: Path, prefix: str) -> Iterator[os.DirEntry[str]]:
     """Find all elements in root that begin with the prefix, case-insensitive."""
     l_prefix = prefix.lower()
