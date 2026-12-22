@@ -7,7 +7,10 @@ from pathlib import Path
 import sys
 import textwrap
 
+from _pytest.config import ExitCode
+from _pytest.doctest import _FLAG_NAMES
 from _pytest.doctest import _get_checker
+from _pytest.doctest import _get_flag_lookup
 from _pytest.doctest import _is_main_py
 from _pytest.doctest import _is_mocked
 from _pytest.doctest import _is_setup_py
@@ -840,6 +843,50 @@ class TestDoctests:
             args.append("--doctest-continue-on-failure")
         result = pytester.runpytest(*args)
         result.assert_outcomes(failed=2 - passed, passed=passed)
+
+    def test_unknown_optionflag_is_usage_error(self, pytester: Pytester):
+        """An unknown flag fails once at startup instead of a KeyError per file (#15711)."""
+        pytester.makeini(
+            """
+            [pytest]
+            doctest_optionflags = ELLIPSIS BOGUS
+        """
+        )
+        pytester.makepyfile(
+            test_a='''
+            def f():
+                """
+                >>> 1 + 1
+                2
+                """
+            ''',
+            test_b='''
+            def g():
+                """
+                >>> 2 + 2
+                4
+                """
+            ''',
+        )
+        result = pytester.runpytest("--doctest-modules")
+        assert result.ret == ExitCode.USAGE_ERROR
+        result.stderr.fnmatch_lines(
+            [
+                "ERROR: *tox.ini: config option 'doctest_optionflags' got unknown "
+                "flag(s): BOGUS (expected any of: *ELLIPSIS*)"
+            ]
+        )
+        assert "KeyError" not in result.stdout.str() + result.stderr.str()
+
+    def test_unknown_optionflag_from_override(self, pytester: Pytester):
+        result = pytester.runpytest("-o", "doctest_optionflags=BOGUS")
+        assert result.ret == ExitCode.USAGE_ERROR
+        result.stderr.fnmatch_lines(
+            ["ERROR: config option 'doctest_optionflags' got unknown flag(s): BOGUS*"]
+        )
+
+    def test_flag_names_match_lookup(self):
+        assert set(_FLAG_NAMES) == set(_get_flag_lookup())
 
     def test_ignored_whitespace(self, pytester: Pytester):
         pytester.makeini(
