@@ -141,6 +141,10 @@ class TestShortLogReport(NamedTuple):
     word: str | tuple[str, Mapping[str, bool]]
 
 
+def _split_names(value: str) -> list[str]:
+    return [name.strip() for name in value.split(",") if name.strip()]
+
+
 def pytest_addoption(parser: Parser) -> None:
     group = parser.getgroup("terminal reporting", "Reporting", after="general")
     group._addoption(  # private to use reserved lower-case short option
@@ -262,10 +266,13 @@ def pytest_addoption(parser: Parser) -> None:
         help="Don't cut any tracebacks (default is to cut)",
     )
     group.addoption(
-        "--tb-hide-internal",
-        action="store_true",
-        default=False,
-        help="Hide pytest/pluggy internal frames even with --full-trace",
+        "--traceback-skip-toplevel",
+        metavar="names",
+        action="extend",
+        type=_split_names,
+        default=[],
+        help="Skip traceback entries of these comma-separated packages or modules, "
+        "for example `_pytest,pluggy,django.db` (multi-allowed)",
     )
     group.addoption(
         "--color",
@@ -1066,7 +1073,10 @@ class TerminalReporter:
                 self.summary_warnings()
 
     def pytest_keyboard_interrupt(self, excinfo: ExceptionInfo[BaseException]) -> None:
-        self._keyboardinterrupt_memo = excinfo.getrepr(funcargs=True)
+        self._keyboardinterrupt_memo = excinfo.getrepr(
+            funcargs=True,
+            skip_toplevel=self.config.getoption("traceback_skip_toplevel"),
+        )
 
     def pytest_unconfigure(self) -> None:
         if self._keyboardinterrupt_memo is not None:

@@ -3114,9 +3114,13 @@ Debugging
 
     See :ref:`how-to-modifying-python-tb-printing` for more information.
 
-.. option:: --tb-hide-internal
+.. option:: --traceback-skip-toplevel=NAMES
 
-    Hide pytest/pluggy internal frames even with :option:`--full-trace`.
+    Skip the traceback entries of these comma-separated packages or modules.
+    A name covers everything below it: ``django.db`` also skips ``django.db.models``.
+    Can be specified multiple times.
+
+    Also works with :option:`--full-trace`, but has no effect with :option:`--tb=native`.
 
     See :ref:`how-to-modifying-python-tb-printing` for more information.
 
@@ -3586,8 +3590,10 @@ All the command-line flags can also be obtained by running ``pytest --help``::
                             Controls how captured stdout/stderr/log is shown on
                             failed tests. Default: all.
       --full-trace          Don't cut any tracebacks (default is to cut)
-      --tb-hide-internal    Hide pytest/pluggy internal frames even with --full-
-                            trace
+      --traceback-skip-toplevel=names
+                            Skip traceback entries of these comma-separated packages
+                            or modules, for example `_pytest,pluggy,django.db`
+                            (multi-allowed)
       --color=color         Color terminal output (yes/no/auto)
       --code-highlight={yes,no}
                             Whether code should be highlighted (only if --color

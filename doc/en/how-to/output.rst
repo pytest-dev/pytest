@@ -38,9 +38,14 @@ with Ctrl+C to find out where the tests are *hanging*. By default no output
 will be shown (because KeyboardInterrupt is caught by pytest). By using this
 option you make sure a trace is shown.
 
-The :option:`--tb-hide-internal` option can be used together with
-:option:`--full-trace` to hide pytest/pluggy internal frames from the traceback,
-showing the full user-written traceback without pytest's internal call stack.
+Use :option:`--traceback-skip-toplevel` to skip the traceback entries of packages
+or modules you are not interested in, such as frameworks. Together with
+:option:`--full-trace`, it can hide pytest's own entries:
+
+.. code-block:: bash
+
+    pytest --traceback-skip-toplevel=sqlalchemy,django.db
+    pytest --full-trace --traceback-skip-toplevel=_pytest,pluggy
 
 
 Verbosity
