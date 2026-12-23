@@ -20,6 +20,7 @@ from _pytest.capture import CaptureFixture
 from _pytest.capture import CaptureManager
 from _pytest.capture import CaptureResult
 from _pytest.capture import MultiCapture
+from _pytest.config import Config
 from _pytest.config import ExitCode
 from _pytest.monkeypatch import MonkeyPatch
 from _pytest.pytester import Pytester
@@ -2183,16 +2184,18 @@ class TestTerminalStdout:
             finally:
                 out.close()
 
+    @pytest.mark.parametrize("replacement", [object(), None], ids=["no-flush", "none"])
     def test_writes_when_other_streams_cannot_be_flushed(
-        self, terminal_stdout, monkeypatch: MonkeyPatch
+        self, terminal_stdout, monkeypatch: MonkeyPatch, replacement: object
     ) -> None:
-        """Tests may close the original stdout or replace ``sys.stdout`` with an
-        object that has no ``flush``; terminal output must survive both."""
+        """Tests may close the original stdout, and replace ``sys.stdout`` with
+        an object that has no ``flush`` or with ``None``; terminal output must
+        survive that."""
         out, f, path = terminal_stdout()
         f.close()
         try:
             with monkeypatch.context() as mp:
-                mp.setattr(sys, "stdout", object())
+                mp.setattr(sys, "stdout", replacement)
                 out.write("hello")
             assert path.read_text(encoding="utf-8") == "hello"
         finally:
@@ -2212,14 +2215,12 @@ class TestTerminalStdout:
             # The stream we duplicated from is untouched.
             assert not f.closed
 
-    def test_falls_back_to_sys_stdout_when_absent(self, pytester: Pytester) -> None:
-        config = pytester.parseconfig()
-        # Whether one got created depends on the *outer* run's capture mode, so
-        # drop it explicitly rather than assume. The registered cleanup still
-        # holds it, so nothing leaks.
-        if capture.terminal_stdout_key in config.stash:
-            del config.stash[capture.terminal_stdout_key]
-        assert capture.get_terminal_stdout(config) is sys.stdout
+    def test_falls_back_to_sys_stdout_when_absent(
+        self, _config_for_test: Config
+    ) -> None:
+        # The duplicate is only made while parsing, which this config never does.
+        assert capture.terminal_stdout_key not in _config_for_test.stash
+        assert capture.get_terminal_stdout(_config_for_test) is sys.stdout
 
     def test_reporter_writes_without_the_capture_plugin(
         self, pytester: Pytester
