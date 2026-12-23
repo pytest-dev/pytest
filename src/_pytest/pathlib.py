@@ -146,7 +146,7 @@ def on_rm_rf_error(
         if not (parent_changed or path_changed):
             return False
         if p.is_dir():
-            rm_rf(p, ignore_errors=ignore_errors)
+            rm_rf(p, start_path=start_path, ignore_errors=ignore_errors)
         else:
             try:
                 os.unlink(str(p))
@@ -166,12 +166,13 @@ def on_rm_rf_error(
     # Chmod + retry.
     # Removing a file or an empty directory requires write access to its
     # parent, which may also be inaccessible through its own parents.
-    if p.is_file() or func is os.rmdir:
+    # If start_path is not among them, removing start_path itself failed, and
+    # everything above it is left alone.
+    if start_path in p.parents and (p.is_file() or func is os.rmdir):
         for parent in p.parents:  # pragma: no branch
             _chmod_rwx(str(parent))
-            # Stop when we reach the original path passed to rm_rf, or its
-            # parent if removing that path itself failed.
-            if parent in (start_path, start_path.parent):
+            # Stop when we reach the original path passed to rm_rf.
+            if parent == start_path:
                 break
     _chmod_rwx(str(path))
 

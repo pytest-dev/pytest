@@ -1220,10 +1220,10 @@ class TestRmRf:
         assert str(parent) in chmod_paths
         assert not empty.exists()
 
-    def test_on_rm_rf_error_stops_at_parent_of_start_path(
+    def test_on_rm_rf_error_does_not_chmod_above_start_path(
         self, tmp_path: Path, monkeypatch: MonkeyPatch
     ) -> None:
-        """Only the parent is made writable if removing start_path itself fails."""
+        """Nothing above start_path is changed if removing start_path itself fails."""
         root = tmp_path / "root"
         root.mkdir()
         chmod_paths: list[str] = []
@@ -1231,7 +1231,25 @@ class TestRmRf:
 
         assert on_rm_rf_error(os.rmdir, str(root), PermissionError(), start_path=root)
 
-        assert chmod_paths == [str(tmp_path), str(root)]
+        assert chmod_paths == [str(root)]
+        assert not root.exists()
+
+    @pytest.mark.skipif(not hasattr(os, "getuid"), reason="unix permissions")
+    def test_rm_rf_inaccessible_dir_under_read_only_root(self, tmp_path: Path) -> None:
+        """The nested rm_rf call can still make the original path writable."""
+        root = tmp_path / "root"
+        adir = root / "dir"
+        adir.mkdir(parents=True)
+        (adir / "foo.txt").touch()
+        adir.chmod(0)
+        root.chmod(0o500)
+
+        try:
+            rm_rf(root)
+        finally:
+            with suppress(FileNotFoundError):
+                root.chmod(0o700)
+                adir.chmod(0o700)
         assert not root.exists()
 
     def test_on_rm_rf_error_ignore_errors(self, tmp_path: Path) -> None:
@@ -1252,6 +1270,10 @@ class TestRmRf:
                     func, str(adir), exc, start_path=tmp_path, ignore_errors=True
                 )
         assert adir.is_dir()
+
+        # Without the flag, the error of the second attempt is raised.
+        with pytest.raises(OSError):
+            on_rm_rf_error(os.rmdir, str(adir), PermissionError(), start_path=tmp_path)
 
     def test_on_rm_rf_error_ignore_errors_in_inaccessible_directory(
         self, tmp_path: Path, monkeypatch: MonkeyPatch
