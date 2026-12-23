@@ -406,7 +406,9 @@ def pytest_runtestloop(session: Session) -> bool:
     if session.config.option.collectonly:
         return True
 
+    session._setupstate.set_package_teardown_indices(session.items)
     for i, item in enumerate(session.items):
+        session._setupstate.item_index = i
         nextitem = session.items[i + 1] if i + 1 < len(session.items) else None
         item.config.hook.pytest_runtest_protocol(item=item, nextitem=nextitem)
         if session.shouldfail:

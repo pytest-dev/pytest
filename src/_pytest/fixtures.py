@@ -125,14 +125,15 @@ def get_scope_package(
 ) -> nodes.Node | None:
     from _pytest.python import Package
 
+    if fixturedef.node is not None:
+        # Start at the definition because the requesting test may be in a
+        # subpackage of the package that owns the fixture.
+        return fixturedef.node.getparent(Package) or node.session
+
+    # Fallback for fixtures registered with a string nodeid (deprecated).
     for parent in node.iter_parents():
-        if isinstance(parent, Package):
-            if fixturedef.node is not None:
-                if parent == fixturedef.node:
-                    return parent
-            else:
-                if parent.nodeid == fixturedef.baseid:
-                    return parent
+        if isinstance(parent, Package) and parent.nodeid == fixturedef.baseid:
+            return parent
     return node.session
 
 
