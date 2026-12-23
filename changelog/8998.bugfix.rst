@@ -1,0 +1,1 @@
+Speed up assertion failures comparing large strings by showing line-level differences without character-level markers for large inputs.

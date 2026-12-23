@@ -635,6 +635,24 @@ class TestAssert_reprcompare:
         assert "- " + "a" * 50 + "eggs" in lines
         assert "+ " + "a" * 50 + "spam" in lines
 
+    def test_text_diff_large_input_keeps_last_character(self) -> None:
+        prefix = "x" * 10_000
+        lines = callequal(prefix + "a", prefix + "b", verbose=2)
+        assert lines is not None
+        assert "- " + prefix + "b" in lines
+        assert "+ " + prefix + "a" in lines
+        assert not any(line.startswith("? ") for line in lines)
+
+    def test_text_diff_many_lines_keeps_last_change(self) -> None:
+        prefix = "".join(f"line {i}\n" for i in range(100))
+        lines = callequal(prefix + "answer 41", prefix + "answer 42", verbose=2)
+        assert lines is not None
+        assert lines[-102:] == [
+            *(f"  line {i}" for i in range(100)),
+            "- answer 42",
+            "+ answer 41",
+        ]
+
     def test_multiline_text_diff(self) -> None:
         left = "foo\nspam\nbar"
         right = "foo\neggs\nbar"
