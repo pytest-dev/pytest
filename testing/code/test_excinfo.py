@@ -1037,9 +1037,9 @@ raise ValueError()
         "sys.version_info < (3,11)",
         reason="Column level traceback info added in python 3.11",
     )
-    def test_repr_traceback_entry_carets_multiline_elided(self, importasmod) -> None:
-        """Like CPython, a long expression is shortened to its first and last
-        lines; the lines of the statement around it are all shown."""
+    def test_repr_traceback_entry_carets_multiline_long(self, importasmod) -> None:
+        """All the source lines are shown, but a long expression only gets
+        carets under its first and last lines."""
         mod = importasmod(
             """
             def foo(*args):
@@ -1066,7 +1066,14 @@ raise ValueError()
             "    def entry():",
             ">       r = 0 + foo(",
             "                ^^^^",
-            "        ...<8 lines>...",
+            "            1,",
+            "            2,",
+            "            3,",
+            "            4,",
+            "            5,",
+            "            6,",
+            "            7,",
+            "            8,",
             "        ) + 0",
             "        ^",
         ]

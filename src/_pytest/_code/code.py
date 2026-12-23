@@ -986,25 +986,13 @@ class ExceptionInfoFormatter:
                 )
             )
         else:
-            # Like CPython, shorten a highlighted expression spanning many
-            # lines to its first and last lines.
-            elided = range(0)
+            # Keep long expressions compact: when the highlighted expression
+            # spans more than 3 lines, mark only its first and last lines.
             if spans:
                 first, last = min(spans), max(spans)
                 if last - first > 2:
-                    elided = range(first + 1, last)
+                    spans = {first: spans[first], last: spans[last]}
             for index, line in enumerate(source.lines):
-                if index in elided:
-                    if index == elided.start:
-                        # Indent the marker like the expression's first line.
-                        first_line = source.lines[first]
-                        code_indent = len(first_line) - len(first_line.lstrip())
-                        lines.append(
-                            space_prefix
-                            + " " * code_indent
-                            + f"...<{len(elided)} lines>..."
-                        )
-                    continue
                 if index == line_index:
                     lines.append(self.flow_marker + "   " + line)
                 else:
