@@ -72,6 +72,13 @@ class PytestExperimentalApiWarning(PytestWarning, FutureWarning):
 
 
 @final
+class PytestParametrizationWarning(PytestWarning):
+    """Warning emitted for custom parametrization IDs that prevent direct -k selection."""
+
+    __module__ = "pytest"
+
+
+@final
 class PytestReturnNotNoneWarning(PytestWarning):
     """
     Warning emitted when a test function returns a value other than ``None``.

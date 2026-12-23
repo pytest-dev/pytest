@@ -122,9 +122,40 @@ def test_show_fixtures_with_autouse(pytester: Pytester, mode) -> None:
 
     result.stdout.fnmatch_lines(
         [
-            "SETUP    S arg_session*",
-            "*SETUP    F arg_function*",
+            "SETUP    S arg_session [[]autouse[]]",
+            "        SETUP    F arg_function",
             "*test_arg1 (fixtures used: arg_function, arg_session)*",
+            "        TEARDOWN F arg_function",
+            "TEARDOWN S arg_session [[]autouse[]]",
+        ]
+    )
+
+
+def test_show_fixtures_with_autouse_params_and_deps(pytester: Pytester, mode) -> None:
+    p = pytester.makepyfile(
+        """
+        import pytest
+        @pytest.fixture
+        def dep():
+            pass
+        @pytest.fixture(params=['foo'], autouse=True)
+        def auto_fix(dep):
+            pass
+        def test_it():
+            pass
+    """
+    )
+
+    result = pytester.runpytest(mode, p)
+    assert result.ret == 0
+
+    result.stdout.fnmatch_lines(
+        [
+            "        SETUP    F dep",
+            "        SETUP    F auto_fix (fixtures used: dep)[[]'foo'[]] [[]autouse[]]",
+            "*test_it[[]foo[]] (fixtures used: auto_fix, dep)*",
+            "        TEARDOWN F auto_fix[[]'foo'[]] [[]autouse[]]",
+            "        TEARDOWN F dep",
         ]
     )
 

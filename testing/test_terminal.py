@@ -1227,6 +1227,32 @@ class TestTerminalFunctional:
             ]
         )
 
+    def test_showlocals_no_duplicate_funcargs(self, pytester: Pytester) -> None:
+        """Helper params must not render twice with --showlocals."""
+        p1 = pytester.makepyfile(
+            """
+            class LargeRepr:
+                def __repr__(self):
+                    return "X" * 10000
+
+            def helper(data, flag):
+                assert flag is False
+
+            def test_failure():
+                helper(LargeRepr(), True)
+            """
+        )
+        result = pytester.runpytest(p1)
+        result.stdout.fnmatch_lines(["data = X*"])
+
+        result = pytester.runpytest(p1, "--showlocals")
+        result.stdout.no_fnmatch_line("data = X*")
+        result.stdout.fnmatch_lines(["data  *= X*"])
+
+        result = pytester.runpytest(p1, "--showlocals", "-vv")
+        result.stdout.no_fnmatch_line("data = X*")
+        result.stdout.fnmatch_lines(["data  *= X*"])
+
     @pytest.fixture
     def verbose_testfile(self, pytester: Pytester) -> Path:
         return pytester.makepyfile(
@@ -1291,6 +1317,49 @@ class TestTerminalFunctional:
         assert p1.name not in s
         assert "===" not in s
         assert "passed" not in s
+
+    def test_more_quiet_no_output_on_success(self, pytester: Pytester) -> None:
+        """-qq produces no output at all when all tests pass (#13224)."""
+        pytester.makepyfile(
+            """
+            def test_pass_1():
+                pass
+
+            def test_pass_2():
+                pass
+            """
+        )
+        result = pytester.runpytest("-qq")
+        assert result.ret == ExitCode.OK
+        assert result.stdout.str() == ""
+
+    def test_more_quiet_shows_only_failures(self, pytester: Pytester) -> None:
+        """-qq shows no progress characters, only failure details (#13224)."""
+        pytester.makepyfile(
+            """
+            def test_pass_1():
+                pass
+
+            def test_fail():
+                assert 0
+
+            def test_pass_2():
+                pass
+            """
+        )
+        result = pytester.runpytest("-qq")
+        assert result.ret == ExitCode.TESTS_FAILED
+        # Nothing (no progress line) is printed before the failures section.
+        assert result.stdout.lines[0].strip("= ") == "FAILURES"
+        result.stdout.fnmatch_lines(
+            [
+                "*_ test_fail _*",
+                "E       assert 0",
+                "*= short test summary info =*",
+                "FAILED test_more_quiet_shows_only_failures.py::test_fail - assert 0",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*%]")
 
     @pytest.mark.parametrize(
         "params", [(), ("--collect-only",)], ids=["no-params", "collect-only"]
@@ -1467,6 +1536,41 @@ def test_pass_output_reporting(pytester: Pytester) -> None:
             "*= 2 passed in *",
         ]
     )
+
+
+def test_pass_output_reporting_teardown_per_test(pytester: Pytester) -> None:
+    """Each test's captured teardown output is shown under that test (#15406)."""
+    pytester.makepyfile(
+        """
+        import pytest
+
+        @pytest.fixture(autouse=True)
+        def fix(request):
+            yield
+            print(f"teardown {request.node.name}")
+
+        def test_a():
+            print("call a")
+
+        def test_b():
+            print("call b")
+    """
+    )
+    result = pytester.runpytest("-rP")
+    result.stdout.fnmatch_lines(
+        [
+            "*_ test_a _*",
+            "call a",
+            "*- Captured stdout teardown -*",
+            "teardown test_a",
+            "*_ test_b _*",
+            "call b",
+            "*- Captured stdout teardown -*",
+            "teardown test_b",
+        ],
+        consecutive=False,
+    )
+    assert result.stdout.str().count("teardown test_") == 2
 
 
 def test_color_yes(pytester: Pytester, color_mapping) -> None:
@@ -3010,22 +3114,44 @@ class TestCodeHighlight:
     def test_code_highlight_custom_theme(
         self, pytester: Pytester, color_mapping, monkeypatch: MonkeyPatch
     ) -> None:
+        """PYTEST_THEME is rendered with the 256-color formatter (#15410)."""
         pytester.makepyfile(
             """
             def test_foo():
                 assert 1 == 10
         """
         )
-        monkeypatch.setenv("PYTEST_THEME", "solarized-dark")
-        monkeypatch.setenv("PYTEST_THEME_MODE", "dark")
+        monkeypatch.delenv("COLORTERM", raising=False)
+        # The "bw" style only uses bold/italic, no colors.
+        monkeypatch.setenv("PYTEST_THEME", "bw")
         result = pytester.runpytest("--color=yes")
         result.stdout.fnmatch_lines(
             color_mapping.format_for_fnmatch(
                 [
-                    "    {reset}{kw}def{hl-reset}{kwspace}{function}test_foo{hl-reset}():{endline}",
-                    ">       {kw}assert{hl-reset} {number}1{hl-reset} == {number}10{hl-reset}{endline}",
+                    "    {reset}\x1b[01mdef\x1b[00m test_foo():",
+                    ">       \x1b[01massert\x1b[00m 1 == 10",
                     "{bold}{red}E       assert 1 == 10{reset}",
                 ]
+            )
+        )
+
+    def test_code_highlight_custom_theme_truecolor(
+        self, pytester: Pytester, color_mapping, monkeypatch: MonkeyPatch
+    ) -> None:
+        """PYTEST_THEME uses true colors when the terminal advertises them (#15410)."""
+        pytester.makepyfile(
+            """
+            def test_foo():
+                assert 1 == 10
+        """
+        )
+        monkeypatch.setenv("COLORTERM", "truecolor")
+        monkeypatch.setenv("PYTEST_THEME", "solarized-dark")
+        result = pytester.runpytest("--color=yes")
+        # solarized-dark renders keywords as #859900.
+        result.stdout.fnmatch_lines(
+            color_mapping.format_for_fnmatch(
+                ["    {reset}\x1b[38;2;133;153;0mdef\x1b[39m*test_foo*"]
             )
         )
 
@@ -3238,10 +3364,9 @@ class TestFineGrainedTestCase:
             consecutive=True,
         )
 
-    @pytest.mark.parametrize("verbosity", [-1, -2])
-    def test_execute_negative(self, verbosity, pytester: Pytester) -> None:
+    def test_execute_negative_1(self, pytester: Pytester) -> None:
         # expected: single character describing result
-        p = TestFineGrainedTestCase._initialize_files(pytester, verbosity=verbosity)
+        p = TestFineGrainedTestCase._initialize_files(pytester, verbosity=-1)
         result = pytester.runpytest(p)
 
         result.stdout.fnmatch_lines(
@@ -3251,6 +3376,16 @@ class TestFineGrainedTestCase:
             ],
             consecutive=True,
         )
+
+    def test_execute_negative_2(self, pytester: Pytester) -> None:
+        # expected: no progress output at all (#13224)
+        p = TestFineGrainedTestCase._initialize_files(pytester, verbosity=-2)
+        result = pytester.runpytest(p)
+
+        result.stdout.fnmatch_lines(
+            ["collected 5 items", "*= FAILURES =*"], consecutive=True
+        )
+        result.stdout.no_fnmatch_line("*[[]100%[]]")
 
     def test_execute_skipped_positive_2(self, pytester: Pytester) -> None:
         # expected: one test case per line (with file name), word describing result, full reason
@@ -3308,12 +3443,11 @@ class TestFineGrainedTestCase:
             consecutive=True,
         )
 
-    @pytest.mark.parametrize("verbosity", [-1, -2])
-    def test_execute_skipped_negative(self, verbosity, pytester: Pytester) -> None:
+    def test_execute_skipped_negative_1(self, pytester: Pytester) -> None:
         # expected: single character describing result (no reason)
         p = TestFineGrainedTestCase._initialize_files(
             pytester,
-            verbosity=verbosity,
+            verbosity=-1,
             file_contents=TestFineGrainedTestCase.LONG_SKIP_FILE_CONTENTS,
         )
         result = pytester.runpytest(p)
@@ -3325,6 +3459,20 @@ class TestFineGrainedTestCase:
             ],
             consecutive=True,
         )
+
+    def test_execute_skipped_negative_2(self, pytester: Pytester) -> None:
+        # expected: no progress output at all (#13224)
+        p = TestFineGrainedTestCase._initialize_files(
+            pytester,
+            verbosity=-2,
+            file_contents=TestFineGrainedTestCase.LONG_SKIP_FILE_CONTENTS,
+        )
+        result = pytester.runpytest(p)
+
+        result.stdout.fnmatch_lines(
+            ["collected 1 item", "*= 1 skipped in *"], consecutive=True
+        )
+        result.stdout.no_fnmatch_line("s *")
 
     @pytest.mark.parametrize("verbosity", [1, 2])
     def test__collect_only_positive(self, verbosity, pytester: Pytester) -> None:

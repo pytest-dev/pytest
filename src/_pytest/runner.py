@@ -115,9 +115,79 @@ def pytest_sessionfinish(session: Session) -> None:
 def pytest_runtest_protocol(item: Item, nextitem: Item | None) -> bool:
     ihook = item.ihook
     ihook.pytest_runtest_logstart(nodeid=item.nodeid, location=item.location)
-    runtestprotocol(item, nextitem=nextitem)
-    ihook.pytest_runtest_logfinish(nodeid=item.nodeid, location=item.location)
+    try:
+        runtestprotocol(item, nextitem=nextitem)
+    finally:
+        # Exit and KeyboardInterrupt propagate out of runtestprotocol (see
+        # get_reraise_exceptions); still pair every logstart with a logfinish.
+        ihook.pytest_runtest_logfinish(nodeid=item.nodeid, location=item.location)
     return True
+
+
+@dataclasses.dataclass(frozen=True)
+class _ParametrizedExceptionSnapshot:
+    """Links of one parametrized exception, taken before the test runs.
+
+    The snapshot restores itself. ``__suppress_context__`` is assigned last
+    because assigning ``__cause__`` forces that flag on, including when the
+    cause is set back to ``None``.
+    """
+
+    exception: BaseException
+    traceback: types.TracebackType | None
+    context: BaseException | None
+    cause: BaseException | None
+    suppress_context: bool
+
+    @classmethod
+    def capture(cls, exception: BaseException) -> _ParametrizedExceptionSnapshot:
+        return cls(
+            exception,
+            exception.__traceback__,
+            exception.__context__,
+            exception.__cause__,
+            exception.__suppress_context__,
+        )
+
+    def restore(self) -> None:
+        self.exception.__traceback__ = self.traceback
+        self.exception.__context__ = self.context
+        self.exception.__cause__ = self.cause
+        self.exception.__suppress_context__ = self.suppress_context
+
+
+@dataclasses.dataclass(frozen=True)
+class _ParametrizedExceptionSnapshots:
+    """Every exception parameter of one item, restored together (#15483)."""
+
+    snapshots: tuple[_ParametrizedExceptionSnapshot, ...]
+
+    @classmethod
+    def from_item(cls, item: Item) -> _ParametrizedExceptionSnapshots | None:
+        """Snapshot ``BaseException`` values stored on ``item.callspec``.
+
+        ``@pytest.mark.parametrize`` keeps those instances for the whole
+        session. Raising one writes the test traceback onto that object.
+        The same instance used for two arguments is snapshotted once.
+        """
+        callspec = getattr(item, "callspec", None)
+        params = getattr(callspec, "params", None)
+        if not isinstance(params, dict):
+            return None
+        snapshots: list[_ParametrizedExceptionSnapshot] = []
+        seen: set[int] = set()
+        for value in params.values():
+            if not isinstance(value, BaseException) or id(value) in seen:
+                continue
+            seen.add(id(value))
+            snapshots.append(_ParametrizedExceptionSnapshot.capture(value))
+        if not snapshots:
+            return None
+        return cls(tuple(snapshots))
+
+    def restore(self) -> None:
+        for snapshot in self.snapshots:
+            snapshot.restore()
 
 
 def runtestprotocol(
@@ -128,6 +198,7 @@ def runtestprotocol(
         # This only happens if the item is re-run, as is done by
         # pytest-rerunfailures.
         item._initrequest()  # type: ignore[attr-defined]
+    snapshots = _ParametrizedExceptionSnapshots.from_item(item)
     try:
         rep = call_and_report(item, "setup", log)
         reports = [rep]
@@ -143,6 +214,9 @@ def runtestprotocol(
             nextitem = None
         reports.append(call_and_report(item, "teardown", log, nextitem=nextitem))
     finally:
+        # Restore only after the teardown report has copied the exception chain.
+        if snapshots is not None:
+            snapshots.restore()
         # After all teardown hooks have been called (or an exception was reraised)
         # want funcargs and request info to go away.
         if hasrequest:

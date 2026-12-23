@@ -1,0 +1,1 @@
+Fixed the link to Ionel Cristian Mărieș' packaging blog post in :ref:`goodpractices`, which had a stray trailing character and did not resolve.
