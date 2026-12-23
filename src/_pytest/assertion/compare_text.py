@@ -3,8 +3,6 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from _pytest._io.saferepr import saferepr
-from _pytest.assertion._diff import ndiff_too_slow_for_lines
-from _pytest.assertion._diff import truncated_ndiff
 from _pytest.assertion._typing import _AssertionTextDiffStyle
 from _pytest.assertion._typing import _HighlightFunc
 from _pytest.assertion._typing import NO_TRUNCATION_BUDGET
@@ -59,8 +57,6 @@ def _diff_text(
     first, so the truncated head may differ from the head of the
     unbounded diff.
     """
-    from difflib import ndiff
-
     if verbose < 1:
         i = 0  # just in case left or right has zero length
         for i in range(min(len(left), len(right))):
@@ -90,15 +86,37 @@ def _diff_text(
         yield "Strings contain only whitespace, escaping them using repr()"
     left_lines = _cap_ndiff_input(left, keepends, truncation_budget)
     right_lines = _cap_ndiff_input(right, keepends, truncation_budget)
-    if ndiff_too_slow_for_lines(left_lines, right_lines):
-        yield from truncated_ndiff(left_lines, right_lines, highlighter)
-        return
     # "right" is the expected base against which we compare "left",
     # see https://github.com/pytest-dev/pytest/issues/3333
     yield from highlighter(
-        "\n".join(line.strip("\n") for line in ndiff(right_lines, left_lines)),
+        "\n".join(line.strip("\n") for line in _diff_lines(right_lines, left_lines)),
         lexer="diff",
     ).splitlines()
+
+
+def _diff_lines(expected: list[str], actual: list[str]) -> Iterator[str]:
+    """Keep ndiff's line prefixes, skipping costly character matching on large inputs."""
+    import difflib
+
+    # ndiff compares similar lines character by character. This can take
+    # minutes for a single long line or a block of many changed lines (#8998).
+    # Limit that extra work without discarding any lines from the diff.
+    if len(expected) + len(actual) <= 100 and (
+        sum(map(len, expected)) + sum(map(len, actual)) <= 10_000
+    ):
+        yield from difflib.ndiff(expected, actual)
+        return
+
+    matcher = difflib.SequenceMatcher(None, expected, actual)
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            for line in expected[i1:i2]:
+                yield "  " + line
+        else:
+            for line in expected[i1:i2]:
+                yield "- " + line
+            for line in actual[j1:j2]:
+                yield "+ " + line
 
 
 def _cap_ndiff_input(text: str, keepends: bool, budget: TruncationBudget) -> list[str]:
