@@ -730,6 +730,31 @@ def test_popen_default_stdin_stderr_and_stdin_None(pytester: Pytester) -> None:
     assert result.ret == 0
 
 
+def test_popen_explicit_env(pytester: Pytester) -> None:
+    """An explicit env kwarg is forwarded to popen unchanged (#15471)."""
+    # Build a custom env without any "PYTEST_OUTER_VAR" key but with our own marker.
+    custom_env = {k: v for k, v in os.environ.items() if k != "PYTEST_OUTER_VAR"}
+    custom_env["PYTEST_INNER_VAR"] = "inner"
+
+    proc = pytester.popen(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import os; "
+                "print(os.environ.get('PYTEST_INNER_VAR', 'missing'), "
+                "os.environ.get('PYTEST_OUTER_VAR', 'absent'))"
+            ),
+        ],
+        stdin=subprocess.DEVNULL,
+        env=custom_env,
+    )
+    stdout, _ = proc.communicate()
+    assert proc.returncode == 0
+    # The custom env was forwarded: PYTEST_INNER_VAR is present, PYTEST_OUTER_VAR is not.
+    assert b"inner absent" in stdout
+
+
 def test_run_utf8_output(pytester: Pytester) -> None:
     """UTF-8 output from a command is decoded as UTF-8"""
     p1 = pytester.makepyfile(

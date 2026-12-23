@@ -1390,19 +1390,22 @@ class Pytester:
     ):
         """Invoke :py:class:`subprocess.Popen`.
 
-        Calls :py:class:`subprocess.Popen` making sure the current working
-        directory and any paths added with :py:meth:`syspathinsert` are in
-        ``PYTHONPATH``.
+        Calls :py:class:`subprocess.Popen`. When no explicit ``env`` is
+        provided, the current working directory and any paths added with
+        :py:meth:`syspathinsert` are prepended to ``PYTHONPATH``. When an
+        explicit ``env`` mapping is provided, it is forwarded to
+        :py:class:`subprocess.Popen` unchanged.
 
         You probably want to use :py:meth:`run` instead.
         """
-        env = os.environ.copy()
-        # Most recently inserted first, mirroring sys.path.insert(0, ...).
-        syspathinserts = [str(p) for p in reversed(self._syspathinserts)]
-        env["PYTHONPATH"] = os.pathsep.join(
-            filter(None, [*syspathinserts, os.getcwd(), env.get("PYTHONPATH", "")])
-        )
-        kw["env"] = env
+        if kw.get("env") is None:
+            env = os.environ.copy()
+            # Most recently inserted first, mirroring sys.path.insert(0, ...).
+            syspathinserts = [str(p) for p in reversed(self._syspathinserts)]
+            env["PYTHONPATH"] = os.pathsep.join(
+                filter(None, [*syspathinserts, os.getcwd(), env.get("PYTHONPATH", "")])
+            )
+            kw["env"] = env
 
         if stdin is self.CLOSE_STDIN:
             kw["stdin"] = subprocess.PIPE
