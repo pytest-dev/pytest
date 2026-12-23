@@ -375,6 +375,8 @@ def test_collection_args_do_not_duplicate_modules(pytester: Pytester) -> None:
     result = pytester.runpytest(
         "--collect-only",
         "--keep-duplicates",
+        "-W",
+        "ignore::pytest.PytestWarning",
         "d",
         "d",
     )

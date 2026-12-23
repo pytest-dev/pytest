@@ -2157,7 +2157,14 @@ class TestOverlappingCollectionArguments:
             }
         )
 
-        result = pytester.runpytest("--collect-only", "--keep-duplicates", "a", "a/b")
+        result = pytester.runpytest(
+            "--collect-only",
+            "--keep-duplicates",
+            "-W",
+            "ignore::pytest.PytestWarning",
+            "a",
+            "a/b",
+        )
 
         result.stdout.fnmatch_lines(
             [
@@ -2717,9 +2724,10 @@ class TestOverlappingCollectionArguments:
             consecutive=True,
         )
 
+    @pytest.mark.parametrize("keep_duplicates", [False, True])
     @pytest.mark.parametrize("package", [False, True])
     def test_file_args_collect_parent_once(
-        self, pytester: Pytester, package: bool
+        self, pytester: Pytester, package: bool, keep_duplicates: bool
     ) -> None:
         """Several file arguments from one directory collect it once (#15187)."""
         pytester.makeconftest(
@@ -2742,9 +2750,10 @@ class TestOverlappingCollectionArguments:
             sub.joinpath(f"test_{i}.py").write_text(
                 f"def test_{i}(): pass\n", encoding="utf-8"
             )
-        result = pytester.runpytest(
-            "--collect-only", "-q", "sub/test_0.py", "sub/test_1.py", "sub/test_2.py"
-        )
+        args = ["sub/test_0.py", "sub/test_1.py", "sub/test_2.py"]
+        if keep_duplicates:
+            args.append("--keep-duplicates")
+        result = pytester.runpytest("--collect-only", "-q", *args)
         result.stdout.fnmatch_lines(
             [
                 "sub/test_0.py::test_0",
@@ -2773,6 +2782,19 @@ class TestOverlappingCollectionArguments:
         )
         result.assert_outcomes(passed=3)
         assert result.stdout.str().count("setup_module") == 2
+
+    def test_keep_duplicates_warns_on_duplicated_directory(
+        self, pytester: Pytester
+    ) -> None:
+        """A directory given twice shares its collector, so warn (#15187)."""
+        pytester.makepyfile(**{"sub/test_a": "def test_a(): pass"})
+        result = pytester.runpytest("--keep-duplicates", "-Wdefault", "sub", "sub")
+        result.assert_outcomes(passed=2, warnings=1)
+        result.stdout.fnmatch_lines(
+            ["*--keep-duplicates: directories given more than once*: sub"]
+        )
+        result = pytester.runpytest("--keep-duplicates", "sub/test_a.py", "sub")
+        result.assert_outcomes(passed=2)
 
 
 @pytest.mark.parametrize(
