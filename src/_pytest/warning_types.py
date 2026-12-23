@@ -62,6 +62,12 @@ class PytestRemovedIn10Warning(PytestDeprecationWarning):
     __module__ = "pytest"
 
 
+class PytestRemovedIn11Warning(PytestDeprecationWarning):
+    """Warning class for features that will be removed in pytest 11."""
+
+    __module__ = "pytest"
+
+
 @final
 @runtime_final
 class PytestExperimentalApiWarning(PytestWarning, FutureWarning):

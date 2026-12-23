@@ -19,21 +19,21 @@ Below is a complete list of all pytest features which are considered deprecated.
 Subclassing final classes
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-.. deprecated:: 9.2.1
+.. deprecated:: 10.0
 
 pytest marks several public classes as :func:`typing.final` because they
 are not intended for subclassing. Subclassing one of these classes emits
-a :class:`~pytest.PytestRemovedIn10Warning`, and pytest 10 will raise a
+a :class:`~pytest.PytestRemovedIn11Warning`, and pytest 11 will raise a
 ``TypeError``.
 
 The affected classes are:
 
 * Configuration and collection: ``Config``, ``PytestPluginManager``,
-  ``Parser``, ``UsageError``, ``Session``, ``Dir``, ``Metafunc``,
+  ``Parser``, ``Session``, ``Dir``, ``Metafunc``,
   ``CollectReport``, ``CallInfo``, ``Mark``, ``MarkGenerator``.
 * Fixtures and utilities: ``Cache``, ``FixtureLookupError``, ``MonkeyPatch``,
   ``LogCaptureFixture``, ``TempPathFactory``, ``Testdir``, ``TempdirFactory``,
-  ``ExceptionInfo``, ``TerminalReporter``.
+  ``ExceptionInfo``.
 * The ``pytester`` plugin: ``Pytester``, ``RunResult``, ``HookRecorder``,
   ``RecordedHookCall``.
 * ``pytest.raises``: ``RaisesExc``, ``RaisesGroup``.

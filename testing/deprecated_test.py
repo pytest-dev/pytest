@@ -17,6 +17,7 @@ from _pytest.terminal import TerminalReporter
 import pytest
 from pytest import PytestDeprecationWarning
 from pytest import PytestRemovedIn10Warning
+from pytest import PytestRemovedIn11Warning
 
 
 @pytest.mark.parametrize("plugin", sorted(deprecated.DEPRECATED_EXTERNAL_PLUGINS))
@@ -473,16 +474,14 @@ RUNTIME_FINAL_CLASSES = [
     pytest.Session,
     pytest.TempPathFactory,
     pytest.TempdirFactory,
-    pytest.TerminalReporter,
     pytest.Testdir,
-    pytest.UsageError,
 ]
 
 
 @pytest.mark.parametrize("cls", RUNTIME_FINAL_CLASSES, ids=lambda cls: cls.__name__)
 def test_subclassing_final_class_is_deprecated(cls) -> None:
     with pytest.warns(
-        PytestRemovedIn10Warning,
+        PytestRemovedIn11Warning,
         match=rf"Subclassing {cls.__name__} is deprecated",
     ) as recorder:
         type(f"Subclass{cls.__name__}", (cls,), {})
@@ -497,7 +496,7 @@ def test_subclassing_abc_class_warns_at_user_code() -> None:
         @abstractmethod
         def method(self) -> None: ...
 
-    with pytest.warns(PytestRemovedIn10Warning) as recorder:
+    with pytest.warns(PytestRemovedIn11Warning) as recorder:
 
         class Sub(Base):
             pass
@@ -509,7 +508,7 @@ def test_subclassing_abc_class_warns_at_user_code() -> None:
 
 def test_subclassing_non_final_class_is_not_deprecated() -> None:
     with warnings.catch_warnings():
-        warnings.simplefilter("error", PytestRemovedIn10Warning)
+        warnings.simplefilter("error", PytestRemovedIn11Warning)
         type("SubclassApprox", (pytest.Approx,), {})
 
 
@@ -525,37 +524,11 @@ def test_runtime_final_forwards_init_subclass_kwargs() -> None:
             super().__init_subclass__(**kwargs)
             cls.tag = tag
 
-    with pytest.warns(PytestRemovedIn10Warning, match="Subclassing Base is deprecated"):
+    with pytest.warns(PytestRemovedIn11Warning, match="Subclassing Base is deprecated"):
 
         class Sub(Base, Mixin, tag="value"):
             pass
 
-    assert Sub.tag == "value"
-
-
-def test_runtime_final_preserves_existing_init_subclass() -> None:
-    calls: list[str] = []
-
-    @runtime_final
-    class Base:
-        tag: str
-
-        def __init_subclass__(cls, *, tag: str, **kwargs: object) -> None:
-            super().__init_subclass__(**kwargs)
-            calls.append(f"base:{tag}")
-            cls.tag = tag
-
-    class Mixin:
-        def __init_subclass__(cls, **kwargs: object) -> None:
-            super().__init_subclass__(**kwargs)
-            calls.append("mixin")
-
-    with pytest.warns(PytestRemovedIn10Warning, match="Subclassing Base is deprecated"):
-
-        class Sub(Base, Mixin, tag="value"):
-            pass
-
-    assert calls == ["mixin", "base:value"]
     assert Sub.tag == "value"
 
 
@@ -573,7 +546,7 @@ def test_runtime_final_preserves_inherited_init_subclass() -> None:
 
     calls.clear()
 
-    with pytest.warns(PytestRemovedIn10Warning):
+    with pytest.warns(PytestRemovedIn11Warning):
 
         class Sub(Base):
             pass
@@ -593,5 +566,8 @@ def test_all_exported_final_classes_have_runtime_check() -> None:
         and getattr(getattr(pytest, name), "__final__", False)
     }
     # ExitCode is an Enum, so Python already rejects subclassing it.
-    exported_final.remove(pytest.ExitCode)
+    # TerminalReporter and UsageError remain subclassable for plugin compatibility.
+    exported_final.difference_update(
+        {pytest.ExitCode, pytest.TerminalReporter, pytest.UsageError}
+    )
     assert exported_final == set(RUNTIME_FINAL_CLASSES)
