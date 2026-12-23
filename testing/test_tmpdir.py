@@ -1249,7 +1249,6 @@ class TestRmRf:
         finally:
             with suppress(FileNotFoundError):
                 root.chmod(0o700)
-                adir.chmod(0o700)
         assert not root.exists()
 
     def test_on_rm_rf_error_ignore_errors(self, tmp_path: Path) -> None:
