@@ -300,28 +300,8 @@ class TestPerTestCapturing:
             "test_me[C]": "C setup\nC test\nC finalizer\n",
         }
 
-    @pytest.mark.parametrize(
-        "tests",
-        [
-            pytest.param(
-                """
-                def test_0(x): pass
-                def test_1(x, y): pass
-                """,
-                id="non-adjacent",
-            ),
-            pytest.param(
-                """
-                def test_1(x): pass
-                @pytest.mark.skip
-                def test_2(x): pass
-                """,
-                id="skipped",
-            ),
-        ],
-    )
-    def test_parametrized_fixture_finalizer_output_lookahead(
-        self, pytester: Pytester, tests: str
+    def test_parametrized_fixture_finalizer_output_with_skipped_next_user(
+        self, pytester: Pytester
     ) -> None:
         pytester.makepyfile(
             """
@@ -332,17 +312,18 @@ class TestPerTestCapturing:
                 yield request.param
                 print("FINAL x", request.param)
 
-            @pytest.fixture(scope="module", params=["1", "2"])
-            def y(request):
-                yield request.param
-                print("FINAL y", request.param)
+            def test_1(x): pass
+
+            @pytest.mark.skip
+            def test_2(x): pass
             """
-            + tests
         )
         items, _ = pytester.inline_genitems()
+        assert len(items) == 4
         rec = pytester.inline_run()
+        rec.assertoutcome(passed=2, skipped=2)
         params = {
-            item.nodeid: getattr(item, "callspec").params
+            item.nodeid: item.callspec.params
             for item in items
             if hasattr(item, "callspec")
         }
@@ -351,6 +332,38 @@ class TestPerTestCapturing:
                 assert rep.when == "teardown", rep.nodeid
             for name, value in re.findall(r"FINAL (\w) (\w)", rep.capstdout):
                 assert params[rep.nodeid].get(name) == value, rep.nodeid
+
+    def test_parametrized_fixture_finalizer_keeps_indirect_user_alive(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(
+            """
+            import pytest
+
+            class Res:
+                alive = True
+
+            @pytest.fixture(scope="module")
+            def x(request):
+                r = Res()
+                yield r
+                r.alive = False
+
+            @pytest.fixture(scope="module")
+            def mod(request):
+                return request.getfixturevalue("x")
+
+            @pytest.mark.parametrize("x", ["A"], indirect=True)
+            def test_a(x, mod): assert mod.alive
+
+            def test_b(mod): assert mod.alive
+
+            @pytest.mark.parametrize("x", ["B"], indirect=True)
+            def test_c(x): assert x.alive
+            """
+        )
+        rec = pytester.inline_run()
+        rec.assertoutcome(passed=3)
 
     def test_parametrized_fixture_finalizer_with_indirect_param_and_setup_error(
         self, pytester: Pytester
@@ -419,6 +432,26 @@ class TestPerTestCapturing:
         for text in ["z boom", "x 1", "y 1", "x 2", "y 2"]:
             assert text in stdout
 
+    def test_parametrized_fixture_finalizer_single_error(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture(scope="module", params=["A", "B"])
+            def ola(request):
+                yield
+                if request.param == "A":
+                    raise RuntimeError("failure A")
+
+            def test_me(ola): pass
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=2, errors=1)
+        assert "failure A" in result.stdout.str()
+
     def test_parametrized_fixture_finalizer_error_does_not_swallow_exit(
         self, pytester: Pytester
     ) -> None:
@@ -441,6 +474,32 @@ class TestPerTestCapturing:
             """
         )
         result = pytester.runpytest_subprocess()
+        result.stdout.fnmatch_lines(["*Exit: stop now*"])
+        result.stdout.no_fnmatch_line("*test_me?B?*")
+
+    def test_parametrized_fixture_finalizer_exit_wins_over_teardown_error(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture(scope="module", params=["A", "B"])
+            def ola(request):
+                yield
+                if request.param == "A":
+                    pytest.exit("stop now", returncode=7)
+
+            @pytest.fixture
+            def boom():
+                yield
+                raise RuntimeError("boom")
+
+            def test_me(ola, boom): pass
+            """
+        )
+        result = pytester.runpytest()
+        assert result.ret == 7
         result.stdout.fnmatch_lines(["*Exit: stop now*"])
         result.stdout.no_fnmatch_line("*test_me?B?*")
 

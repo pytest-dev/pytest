@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import abc
-import bisect
 from collections import defaultdict
 from collections import deque
 from collections import OrderedDict
@@ -1835,9 +1834,6 @@ class FixtureManager:
         self._node_autousenames: Final[dict[nodes.Node, list[str]]] = {
             session: list(self.config.getini("usefixtures")),
         }
-        self._run_order: tuple[nodes.Item, ...] = ()
-        self._item_positions: dict[nodes.Item, int] = {}
-        self._fixture_users: dict[FixtureDef[Any], list[int]] = {}
         # Legacy fallback: nodeid string -> autouse names, for plugins still
         # using the deprecated nodeid-based API without a node reference.
         # Part of FIXTURE_NODEID_DEPRECATED deprecation.
@@ -2093,21 +2089,29 @@ class FixtureManager:
     def _finalize_parametrized_fixtures(
         self, item: nodes.Item, nextitem: nodes.Item | None
     ) -> None:
-        """Finalize declared scoped fixtures when their next user needs another parameter."""
+        """Finalize parametrized scoped fixtures when the next item needs another parameter."""
         request = getattr(item, "_request", None)
         fixtureinfo = getattr(item, "_fixtureinfo", None)
-        if not isinstance(request, FixtureRequest) or fixtureinfo is None:
+        next_fixtureinfo = getattr(nextitem, "_fixtureinfo", None)
+        if (
+            not isinstance(request, FixtureRequest)
+            or fixtureinfo is None
+            or next_fixtureinfo is None
+        ):
             return
         exceptions: list[BaseException] = []
+        next_params = getattr(getattr(nextitem, "callspec", None), "params", {})
         for argname, fixturedefs in fixtureinfo.name2fixturedefs.items():
             for fixturedef in _used_fixturedefs(fixturedefs):
                 if fixturedef.cached_result is None:
                     continue
-                user = self._next_user(item, nextitem, argname, fixturedef)
-                if user is None:
+                if fixturedef not in _used_fixturedefs(
+                    next_fixtureinfo.name2fixturedefs.get(argname, ())
+                ):
                     continue
-                params = getattr(getattr(user, "callspec", None), "params", {})
-                if _cache_key_equal(params.get(argname), fixturedef.cached_result[1]):
+                if _cache_key_equal(
+                    next_params.get(argname), fixturedef.cached_result[1]
+                ):
                     continue
                 try:
                     fixturedef.finish(request)
@@ -2119,39 +2123,6 @@ class FixtureManager:
             raise exceptions[0]
         if exceptions:
             raise BaseExceptionGroup("errors during test teardown", exceptions)
-
-    def _next_user(
-        self,
-        item: nodes.Item,
-        nextitem: nodes.Item | None,
-        argname: str,
-        fixturedef: FixtureDef[Any],
-    ) -> nodes.Item | None:
-        """Return the next item expected to need ``fixturedef``."""
-        next_fixtureinfo = getattr(nextitem, "_fixtureinfo", None)
-        if next_fixtureinfo is not None and fixturedef in _used_fixturedefs(
-            next_fixtureinfo.name2fixturedefs.get(argname, ())
-        ):
-            return nextitem
-        if not self._item_positions:
-            self._index_fixture_users()
-        position = self._item_positions.get(item)
-        if position is None:
-            return None
-        users = self._fixture_users.get(fixturedef, [])
-        index = bisect.bisect_right(users, position)
-        return self._run_order[users[index]] if index < len(users) else None
-
-    def _index_fixture_users(self) -> None:
-        self._run_order = tuple(self.session.items)
-        for position, item in enumerate(self._run_order):
-            self._item_positions[item] = position
-            fixtureinfo = getattr(item, "_fixtureinfo", None)
-            if fixtureinfo is None:
-                continue
-            for fixturedefs in fixtureinfo.name2fixturedefs.values():
-                for fixturedef in _used_fixturedefs(fixturedefs):
-                    self._fixture_users.setdefault(fixturedef, []).append(position)
 
     def _register_fixture(
         self,
