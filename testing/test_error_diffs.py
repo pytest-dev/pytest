@@ -7,6 +7,8 @@ See https://github.com/pytest-dev/pytest/issues/3333 for details.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from _pytest.pytester import Pytester
 import pytest
 
@@ -232,6 +234,223 @@ TESTCASES = [
     ),
     pytest.param(
         """
+        from unittest.mock import ANY
+
+        def test_this():
+            result =   [{'id': 1, 'val': 5}]
+            expected = [{'id': ANY, 'val': 4}]
+            assert result == expected
+        """,
+        """
+        >       assert result == expected
+        E       AssertionError: assert [{'id': 1, 'val': 5}] == [{'id': <ANY>, 'val': 4}]
+        E         At index 0 diff: {'id': 1, 'val': 5} != {'id': <ANY>, 'val': 4}
+        E         Full diff: (-: missing in left side, +: extra in left side)
+        E           [
+        E               {
+        E                   'id': 1,
+        E         -         'val': 4,
+        E         ?                ^
+        E         +         'val': 5,
+        E         ?                ^
+        E               },
+        E           ]
+        """,
+        id="Compare list of dicts with mock.ANY (#3638)",
+    ),
+    pytest.param(
+        """
+        from unittest.mock import ANY
+
+        def test_this():
+            result =   [{'id': 1}, {'id': 2, 'val': 5}]
+            expected = [{'id': ANY}, {'id': ANY, 'val': 4}]
+            assert result == expected
+        """,
+        """
+        >       assert result == expected
+        E       AssertionError: assert [{'id': 1}, {'id': 2, 'val': 5}] == [{'id': <ANY>}, {'id': <ANY>, 'val': 4}]
+        E         At index 1 diff: {'id': 2, 'val': 5} != {'id': <ANY>, 'val': 4}
+        E         Full diff: (-: missing in left side, +: extra in left side)
+        E           [
+        E               {
+        E                   'id': 1,
+        E               },
+        E               {
+        E                   'id': 2,
+        E         -         'val': 4,
+        E         ?                ^
+        E         +         'val': 5,
+        E         ?                ^
+        E               },
+        E           ]
+        """,
+        id="Compare list of dicts with repeated mock.ANY (#3638)",
+    ),
+    pytest.param(
+        """
+        from unittest.mock import ANY
+
+        def test_this():
+            result =   {'id': 1, 'val': 5}
+            expected = {'id': ANY, 'val': 4}
+            assert result == expected
+        """,
+        """
+        >       assert result == expected
+        E       AssertionError: assert {'id': 1, 'val': 5} == {'id': <ANY>, 'val': 4}
+        E         Common items:
+        E         {'id': 1}
+        E         Differing items:
+        E         {'val': 5} != {'val': 4}
+        E         Full diff: (-: missing in left side, +: extra in left side)
+        E           {
+        E               'id': 1,
+        E         -     'val': 4,
+        E         ?            ^
+        E         +     'val': 5,
+        E         ?            ^
+        E           }
+        """,
+        id="Compare dicts with mock.ANY (#3638)",
+    ),
+    pytest.param(
+        """
+        class MyStrSubclass(str):
+            def __repr__(self):
+                return f"{type(self).__name__}({super().__repr__()})"
+
+        def test_this():
+            result =   {"foo": "foo", "one": 2}
+            expected = {"foo": MyStrSubclass("foo"), "one": 1}
+            assert result == expected
+        """,
+        """
+        >       assert result == expected
+        E       AssertionError: assert {'foo': 'foo', 'one': 2} == {'foo': MyStrSubclass('foo'), 'one': 1}
+        E         Common items:
+        E         {'foo': 'foo'}
+        E         Differing items:
+        E         {'one': 2} != {'one': 1}
+        E         Full diff: (-: missing in left side, +: extra in left side)
+        E           {
+        E               'foo': 'foo',
+        E         -     'one': 1,
+        E         ?            ^
+        E         +     'one': 2,
+        E         ?            ^
+        E           }
+        """,
+        id="Compare dicts with equal str subclass value (#3638)",
+    ),
+    pytest.param(
+        """
+        def test_this():
+            result =   [{'id': 1, 'val': 5}]
+            expected = [{'id': 2, 'val': 4}]
+            assert result == expected
+        """,
+        """
+        >       assert result == expected
+        E       AssertionError: assert [{'id': 1, 'val': 5}] == [{'id': 2, 'val': 4}]
+        E         At index 0 diff: {'id': 1, 'val': 5} != {'id': 2, 'val': 4}
+        E         Full diff: (-: missing in left side, +: extra in left side)
+        E           [
+        E               {
+        E         -         'id': 2,
+        E         ?               ^
+        E         +         'id': 1,
+        E         ?               ^
+        E         -         'val': 4,
+        E         ?                ^
+        E         +         'val': 5,
+        E         ?                ^
+        E               },
+        E           ]
+        """,
+        id="Genuinely differing values are still marked (#3638)",
+    ),
+    pytest.param(
+        """
+        from unittest.mock import ANY
+
+        def test_this():
+            result =   [{'id': ANY, 'val': 5}]
+            expected = [{'id': 1, 'val': 4}]
+            assert result == expected
+        """,
+        """
+        >       assert result == expected
+        E       AssertionError: assert [{'id': <ANY>, 'val': 5}] == [{'id': 1, 'val': 4}]
+        E         At index 0 diff: {'id': <ANY>, 'val': 5} != {'id': 1, 'val': 4}
+        E         Full diff: (-: missing in left side, +: extra in left side)
+        E           [
+        E               {
+        E                   'id': <ANY>,
+        E         -         'val': 4,
+        E         ?                ^
+        E         +         'val': 5,
+        E         ?                ^
+        E               },
+        E           ]
+        """,
+        id="Compare list of dicts with mock.ANY on the left (#3638)",
+    ),
+    pytest.param(
+        """
+        class MyStrSubclass(str):
+            def __repr__(self):
+                return f"{type(self).__name__}({super().__repr__()})"
+
+        def test_this():
+            result =   {"foo": MyStrSubclass("foo"), "one": 2}
+            expected = {"foo": "foo", "one": 1}
+            assert result == expected
+        """,
+        """
+        >       assert result == expected
+        E       AssertionError: assert {'foo': MyStrSubclass('foo'), 'one': 2} == {'foo': 'foo', 'one': 1}
+        E         Common items:
+        E         {'foo': MyStrSubclass('foo')}
+        E         Differing items:
+        E         {'one': 2} != {'one': 1}
+        E         Full diff: (-: missing in left side, +: extra in left side)
+        E           {
+        E               'foo': MyStrSubclass('foo'),
+        E         -     'one': 1,
+        E         ?            ^
+        E         +     'one': 2,
+        E         ?            ^
+        E           }
+        """,
+        id="Compare dicts with equal str subclass value on the left (#3638)",
+    ),
+    pytest.param(
+        """
+        def test_this():
+            result =   [{'id': 1, 'val': 5}]
+            expected = [{'id': True, 'val': 4}]
+            assert result == expected
+        """,
+        """
+        >       assert result == expected
+        E       AssertionError: assert [{'id': 1, 'val': 5}] == [{'id': True, 'val': 4}]
+        E         At index 0 diff: {'id': 1, 'val': 5} != {'id': True, 'val': 4}
+        E         Full diff: (-: missing in left side, +: extra in left side)
+        E           [
+        E               {
+        E                   'id': 1,
+        E         -         'val': 4,
+        E         ?                ^
+        E         +         'val': 5,
+        E         ?                ^
+        E               },
+        E           ]
+        """,
+        id="Equal plain literals with different reprs are common (#3638)",
+    ),
+    pytest.param(
+        """
         from dataclasses import dataclass
 
         @dataclass
@@ -294,3 +513,210 @@ def test_error_diff(code: str, expected: str, pytester: Pytester) -> None:
     result = pytester.runpytest(p, "-vv")
     result.stdout.fnmatch_lines(expected_lines)
     assert result.ret == 1
+
+
+def _structural_diff(left: object, right: object) -> list[str]:
+    from _pytest._io.pprint import PrettyPrinter
+    from _pytest.assertion._compare_sequence import _StructuralDiff
+
+    return [
+        line.rstrip() for line in _StructuralDiff(PrettyPrinter()).diff(left, right)
+    ]
+
+
+def test_structural_diff_edge_cases() -> None:
+    """Raising ``__eq__`` and cycles fall back to a text diff (#3638)."""
+
+    class BadEq:
+        def __eq__(self, other: object) -> bool:
+            raise RuntimeError("boom")
+
+        def __repr__(self) -> str:
+            return "BadEq()"
+
+    assert _structural_diff([1], [BadEq()]) == [
+        "  [",
+        "-     BadEq(),",
+        "+     1,",
+        "  ]",
+    ]
+
+    left: list[object] = [1]
+    left.append(left)
+    cyclic: list[object] = [2]
+    cyclic.append(cyclic)
+    out = _structural_diff(left, cyclic)
+    assert "-     2," in out
+    assert "+     1," in out
+
+    assert _structural_diff([1], [1]) == ["  [", "      1,", "  ]"]
+
+
+def test_structural_diff_depth_limit() -> None:
+    """Nesting beyond the depth limit is diffed as text, without raising (#3638)."""
+
+    def nest(leaf: object, depth: int) -> object:
+        for _ in range(depth):
+            leaf = [leaf, 0]
+        return leaf
+
+    out = _structural_diff(nest(1, 40), nest(None, 40))
+    assert any(line.startswith("-") for line in out)
+    assert any(line.startswith("+") for line in out)
+
+
+def test_structural_diff_aligns_items_by_equality() -> None:
+    """An inserted and a removed item do not shift every item between them."""
+    right = [{"k": i} for i in range(6)]
+    left = [dict(x) for x in right]
+    del left[1]
+    left.insert(4, {"k": 99})
+    out = _structural_diff(left, right)
+    changed = [line for line in out if line[:1] in "-+?"]
+    assert changed == [
+        "-     {",
+        "-         'k': 1,",
+        "-     },",
+        "+     {",
+        "+         'k': 99,",
+        "+     },",
+    ]
+
+
+def test_structural_diff_unhashable_items_match_by_text() -> None:
+    """Unhashable items without structure are matched by their text, so an
+    insertion and a removal stay local (#3638)."""
+
+    class Obj:
+        def __init__(self, v: object) -> None:
+            self.v = v
+
+        def __eq__(self, other: object) -> bool:
+            return isinstance(other, Obj) and (self.v == other.v) is True
+
+        def __repr__(self) -> str:
+            return f"Obj({self.v})"
+
+    from unittest.mock import ANY
+
+    right = [Obj(i) for i in range(40)]
+    left = [Obj(i) for i in range(40)]
+    del left[5]  # removed
+    left.insert(20, Obj(99))  # inserted
+    right[30] = Obj(-30)  # changed in place
+    right[32] = Obj(ANY)  # equal, but its text differs
+    right.append(Obj(100))  # removed at the end, next to a change
+    left.append(Obj(101))
+    left.append(Obj(102))  # extra at the end
+    right.append(Obj(200))  # common suffix
+    left.append(Obj(200))
+    out = _structural_diff(left, right)
+    changed = [line for line in out if line[:1] in "-+"]
+    assert changed == [
+        "-     Obj(5),",
+        "+     Obj(99),",
+        "-     Obj(-30),",
+        "+     Obj(30),",
+        "-     Obj(100),",
+        "+     Obj(101),",
+        "+     Obj(102),",
+    ]
+    assert "      Obj(32)," in out
+    assert out[-2:] == ["      Obj(200),", "  ]"]
+
+
+def test_structural_diff_dict_moved_and_renamed_keys() -> None:
+    """Keys present on both sides are diffed by value even when moved;
+    renamed keys are diffed as text (#3638)."""
+    right = {"a": 1, "b": 2, "c": 3, "d": 4}
+    left = {"a": 1, "c": 3, "x": 2, "b": 5, "d": 4}
+    out = _structural_diff(left, right)
+    changed = [line for line in out if line[:1] in "-+"]
+    assert changed == ["+     'x': 2,", "-     'b': 2,", "+     'b': 5,"]
+
+    right = {"a": 1, "b": 2, "m": 0, "c": 3}
+    left = {"a": 1, "c": 3, "b": 2, "x": 4}
+    out = _structural_diff(left, right)
+    assert [line for line in out if line[:1] in "-+"] == [
+        "-     'm': 0,",
+        "+     'x': 4,",
+    ]
+
+
+def _folded_diff(left: Iterable[object], right: Iterable[object]) -> list[str]:
+    from _pytest.assertion._compare_sequence import _compare_eq_iterable
+
+    def highlighter(source: str, lexer: str = "python") -> str:
+        return source
+
+    out = list(_compare_eq_iterable(left, right, highlighter, verbose=1))
+    return out[2:]  # drop the blank line and the "Full diff" header
+
+
+def test_full_diff_folds_equal_runs_at_verbosity_1() -> None:
+    """At -v, runs of equal items are folded to 3 items around each change;
+    -vv keeps the full dump (#3638)."""
+    left = list(range(20))
+    right = list(range(20))
+    right[10] = -10
+    assert _folded_diff(left, right) == [
+        "  [",
+        "      ...  # 7 equal items",
+        "      7,",
+        "      8,",
+        "      9,",
+        "-     -10,",
+        "?     -",
+        "+     10,",
+        "      11,",
+        "      12,",
+        "      13,",
+        "      ...  # 6 equal items",
+        "  ]",
+    ]
+
+
+def test_full_diff_folds_long_equal_items() -> None:
+    """Equal context items longer than 10 lines become one line (#3638)."""
+    big = list(range(20))
+    left = [0, 1, 2, 3, big, 5, 6, 7, 8]
+    right = [0, 1, 2, 3, big, -5, 6, 7, 8]
+    assert _folded_diff(left, right) == [
+        "  [",
+        "      ...  # 2 equal items",
+        "      2,",
+        "      3,",
+        "      [...],",
+        "-     -5,",
+        "?     -",
+        "+     5,",
+        "      6,",
+        "      7,",
+        "      8,",
+        "  ]",
+    ]
+
+
+def test_full_diff_folds_dicts() -> None:
+    """Dict entries fold like list items; removed keys flush the run (#3638)."""
+    right = {k: i for i, k in enumerate("abcdefghij")}
+    left = dict(right)
+    del left["b"]
+    left["e"] = -1
+    out = _folded_diff(left, right)
+    assert out == [
+        "  {",
+        "      'a': 0,",
+        "-     'b': 1,",
+        "      'c': 2,",
+        "      'd': 3,",
+        "-     'e': 4,",
+        "?          ^",
+        "+     'e': -1,",
+        "?          ^^",
+        "      'f': 5,",
+        "      'g': 6,",
+        "      'h': 7,",
+        "      ...  # 2 equal items",
+        "  }",
+    ]
