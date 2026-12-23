@@ -168,9 +168,9 @@ class KeywordMatcher:
     string inclusion check is case-insensitive.
 
     The names are collected in :meth:`from_item` from the item and its
-    parents: their node names, the names of the markers in scope, the
-    attributes assigned to the test function, and the
-    :attr:`~_pytest.nodes.Node.extra_keyword_matches` sets.
+    parents: their node names, the nearest filesystem collector's path,
+    the names of the markers in scope, the attributes assigned to the
+    test function, and the :attr:`~_pytest.nodes.Node.extra_keyword_matches` sets.
 
     Note that these names are collected independently of
     :attr:`Node.keywords <_pytest.nodes.Node.keywords>`; writing into that
@@ -188,6 +188,7 @@ class KeywordMatcher:
         # Add the names of the current item and any parent items,
         # except the Session and root Directory's which are not
         # interesting for matching.
+        from _pytest.nodes import FSCollector
         import pytest
 
         for node in item.listchain():
@@ -215,6 +216,10 @@ class KeywordMatcher:
 
         # Add the markers to the keywords as we no longer handle them correctly.
         mapped_names.update(mark.name for mark in item.iter_markers())
+
+        collector = item.getparent(FSCollector)  # type: ignore[type-abstract]
+        if collector is not None and collector.id.path:
+            mapped_names.add(collector.id.path)
 
         return cls(mapped_names)
 

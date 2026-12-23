@@ -1149,6 +1149,44 @@ class TestAssert_reprcompare:
             "Use -v to get more diff",
         ]
 
+    def test_mapping_with_list_keys(self) -> None:
+        """A mapping whose ``keys()`` returns a list still gets the mapping diff.
+
+        ``starlette.datastructures.Headers`` is such a mapping: it overrides
+        ``keys()`` to return a list, which has no set operations.
+        """
+
+        class ListKeysMapping(Mapping[str, int]):
+            def __init__(self, values: dict[str, int]) -> None:
+                self._values = values
+
+            def __getitem__(self, key: str) -> int:
+                return self._values[key]
+
+            def __iter__(self) -> Iterator[str]:
+                return iter(self._values)
+
+            def __len__(self) -> int:  # pragma: no cover
+                return len(self._values)
+
+            def keys(self) -> list[str]:  # type: ignore[override]
+                return list(self._values)
+
+        lines = callequal(
+            ListKeysMapping({"a": 0, "b": 1}),
+            ListKeysMapping({"a": 1, "b": 1, "c": 2}),
+        )
+
+        assert lines is not None
+        assert lines[2:] == [
+            "Omitting 1 identical items, use -vv to show",
+            "Differing items:",
+            "{'a': 0} != {'a': 1}",
+            "Right contains 1 more item:",
+            "{'c': 2}",
+            "Use -v to get more diff",
+        ]
+
     def test_sequence_different_items(self) -> None:
         lines = callequal((1, 2), (3, 4, 5), verbose=2)
         assert lines == [
@@ -2035,6 +2073,35 @@ class TestTruncateExplanation:
         result.stdout.no_fnmatch_line("*TypeError*")
         result.stdout.fnmatch_lines(["*Full output truncated, use '-vv' to show*"])
 
+    @pytest.mark.parametrize(
+        "name", ["truncation_limit_lines", "truncation_limit_chars"]
+    )
+    def test_truncation_limit_invalid(self, pytester: Pytester, name: str) -> None:
+        """An invalid limit is a usage error, instead of an error on a failing assert."""
+        pytester.makeini(f"[pytest]\n{name} = abc\n")
+        pytester.makepyfile("def test(): assert 1 == 2")
+
+        result = pytester.runpytest()
+
+        assert result.ret == pytest.ExitCode.USAGE_ERROR
+        result.stderr.fnmatch_lines(
+            [f"*config option '{name}' expects an int, got 'abc'"]
+        )
+
+    def test_verbosity_assertions_invalid(self, pytester: Pytester) -> None:
+        """An invalid value is a usage error at startup, even if no assert fails."""
+        pytester.makeini("[pytest]\nverbosity_assertions = abc\n")
+        pytester.makepyfile("def test(): pass")
+
+        result = pytester.runpytest()
+
+        assert result.ret == pytest.ExitCode.USAGE_ERROR
+        result.stderr.fnmatch_lines(
+            [
+                "*config option 'verbosity_assertions' expects an int or 'auto', got 'abc'"
+            ]
+        )
+
 
 class TestMaterializeWithTruncation:
     """Tests for ``truncate.materialize_with_truncation``."""
@@ -2406,6 +2473,32 @@ class TestSetAssertions:
                 ]
             )
 
+    @pytest.mark.parametrize("op", ["==", "<="])
+    def test_dict_items_view_unhashable_values(self, op, pytester: Pytester) -> None:
+        """dict.items() comparisons must not require hashable values.
+
+        The set diff previously used set difference, which raises TypeError
+        for items views whose values are unhashable.
+        """
+        pytester.makepyfile(
+            f"""
+            def test_hello():
+                x = {{"a": [1], "c": [3]}}
+                y = {{"a": [1]}}
+                assert x.items() {op} y.items()
+        """
+        )
+
+        result = pytester.runpytest()
+        result.stdout.no_fnmatch_line("*representation of details failed*")
+        result.stdout.fnmatch_lines(
+            [
+                f"*assert x.items() {op} y.items()*",
+                "*E*Extra items in the left set:*",
+                "*E*('c', [[]3])*",
+            ]
+        )
+
     @pytest.mark.parametrize("op", [">", "<", "!="])
     def test_set_proper_superset_equal(self, pytester: Pytester, op) -> None:
         pytester.makepyfile(
@@ -2720,8 +2813,14 @@ def test_assert_tuple_warning(pytester: Pytester) -> None:
     )
     result = pytester.runpytest()
     result.stdout.fnmatch_lines([f"*test_assert_tuple_warning.py:2:*{msg}*"])
+    result.assert_outcomes(passed=1, warnings=1)
+    # The warning should also appear when importing cached bytecode.
+    assert list(pytester.path.joinpath("__pycache__").glob("*-pytest-*.pyc"))
+    result = pytester.runpytest()
+    result.stdout.fnmatch_lines([f"*test_assert_tuple_warning.py:2:*{msg}*"])
+    result.assert_outcomes(passed=1, warnings=1)
 
-    # tuples with size != 2 should not trigger the warning
+    # An empty tuple is falsy, so it fails instead of triggering the warning.
     pytester.makepyfile(
         """
         def test_tuple():
@@ -2730,6 +2829,25 @@ def test_assert_tuple_warning(pytester: Pytester) -> None:
     )
     result = pytester.runpytest()
     assert msg not in result.stdout.str()
+
+
+@pytest.mark.filterwarnings("default")
+def test_assert_tuple_warning_as_error(pytester: Pytester) -> None:
+    """The warning also errors at collection when loading cached bytecode."""
+    pytester.makepyfile(
+        """
+        def test_tuple():
+            assert(False, 'you shall not pass')
+    """
+    )
+    # An erroring rewrite writes no bytecode, so cache the module with a plain run.
+    pytester.runpytest().assert_outcomes(passed=1, warnings=1)
+    assert list(pytester.path.joinpath("__pycache__").glob("*-pytest-*.pyc"))
+    result = pytester.runpytest("-W", "error::pytest.PytestAssertRewriteWarning")
+    result.assert_outcomes(errors=1)
+    result.stdout.fnmatch_lines(
+        ["*PytestAssertRewriteWarning: assertion is always true*"]
+    )
 
 
 def test_assert_indirect_tuple_no_warning(pytester: Pytester) -> None:

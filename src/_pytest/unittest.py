@@ -38,6 +38,7 @@ from _pytest.python import Function
 from _pytest.python import Module
 from _pytest.runner import CallInfo
 from _pytest.runner import check_interactive_exception
+from _pytest.subtests import failed_subtests_key
 from _pytest.subtests import SubtestContext
 from _pytest.subtests import SubtestReport
 
@@ -459,6 +460,12 @@ class TestCaseFunction(Function):
             captured_output=None,
             captured_logs=None,
         )
+        if sub_report.failed:
+            # Like the subtests fixture, count failed subtests so that the test
+            # is reported as failed even if its own body passed (#13986).
+            failed_subtests = self.config.stash.get(failed_subtests_key, None)
+            if failed_subtests is not None:
+                failed_subtests[self.id] += 1
         # Suspend capture so the report reaches the terminal instead of the
         # test's captured output, like the subtests fixture does.
         capman = self.config.pluginmanager.get_plugin("capturemanager")

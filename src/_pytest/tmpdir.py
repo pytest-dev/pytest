@@ -10,7 +10,6 @@ import dataclasses
 import os
 from pathlib import Path
 import re
-from shutil import rmtree
 import stat
 import tempfile
 from typing import Any
@@ -28,6 +27,7 @@ from _pytest.compat import get_user_id
 from _pytest.config import Config
 from _pytest.config import ExitCode
 from _pytest.config import hookimpl
+from _pytest.config import UsageError
 from _pytest.config.argparsing import Parser
 from _pytest.deprecated import check_ispytest
 from _pytest.deprecated import TOML_NUMERIC_STRING
@@ -100,10 +100,16 @@ class TempPathFactory:
         check_ispytest(_ispytest)
         count = config.getini("tmp_path_retention_count")
         if isinstance(count, str):
-            # A str only gets here from TOML: in ini mode the int member of
-            # the option type already converted it.
+            # A str gets here from TOML, or from ini when the int member of
+            # the option type could not convert it (an invalid value).
             value = count
-            count = int(value)
+            try:
+                count = int(value)
+            except ValueError:
+                raise UsageError(
+                    f"{config.inipath}: config option 'tmp_path_retention_count' "
+                    f"expects an int, got {value!r}"
+                ) from None
             config.issue_config_time_warning(
                 TOML_NUMERIC_STRING.format(
                     name="tmp_path_retention_count", value=value
@@ -358,7 +364,7 @@ def tmp_path(
     if policy == "failed" and result_dict.get("call", True):
         # We do a "best effort" to remove files, but it might not be possible due to some leaked resource,
         # permissions, etc, in which case we ignore it.
-        rmtree(path, ignore_errors=True)
+        rm_rf(path, ignore_errors=True)
 
     del request.node.stash[tmppath_result_key]
 
@@ -381,7 +387,7 @@ def pytest_sessionfinish(session, exitstatus: int | ExitCode):
         if basetemp.is_dir():
             # We do a "best effort" to remove files, but it might not be possible due to some leaked resource,
             # permissions, etc, in which case we ignore it.
-            rmtree(basetemp, ignore_errors=True)
+            rm_rf(basetemp, ignore_errors=True)
 
     # Remove dead symlinks.
     if basetemp.is_dir():

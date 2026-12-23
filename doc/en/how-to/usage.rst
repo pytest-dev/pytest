@@ -113,7 +113,14 @@ All of the above can be read from a file using the ``@`` prefix:
 
     pytest @tests_to_run.txt
 
-where ``tests_to_run.txt`` contains an entry per line, e.g.:
+In PowerShell, quote the whole argument so that PowerShell passes the leading
+``@`` to pytest literally.
+
+.. code-block:: powershell
+
+    pytest '@tests_to_run.txt'
+
+The file ``tests_to_run.txt`` contains an entry per line, e.g.:
 
 .. code-block:: text
 
