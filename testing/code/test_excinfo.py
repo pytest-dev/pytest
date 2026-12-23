@@ -1,6 +1,7 @@
 # mypy: allow-untyped-defs
 from __future__ import annotations
 
+import ast
 import fnmatch
 import importlib
 import io
@@ -13,6 +14,7 @@ import textwrap
 from typing import Any
 from typing import cast
 from typing import TYPE_CHECKING
+from unittest import mock
 
 import _pytest._code
 from _pytest._code.code import ExceptionChainRepr
@@ -688,6 +690,28 @@ class TestExceptionInfoFormatter:
             ">       _ = 1 / 0",
             "E       ZeroDivisionError: division by zero",
         ]
+
+    def test_source_is_parsed_once_for_many_failures(
+        self, importasmod, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
+        """Failures from the same file share its parsed statements (#13360)."""
+        # The path makes the source unique, because the cache outlives the test.
+        mod = importasmod(
+            f"""
+            RUN = {str(tmp_path)!r}
+            def f():
+                raise ValueError("f")
+            """
+        )
+        parse = mock.Mock(wraps=ast.parse)
+        monkeypatch.setattr(ast, "parse", parse)
+        for _ in range(3):
+            excinfo = pytest.raises(ValueError, mod.f)
+            excinfo.traceback = excinfo.traceback[-1:]
+            # Every failure is formatted by a new ExceptionInfoFormatter.
+            assert 'raise ValueError("f")' in str(excinfo.getrepr())
+        parsed = [call.args[0] for call in parse.call_args_list]
+        assert sum("RUN =" in source for source in parsed) == 1
 
     def test_repr_source_not_existing(self):
         pr = ExceptionInfoFormatter()

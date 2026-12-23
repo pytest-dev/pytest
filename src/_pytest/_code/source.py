@@ -5,6 +5,7 @@ import ast
 from bisect import bisect_right
 from collections.abc import Iterable
 from collections.abc import Iterator
+from functools import lru_cache
 import inspect
 import linecache
 import textwrap
@@ -106,8 +107,7 @@ class Source:
         which containing the given lineno."""
         if not (0 <= lineno < len(self)):
             raise IndexError("lineno out of range")
-        _ast, start, end = getstatementrange_ast(lineno, self)
-        return start, end
+        return getstatementrange_ast(lineno, self)
 
     def deindent(self) -> Source:
         """Return a new Source object deindented."""
@@ -166,19 +166,27 @@ def deindent(lines: Iterable[str]) -> list[str]:
     return textwrap.dedent("\n".join(lines)).splitlines()
 
 
-def _statement_linenos(node: ast.AST) -> list[int]:
-    """Sorted 0-based line numbers of all statements below ``node``.
+@lru_cache(maxsize=128)
+def _statement_linenos(content: str) -> tuple[int, ...]:
+    """Sorted 0-based line numbers of all statements in the given module source.
 
-    Walking the tree is proportional to the size of the whole module, while a
-    traceback asks for many line numbers of the same module -- so the result is
-    memoized on the node, which shares the lifetime of the caller's ast cache.
+    Parsing a module and walking its tree is proportional to the size of the
+    whole module, while a test run asks for many line numbers of the same few
+    modules: once per traceback entry, for every failure. So the result is shared
+    for the whole run.
+
+    The cache is keyed by the source text instead of the path, so that a file
+    which changes during the run can't get the line numbers of its old content.
+    It only holds on to the line numbers, because the tree is far bigger.
     """
-    values: list[int] | None = getattr(node, "_pytest_statement_linenos", None)
-    if values is not None:
-        return values
+    # See #4260:
+    # Don't produce duplicate warnings when compiling source to find AST.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        node = ast.parse(content, "source", "exec")
     # Flatten all statements, except handlers and match cases into one lineno-list.
     # AST's line numbers start indexing at 1.
-    values = []
+    values: list[int] = []
     for x in ast.walk(node):
         if isinstance(x, ast.stmt | ast.ExceptHandler):
             # The lineno points to the class/def, so need to include the decorators.
@@ -199,16 +207,11 @@ def _statement_linenos(node: ast.AST) -> list[int]:
                     assert previous.end_lineno is not None
                     values.append(previous.end_lineno)
                     previous = case.body[-1]
-    values.sort()
-    try:
-        node._pytest_statement_linenos = values  # type: ignore[attr-defined]
-    except AttributeError:  # pragma: no cover - defensive
-        pass
-    return values
+    return tuple(sorted(values))
 
 
-def get_statement_startend2(lineno: int, node: ast.AST) -> tuple[int, int | None]:
-    values = _statement_linenos(node)
+def get_statement_startend2(lineno: int, content: str) -> tuple[int, int | None]:
+    values = _statement_linenos(content)
     insert_index = bisect_right(values, lineno)
     if insert_index == 0:
         return 0, None
@@ -224,17 +227,8 @@ def getstatementrange_ast(
     lineno: int,
     source: Source,
     assertion: bool = False,
-    astnode: ast.AST | None = None,
-) -> tuple[ast.AST, int, int]:
-    if astnode is None:
-        content = str(source)
-        # See #4260:
-        # Don't produce duplicate warnings when compiling source to find AST.
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            astnode = ast.parse(content, "source", "exec")
-
-    start, end = get_statement_startend2(lineno, astnode)
+) -> tuple[int, int]:
+    start, end = get_statement_startend2(lineno, str(source))
     # We need to correct the end:
     # - ast-parsing strips comments
     # - there might be empty lines
@@ -267,4 +261,4 @@ def getstatementrange_ast(
             end -= 1
         else:
             break
-    return astnode, start, end
+    return start, end

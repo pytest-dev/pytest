@@ -1,7 +1,6 @@
 # mypy: allow-untyped-defs
 from __future__ import annotations
 
-import ast
 import inspect
 import linecache
 from pathlib import Path
@@ -435,7 +434,7 @@ def getstatement(lineno: int, source) -> Source:
     from _pytest._code.source import getstatementrange_ast
 
     src = Source(source)
-    _ast, start, end = getstatementrange_ast(lineno, src)
+    start, end = getstatementrange_ast(lineno, src)
     return src[start:end]
 
 
@@ -454,7 +453,7 @@ def test_comment_and_no_newline_at_end() -> None:
             "# vim: filetype=pyopencl:fdm=marker",
         ]
     )
-    _ast, _start, end = getstatementrange_ast(1, source)
+    _start, end = getstatementrange_ast(1, source)
     assert end == 2
 
 
@@ -749,18 +748,18 @@ def test_patched_compile() -> None:
         Source(patched_compile2).getstatement(1)
 
 
-def test_statement_linenos_are_memoized_per_node() -> None:
+def test_statement_linenos_are_memoized_per_content() -> None:
     """The statement index of a module is reused across traceback entries (#10745)."""
     from _pytest._code.source import _statement_linenos
     from _pytest._code.source import get_statement_startend2
 
-    node = ast.parse("x = 1\nif x:\n    y = 2\n")
-    values = _statement_linenos(node)
-    assert values == [0, 1, 2]
-    # A second call reuses the very same list instead of walking the tree again.
-    assert _statement_linenos(node) is values
-    assert get_statement_startend2(1, node) == (1, 2)
+    content = "x = 1\nif x:\n    y = 2\n"
+    values = _statement_linenos(content)
+    assert values == (0, 1, 2)
+    # An equal text reuses the very same result instead of parsing it again.
+    assert _statement_linenos("".join(content.splitlines(True))) is values
+    assert get_statement_startend2(1, content) == (1, 2)
 
-    other = ast.parse("z = 3\n")
-    assert _statement_linenos(other) == [0]
-    assert _statement_linenos(node) is values
+    # Changing the text can't return the line numbers of the old one.
+    assert _statement_linenos("\n" + content) == (1, 2, 3)
+    assert _statement_linenos(content) is values

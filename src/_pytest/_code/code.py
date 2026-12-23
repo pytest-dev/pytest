@@ -1,7 +1,6 @@
 # mypy: allow-untyped-defs
 from __future__ import annotations
 
-import ast
 from collections.abc import Callable
 from collections.abc import Iterable
 from collections.abc import Mapping
@@ -285,30 +284,16 @@ class TracebackEntry:
     def getfirstlinesource(self) -> int:
         return self.frame.code.firstlineno
 
-    def getsource(
-        self, astcache: dict[str | Path, ast.AST] | None = None
-    ) -> Source | None:
+    def getsource(self) -> Source | None:
         """Return failing source code."""
-        # we use the passed in astcache to not reparse asttrees
-        # within exception info printing
         source = self.frame.code.fullsource
         if source is None:
             return None
-        key = astnode = None
-        if astcache is not None:
-            key = self.frame.code.path
-            if key is not None:
-                astnode = astcache.get(key, None)
         start = self.getfirstlinesource()
         try:
-            astnode, _, end = getstatementrange_ast(
-                self.lineno, source, astnode=astnode
-            )
+            _, end = getstatementrange_ast(self.lineno, source)
         except SyntaxError:
             end = self.lineno + 1
-        else:
-            if key is not None and astcache is not None:
-                astcache[key] = astnode
         return source[start:end]
 
     source = property(getsource)
@@ -903,10 +888,6 @@ class ExceptionInfoFormatter:
     truncate_args: bool = True
     chain: bool = True
 
-    astcache: dict[str | Path, ast.AST] = dataclasses.field(
-        default_factory=dict, init=False, repr=False
-    )
-
     def _getindent(self, source: Source) -> int:
         # Figure out indent for the given source.
         try:
@@ -923,7 +904,7 @@ class ExceptionInfoFormatter:
         return 4 + (len(s) - len(s.lstrip()))
 
     def _getentrysource(self, entry: TracebackEntry) -> Source | None:
-        source = entry.getsource(self.astcache)
+        source = entry.getsource()
         if source is not None:
             source = source.deindent()
         return source
