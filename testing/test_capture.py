@@ -327,11 +327,14 @@ class TestPerTestCapturing:
             for item in items
             if hasattr(item, "callspec")
         }
+        finalizer_outputs: list[tuple[str, str]] = []
         for rep in rec.getreports("pytest_runtest_logreport"):
             if rep.capstdout:
                 assert rep.when == "teardown", rep.nodeid
             for name, value in re.findall(r"FINAL (\w) (\w)", rep.capstdout):
                 assert params[rep.nodeid].get(name) == value, rep.nodeid
+                finalizer_outputs.append((name, value))
+        assert sorted(finalizer_outputs) == [("x", "A"), ("x", "B")]
 
     def test_parametrized_fixture_finalizer_keeps_indirect_user_alive(
         self, pytester: Pytester
