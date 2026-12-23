@@ -118,8 +118,10 @@ _FixtureCachedResult = (
 
 def _cache_key_equal(left: object, right: object) -> bool:
     try:
+        # Some parameters, such as float("nan"), don't compare equal to themselves.
         return left is right or bool(left == right)
-    except (ValueError, RuntimeError):
+    except Exception:
+        # Distinct keys may raise during comparison or truth testing (#6497).
         return False
 
 

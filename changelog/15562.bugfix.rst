@@ -1,1 +1,2 @@
-Fixed module-scoped fixture caching when the same non-reflexive parameter object is reused.
+pytest now reuses class-, module-, package-, and session-scoped fixtures when tests share a parameter object that doesn't compare equal to itself, such as ``float("nan")``.
+If comparing different parameters raises an exception, pytest now sets up a fresh fixture instead of failing during setup.
