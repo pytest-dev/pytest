@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from iniconfig import SectionWrapper
 
+from _pytest._final import runtime_final
 from _pytest.cacheprovider import Cache
 from _pytest.compat import LEGACY_PATH
 from _pytest.compat import legacy_path
@@ -39,6 +40,7 @@ if TYPE_CHECKING:
 
 
 @final
+@runtime_final
 class Testdir:
     """
     Similar to :class:`Pytester`, but this class works with legacy legacy_path objects instead.
@@ -264,6 +266,7 @@ class LegacyTestdirPlugin:
 
 
 @final
+@runtime_final
 @dataclasses.dataclass
 class TempdirFactory:
     """Backward compatibility wrapper that implements ``py.path.local``

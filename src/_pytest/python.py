@@ -41,6 +41,7 @@ from _pytest._code import getfslineno
 from _pytest._code.code import ExceptionInfo
 from _pytest._code.code import TerminalRepr
 from _pytest._code.code import Traceback
+from _pytest._final import runtime_final
 from _pytest._io.saferepr import saferepr
 from _pytest.compat import ascii_escaped
 from _pytest.compat import get_default_arg_names
@@ -1339,6 +1340,7 @@ name2directparamfixturedef_key = StashKey[dict[str, DirectParamFixtureDef[object
 
 
 @final
+@runtime_final
 class Metafunc:
     """Objects passed to the :hook:`pytest_generate_tests` hook.
 

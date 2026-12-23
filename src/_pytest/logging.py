@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING
 from typing import TypeVar
 
 from _pytest import nodes
+from _pytest._final import runtime_final
 from _pytest._io import TerminalWriter
 from _pytest.capture import CaptureManager
 from _pytest.config import _strtobool
@@ -425,6 +426,7 @@ class LogCaptureHandler(logging_StreamHandler):
 
 
 @final
+@runtime_final
 class LogCaptureFixture:
     """Provides access and control of log capturing."""
 
