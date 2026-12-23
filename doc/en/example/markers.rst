@@ -225,10 +225,17 @@ Or to select "http" and "quick" tests:
 
 You can use ``and``, ``or``, ``not`` and parentheses.
 
+Keywords are matched case-insensitively as substrings.
+For example, ``pytest -k 'common/'`` can select tests from both ``common/`` and
+``uncommon/``. The file path keyword excludes the ``::`` suffix of the node ID.
+For example, use ``-k 'test_server.py and TestClass'`` to match the file and
+class names as separate keywords.
+
 A test's own name is only one of its keywords.  The others are:
 
 * the names of the test's parents, usually the file and class it is in
   (``test_server.py``, ``TestClass``);
+* the path from the nearest filesystem collector, usually the test file's path;
 * the names of the markers applied to it or to its parents (``webtest``,
   ``device``);
 * attributes set on the test function, as in the legacy ``test_func.slow = True``

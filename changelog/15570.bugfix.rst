@@ -1,0 +1,1 @@
+Fixed the assertion failure explanation for ``==`` between a dataclass or attrs class (not an instance) and another class: it no longer shows an ``AttributeError`` note or claims the classes have identical items.

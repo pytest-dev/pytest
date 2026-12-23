@@ -112,12 +112,27 @@ class Cache:
     def for_config(cls, config: Config, *, _ispytest: bool = False) -> Cache:
         """Create the Cache instance for a Config.
 
+        With ``--cache-clear``, also clears it first, but only when it has a
+        ``CACHEDIR.TAG``: an untagged directory may not be pytest's, so it is left
+        alone with a warning.
+
         :meta private:
         """
         check_ispytest(_ispytest)
         cachedir = cls.cache_dir_from_config(config, _ispytest=True)
         if config.getoption("cacheclear") and cachedir.is_dir():
-            cls.clear_cache(cachedir, _ispytest=True)
+            if cachedir.joinpath("CACHEDIR.TAG").is_file():
+                cls.clear_cache(cachedir, _ispytest=True)
+            else:
+                from _pytest.warning_types import PytestCacheWarning
+
+                config.issue_config_time_warning(
+                    PytestCacheWarning(
+                        f"--cache-clear: not clearing {cachedir}, as it has no "
+                        "CACHEDIR.TAG and may not be a pytest cache directory"
+                    ),
+                    stacklevel=2,
+                )
         return cls(cachedir, config, _ispytest=True)
 
     @classmethod
@@ -139,7 +154,9 @@ class Cache:
         :meta private:
         """
         check_ispytest(_ispytest)
-        return resolve_from_str(config.getini("cache_dir"), config.rootpath)
+        # resolve(), not normpath(): the key containment check in _join_within
+        # needs a canonical base, and on POSIX normpath gets "symlink/.." wrong.
+        return resolve_from_str(config.getini("cache_dir"), config.rootpath).resolve()
 
     def warn(self, fmt: str, *, _ispytest: bool = False, **args: object) -> None:
         """Issue a cache warning.
@@ -251,6 +268,12 @@ class Cache:
         """Create the cache dir and its supporting files."""
         if not self._cachedir.is_dir():
             _make_cachedir(self._cachedir)
+        elif not any(self._cachedir.iterdir()):
+            # Pre-created for pytest, e.g. a container volume: without the tag
+            # --cache-clear would refuse to clear it.
+            self._cachedir.joinpath("CACHEDIR.TAG").write_bytes(
+                CACHEDIR_FILES["CACHEDIR.TAG"]
+            )
 
 
 class LFPluginCollWrapper:
@@ -591,7 +614,7 @@ def cache(request: FixtureRequest) -> Cache:
 
 
 def pytest_report_header(config: Config) -> str | None:
-    """Display cachedir with --cache-show and if non-default."""
+    """Display cachedir when verbose or when it is not the default."""
     if config.option.verbose > 0 or config.getini("cache_dir") != ".pytest_cache":
         assert config.cache is not None
         cachedir = config.cache._cachedir
@@ -599,7 +622,7 @@ def pytest_report_header(config: Config) -> str | None:
         # starting with .., ../.. if sensible
 
         try:
-            displaypath = cachedir.relative_to(config.rootpath)
+            displaypath = cachedir.relative_to(config.rootpath.resolve())
         except ValueError:
             displaypath = cachedir
         return f"cachedir: {displaypath}"
