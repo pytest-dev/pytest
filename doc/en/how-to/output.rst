@@ -34,9 +34,9 @@ The :option:`--full-trace` causes very long traces to be printed on error (longe
 than :option:`--tb=long`). It also ensures that a stack trace is printed on
 **KeyboardInterrupt** (Ctrl+C).
 This is very useful if the tests are taking too long and you interrupt them
-with Ctrl+C to find out where the tests are *hanging*. By default no output
-will be shown (because KeyboardInterrupt is caught by pytest). By using this
-option you make sure a trace is shown.
+with Ctrl+C to find out where the tests are *hanging*. When you interrupt a
+test, pytest shows a short traceback without pytest internals. Use this option
+to see the full traceback.
 
 
 Verbosity

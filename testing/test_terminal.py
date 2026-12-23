@@ -445,18 +445,97 @@ class TestTerminal:
                 "    def test_foobar():",
                 ">       assert 0",
                 "E       assert 0",
-                "*_keyboard_interrupt.py:6: KeyboardInterrupt*",
             ]
         )
         if fulltrace:
             result.stdout.fnmatch_lines(
-                ["*raise KeyboardInterrupt   # simulating the user*"]
+                [
+                    "*! KeyboardInterrupt !*",
+                    "*_pytest/*",
+                    "*raise KeyboardInterrupt   # simulating the user*",
+                ]
             )
         else:
             result.stdout.fnmatch_lines(
-                ["(to show a full traceback on KeyboardInterrupt use --full-trace)"]
+                [
+                    "*! KeyboardInterrupt !*",
+                    "*test_keyboard_interrupt.py:6: in test_interrupt_me",
+                    "    raise KeyboardInterrupt   # simulating the user",
+                    "E   KeyboardInterrupt",
+                ]
             )
-        result.stdout.fnmatch_lines(["*KeyboardInterrupt*"])
+            result.stdout.no_fnmatch_line("*_pytest*")
+            result.stdout.no_fnmatch_line(
+                "*to show a full traceback on KeyboardInterrupt*"
+            )
+
+    def test_keyboard_interrupt_short_traceback(self, pytester: Pytester) -> None:
+        p = pytester.makepyfile(
+            """
+            def helper():
+                raise KeyboardInterrupt
+
+            def test_interrupt_me():
+                helper()
+            """
+        )
+
+        result = pytester.runpytest(no_reraise_ctrlc=True)
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                f"{p.name}:5: in test_interrupt_me",
+                "    helper()",
+                f"{p.name}:2: in helper",
+                "    raise KeyboardInterrupt",
+                "E   KeyboardInterrupt",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*_pytest*")
+
+    def test_keyboard_interrupt_internal_frames(self, pytester: Pytester) -> None:
+        pytester.makeconftest(
+            """
+            def pytest_sessionstart():
+                __tracebackhide__ = True
+                raise KeyboardInterrupt
+        """
+        )
+        pytester.makepyfile("def test_foobar(): pass")
+
+        result = pytester.runpytest(no_reraise_ctrlc=True)
+        assert result.ret == 2
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                "(to show a full traceback on KeyboardInterrupt use --full-trace)",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*in pytest_sessionstart*")
+
+    def test_keyboard_interrupt_xdist_controller(self, pytester: Pytester) -> None:
+        pytest.importorskip("xdist")
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.hookimpl(wrapper=True)
+            def pytest_runtestloop(session):
+                if session.config.pluginmanager.getplugin("dsession") is not None:
+                    raise KeyboardInterrupt
+                return (yield)
+        """
+        )
+        pytester.makepyfile("def test_foobar(): pass")
+
+        result = pytester.runpytest("-p", "xdist", "-n", "1", no_reraise_ctrlc=True)
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                "(to show a full traceback on KeyboardInterrupt use --full-trace)",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*in pytest_runtestloop*")
 
     def test_keyboard_in_sessionstart(self, pytester: Pytester) -> None:
         pytester.makeconftest(

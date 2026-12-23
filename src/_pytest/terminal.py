@@ -35,6 +35,8 @@ from _pytest import compat
 from _pytest import nodes
 from _pytest import timing
 from _pytest._code import ExceptionInfo
+from _pytest._code import filter_traceback
+from _pytest._code import Traceback
 from _pytest._code.code import ExceptionRepr
 from _pytest._io import TerminalWriter
 from _pytest._io.wcwidth import wcswidth
@@ -1060,7 +1062,18 @@ class TerminalReporter:
                 self.summary_warnings()
 
     def pytest_keyboard_interrupt(self, excinfo: ExceptionInfo[BaseException]) -> None:
-        self._keyboardinterrupt_memo = excinfo.getrepr(funcargs=True)
+        if (
+            not self.config.option.fulltrace
+            and self.config.pluginmanager.getplugin("dsession") is None
+            and _filter_keyboard_interrupt_traceback(excinfo)
+        ):
+            self._keyboardinterrupt_memo = excinfo.getrepr(
+                funcargs=True,
+                style="short",
+                tbfilter=_filter_keyboard_interrupt_traceback,
+            )
+        else:
+            self._keyboardinterrupt_memo = excinfo.getrepr(funcargs=True)
 
     def pytest_unconfigure(self) -> None:
         if self._keyboardinterrupt_memo is not None:
@@ -1073,7 +1086,7 @@ class TerminalReporter:
         msg = excrepr.reprcrash.message
         self.write_sep("!", msg)
         if "KeyboardInterrupt" in msg:
-            if self.config.option.fulltrace:
+            if self.config.option.fulltrace or excrepr.reprtraceback.style == "short":
                 excrepr.toterminal(self._tw)
             else:
                 excrepr.reprcrash.toterminal(self._tw)
@@ -1572,6 +1585,12 @@ class TerminalReporter:
             parts += [("%d %s" % pluralize(errors, "error"), {main_color: True})]  # noqa: UP031
 
         return parts, main_color
+
+
+def _filter_keyboard_interrupt_traceback(
+    excinfo: ExceptionInfo[BaseException],
+) -> Traceback:
+    return excinfo.traceback.filter(filter_traceback).filter(excinfo)
 
 
 def _get_node_id_with_markup(
