@@ -1,0 +1,1 @@
+Fix fixture caching so that parametrized tests receive the correct sign when both ``0.0`` and ``-0.0`` are used as float parameters.
