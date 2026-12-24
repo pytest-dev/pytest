@@ -37,6 +37,7 @@ from _pytest import timing
 from _pytest._code import ExceptionInfo
 from _pytest._code import filter_traceback
 from _pytest._code import Traceback
+from _pytest._code import TracebackEntry
 from _pytest._code.code import ExceptionRepr
 from _pytest._io import TerminalWriter
 from _pytest._io.wcwidth import wcswidth
@@ -1086,9 +1087,11 @@ class TerminalReporter:
         msg = excrepr.reprcrash.message
         self.write_sep("!", msg)
         if "KeyboardInterrupt" in msg:
-            if self.config.option.fulltrace or excrepr.reprtraceback.style == "short":
+            if self.config.option.fulltrace:
                 excrepr.toterminal(self._tw)
             else:
+                if excrepr.reprtraceback.style == "short":
+                    excrepr.toterminal(self._tw)
                 excrepr.reprcrash.toterminal(self._tw)
                 self._tw.line(
                     "(to show a full traceback on KeyboardInterrupt use --full-trace)",
@@ -1587,10 +1590,16 @@ class TerminalReporter:
         return parts, main_color
 
 
+def _filter_keyboard_interrupt_entry(entry: TracebackEntry) -> bool:
+    if entry.frame.code.raw.co_filename.startswith("<doctest "):
+        return True
+    return filter_traceback(entry)
+
+
 def _filter_keyboard_interrupt_traceback(
     excinfo: ExceptionInfo[BaseException],
 ) -> Traceback:
-    return excinfo.traceback.filter(filter_traceback).filter(excinfo)
+    return excinfo.traceback.filter(_filter_keyboard_interrupt_entry).filter(excinfo)
 
 
 def _get_node_id_with_markup(

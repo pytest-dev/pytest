@@ -445,29 +445,24 @@ class TestTerminal:
                 "    def test_foobar():",
                 ">       assert 0",
                 "E       assert 0",
+                "*_keyboard_interrupt.py:6: KeyboardInterrupt*",
             ]
         )
         if fulltrace:
             result.stdout.fnmatch_lines(
-                [
-                    "*! KeyboardInterrupt !*",
-                    "*_pytest/*",
-                    "*raise KeyboardInterrupt   # simulating the user*",
-                ]
+                ["*raise KeyboardInterrupt   # simulating the user*"]
             )
         else:
             result.stdout.fnmatch_lines(
                 [
-                    "*! KeyboardInterrupt !*",
                     "*test_keyboard_interrupt.py:6: in test_interrupt_me",
                     "    raise KeyboardInterrupt   # simulating the user",
                     "E   KeyboardInterrupt",
+                    "(to show a full traceback on KeyboardInterrupt use --full-trace)",
                 ]
             )
             result.stdout.no_fnmatch_line("*_pytest*")
-            result.stdout.no_fnmatch_line(
-                "*to show a full traceback on KeyboardInterrupt*"
-            )
+        result.stdout.fnmatch_lines(["*KeyboardInterrupt*"])
 
     def test_keyboard_interrupt_short_traceback(self, pytester: Pytester) -> None:
         p = pytester.makepyfile(
@@ -536,6 +531,26 @@ class TestTerminal:
             ]
         )
         result.stdout.no_fnmatch_line("*in pytest_runtestloop*")
+
+    def test_keyboard_interrupt_doctest(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            mod="""
+            def func():
+                '''
+                >>> raise KeyboardInterrupt
+                '''
+        """
+        )
+
+        result = pytester.runpytest("--doctest-modules", no_reraise_ctrlc=True)
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                "*<doctest mod.func*>:1: in <module>",
+                "E   KeyboardInterrupt",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*_pytest*")
 
     def test_keyboard_in_sessionstart(self, pytester: Pytester) -> None:
         pytester.makeconftest(

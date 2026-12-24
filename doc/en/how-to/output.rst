@@ -35,8 +35,7 @@ than :option:`--tb=long`). It also ensures that a stack trace is printed on
 **KeyboardInterrupt** (Ctrl+C).
 This is very useful if the tests are taking too long and you interrupt them
 with Ctrl+C to find out where the tests are *hanging*. When you interrupt a
-test, pytest shows a short traceback without pytest internals. Use this option
-to see the full traceback.
+test, pytest shows a short traceback without pytest internals.
 
 
 Verbosity
