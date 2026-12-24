@@ -52,6 +52,14 @@ _subtest_call: ContextVar[CallInfo[None] | None] = ContextVar(
 )
 
 
+def call_subtest_makereport(item: Item, call: CallInfo[None]) -> TestReport:
+    token = _subtest_call.set(call)
+    try:
+        return item.ihook.pytest_runtest_makereport(item=item, call=call)
+    finally:
+        _subtest_call.reset(token)
+
+
 def pytest_addoption(parser: Parser) -> None:
     Config._add_verbosity_ini(
         parser,
@@ -256,13 +264,7 @@ class _SubTestContextManager:
             when="call",
             _ispytest=True,
         )
-        token = _subtest_call.set(call_info)
-        try:
-            report = self.ihook.pytest_runtest_makereport(
-                item=self.request.node, call=call_info
-            )
-        finally:
-            _subtest_call.reset(token)
+        report = call_subtest_makereport(self.request.node, call_info)
         sub_report = SubtestReport._new(
             report,
             SubtestContext(msg=self.msg, kwargs=self.kwargs),
@@ -414,7 +416,11 @@ def pytest_runtest_makereport(
     item: Item, call: CallInfo[None]
 ) -> Generator[None, TestReport, TestReport]:
     report = yield
-    if call.when == "call" and call is not _subtest_call.get():
+    if call is _subtest_call.get():
+        return report
+    if call.when == "teardown":
+        item.config.stash[failed_subtests_key].pop(item.id, None)
+    elif call.when == "call":
         count = item.config.stash[failed_subtests_key].pop(item.id, 0)
         if report.passed and count:
             report.outcome = "failed"

@@ -1,1 +1,2 @@
 Failed subtests now affect the parent call report before reporters consume it, and their count is cleared after each execution.
+When running without pytest-xdist, a failed subtest and its failed parent report each count toward ``--maxfail``, so a single test with one failed subtest reaches ``--maxfail=2``.
