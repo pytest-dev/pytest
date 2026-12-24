@@ -270,8 +270,27 @@ def pytest_runtest_call(item: Item) -> None:
 
 def pytest_runtest_teardown(item: Item, nextitem: Item | None) -> None:
     _update_current_test_var(item, "teardown")
-    item.session._setupstate.teardown_exact(nextitem)
-    _update_current_test_var(item, None)
+    try:
+        try:
+            item.session._setupstate.teardown_exact(nextitem)
+        except Exit:
+            raise
+        except TEST_OUTCOME as teardown_error:
+            try:
+                item.session._fixturemanager._finalize_parametrized_fixtures(
+                    item, nextitem
+                )
+            except Exit:
+                raise
+            except TEST_OUTCOME as finalizer_error:
+                raise BaseExceptionGroup(
+                    "errors during test teardown",
+                    [teardown_error, finalizer_error],
+                ) from None
+            raise
+        item.session._fixturemanager._finalize_parametrized_fixtures(item, nextitem)
+    finally:
+        _update_current_test_var(item, None)
 
 
 def _update_current_test_var(
