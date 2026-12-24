@@ -1,0 +1,6 @@
+:class:`~pytest.Pytester` now runs Python subprocesses in UTF-8 mode on Python
+versions before 3.15 (where it is the default, see :pep:`686`), so their
+default text encoding no longer depends on the host locale. This does not
+change the encoding of the parent pytest process or non-Python subprocesses.
+Set the ``PYTHONUTF8`` environment variable (for example ``PYTHONUTF8=0``)
+to opt out.

@@ -1,0 +1,1 @@
+Added Windows PowerShell commands and a note about the execution policy to the virtual environment instructions in :ref:`get-started`.

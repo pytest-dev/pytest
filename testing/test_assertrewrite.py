@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+from collections.abc import Callable
 from collections.abc import Generator
 from collections.abc import Mapping
 import dis
@@ -30,6 +31,7 @@ from _pytest.assertion.rewrite import _get_assertion_exprs
 from _pytest.assertion.rewrite import _get_maxsize_for_saferepr
 from _pytest.assertion.rewrite import _saferepr
 from _pytest.assertion.rewrite import AssertionRewritingHook
+from _pytest.assertion.rewrite import BOOLOP_MAP
 from _pytest.assertion.rewrite import get_cache_dir
 from _pytest.assertion.rewrite import PYC_TAIL
 from _pytest.assertion.rewrite import PYTEST_TAG
@@ -734,6 +736,76 @@ class TestAssertionRewrite:
             assert False or 4 % 2
 
         assert getmsg(f2) == "assert (False or (4 % 2))"
+
+    def test_coalesce_short_circuit(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """``??`` only evaluates the next operand when the left one is None (#15642).
+
+        The rewritten code never emits the BoolOp node itself, so this runs on
+        every Python version by swapping the operator of a parsed ``and``.
+        """
+
+        class FakeCoalesce(ast.boolop):
+            pass
+
+        coalesce = getattr(ast, "Coalesce", FakeCoalesce)
+        monkeypatch.setitem(BOOLOP_MAP, coalesce, "??")
+        src = "def f(a, b):\n    assert a() and b()\n"
+        tree = ast.parse(src)
+        assert_stmt = tree.body[0].body[0]  # type: ignore[attr-defined]
+        assert_stmt.test.op = coalesce()
+        rewrite_asserts(tree, src.encode())
+        ns: dict[str, object] = {}
+        exec(compile(tree, "<test>", "exec"), ns)
+        f = cast("Callable[..., None]", ns["f"])
+
+        calls: list[str] = []
+
+        def left(value: object) -> Callable[[], object]:
+            def inner() -> object:
+                calls.append("a")
+                return value
+
+            return inner
+
+        def right() -> object:
+            calls.append("b")
+            return 0
+
+        f(left(True), right)
+        assert calls == ["a"]
+        # A falsy left operand that is not None still short-circuits.
+        with pytest.raises(AssertionError, match=r"^assert \(0\)"):
+            f(left(0), right)
+        assert calls == ["a", "a"]
+        with pytest.raises(AssertionError, match=r"^assert \(None \?\? 0\)"):
+            f(left(None), right)
+        assert calls == ["a", "a", "a", "b"]
+
+    @pytest.mark.skipif(
+        not hasattr(ast, "Coalesce"), reason="?? operator requires Python 3.16+"
+    )
+    def test_coalesce_operator(self, pytester: Pytester) -> None:
+        """``??`` (PEP 824) only evaluates the next operand when the left one is None (#15642)."""
+        pytester.makepyfile(
+            """
+            def test_fallback():
+                assert None ?? True
+
+            def test_short_circuit():
+                assert True ?? (1 / 0)
+
+            def test_falsy_left():
+                assert (0 ?? 5) == 0
+
+            def test_fail():
+                x = None
+                y = 0
+                assert x ?? y
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=3, failed=1)
+        result.stdout.fnmatch_lines(["*assert (None ?? 0)"])
 
     def test_at_operator_issue1290(self, pytester: Pytester) -> None:
         pytester.makepyfile(
@@ -2573,3 +2645,110 @@ class TestIssue9582:
         result = pytester.runpytest()
         result.assert_outcomes(passed=1, failed=1)
         result.stdout.fnmatch_lines(["*E*assert 100 == 2*"])
+
+
+@pytest.mark.parametrize("args", [(), ("-vv",)])
+def test_compare_diff_preserves_where_explanation(
+    pytester: Pytester, args: tuple[str, ...]
+) -> None:
+    pytester.makepyfile("""
+        def get_data(last):
+            return [1, 2, last]
+
+        def test_compare():
+            assert [1, 2, 3] == get_data(2)
+    """)
+    result = pytester.runpytest(*args, "--color=no")
+    result.assert_outcomes(failed=1)
+    result.stdout.re_match_lines(
+        [
+            r"E\s+assert \[1, 2, 3\] == \[1, 2, 2\]$",
+            r"E\s+\+\s+where \[1, 2, 2\] = get_data\(2\)",
+            r"E\s+At index 2 diff: 3 != 2",
+        ]
+    )
+
+
+@pytest.mark.parametrize("args", [(), ("-vv",)])
+@pytest.mark.parametrize(
+    ("expression", "expected"),
+    [
+        (
+            "get_data(3) == get_data(2)",
+            [
+                "+  where [1, 2, 3] = get_data(3)",
+                "+  and   [1, 2, 2] = get_data(2)",
+                "At index 2 diff: 3 != 2",
+            ],
+        ),
+        (
+            "[1, 2, 3] == get_data(identity(2))",
+            [
+                "+  where [1, 2, 2] = get_data(2)",
+                "+    where 2 = identity(2)",
+                "At index 2 diff: 3 != 2",
+            ],
+        ),
+        (
+            "get_data(0) != get_data(3) == get_data(2)",
+            [
+                "+  where [1, 2, 3] = get_data(3)",
+                "+  and   [1, 2, 2] = get_data(2)",
+                "At index 2 diff: 3 != 2",
+            ],
+        ),
+        (
+            "[1, 2, '100%'] == get_data('50%')",
+            [
+                "+  where [1, 2, '50%'] = get_data('50%')",
+                "At index 2 diff: '100%' != '50%'",
+            ],
+        ),
+    ],
+)
+def test_compare_diff_preserves_operand_explanations(
+    pytester: Pytester,
+    args: tuple[str, ...],
+    expression: str,
+    expected: list[str],
+) -> None:
+    pytester.makepyfile(f"""
+        def get_data(last):
+            return [1, 2, last]
+
+        def identity(value):
+            return value
+
+        def test_compare():
+            assert {expression}
+    """)
+    result = pytester.runpytest(*args, "--color=no")
+    result.assert_outcomes(failed=1)
+    result.stdout.re_match_lines([r"E\s+" + re.escape(line) for line in expected])
+
+    if expression.startswith("get_data(0)"):
+        assert not any(
+            line.startswith("E") and "= get_data(0)" in line for line in result.outlines
+        )
+
+
+def test_compare_diff_preserves_nested_comparison_details(
+    pytester: Pytester,
+) -> None:
+    pytester.makepyfile("""
+        def wrap(value):
+            return [value]
+
+        def test_compare():
+            assert wrap([1, 2] == [1, 3]) == [True]
+    """)
+    result = pytester.runpytest("--color=no")
+    result.assert_outcomes(failed=1)
+    result.stdout.re_match_lines(
+        [
+            r"E\s+assert \[False\] == \[True\]$",
+            r"E\s+\+\s+where \[False\] = wrap\(",
+            r"E\s+At index 1 diff: 2 != 3",
+            r"E\s+At index 0 diff: False != True",
+        ]
+    )
