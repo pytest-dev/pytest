@@ -904,6 +904,20 @@ class TestAssert_reprcompare:
             range(5), range(1, 6)
         )
 
+    def test_range_extra_item(self) -> None:
+        assert callequal(range(5), range(1, 5)) == [
+            "range(0, 5) == range(1, 5)",
+            "",
+            "At index 0 diff: 0 != 1",
+            "Left contains one more item: 0",
+        ]
+        assert callequal(range(1, 5), range(5)) == [
+            "range(1, 5) == range(0, 5)",
+            "",
+            "At index 0 diff: 1 != 0",
+            "Right contains one more item: 0",
+        ]
+
     def test_range_huge_comparison_is_fast(self, pytester: Pytester) -> None:
         pytester.makepyfile(
             """
