@@ -112,6 +112,10 @@ class _Skip:
     during collection by using the ``allow_module_level`` flag.  This function can
     be called in doctests as well.
 
+    When called during teardown, the skip is recorded separately from the test's
+    ``call`` phase outcome (so a test that already passed during ``call`` will
+    be reported as both passed and skipped).
+
     :param reason:
         The message to show the user as reason for the skip.
 

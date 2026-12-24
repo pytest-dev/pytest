@@ -1,0 +1,1 @@
+Documented in :func:`pytest.skip` that calling it during teardown records a separate ``SKIPPED`` outcome from the test's ``call`` phase outcome.
