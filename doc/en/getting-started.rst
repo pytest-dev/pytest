@@ -27,6 +27,22 @@ of your operating system (see :ref:`install-package-with-pip`).
         source .venv/bin/activate   # on Windows: .venv\Scripts\activate
         pip install -U pytest
 
+    On Windows, use PowerShell and run instead:
+
+    .. code-block:: powershell
+
+        python -m venv .venv
+        .venv\Scripts\Activate.ps1
+        pip install -U pytest
+
+    If PowerShell reports that running scripts is disabled, allow local
+    scripts for your user first, then activate again
+    (see the :mod:`venv` documentation for details):
+
+    .. code-block:: powershell
+
+        Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+
 .. tab:: uv
 
     `uv <https://docs.astral.sh/uv/>`__ creates and manages the virtual
@@ -56,7 +72,7 @@ of your operating system (see :ref:`install-package-with-pip`).
 .. code-block:: bash
 
     $ pytest --version
-    pytest 9.1.1
+    pytest 9.2.0
 
 See :ref:`install-package-with-pip` for how to install the project you are
 testing into the same environment.

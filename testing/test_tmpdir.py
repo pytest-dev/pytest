@@ -2,13 +2,17 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import suppress
 import dataclasses
+import itertools
 import os
 from pathlib import Path
 import shutil
 import stat
 import sys
+from typing import Any
 from typing import cast
+import uuid
 import warnings
 
 from _pytest import pathlib
@@ -17,6 +21,7 @@ from _pytest.monkeypatch import MonkeyPatch
 from _pytest.pathlib import _chmod_rwx
 from _pytest.pathlib import cleanup_numbered_dir
 from _pytest.pathlib import create_cleanup_lock
+from _pytest.pathlib import get_lock_path
 from _pytest.pathlib import make_numbered_dir
 from _pytest.pathlib import maybe_delete_a_numbered_dir
 from _pytest.pathlib import on_rm_rf_error
@@ -232,6 +237,33 @@ class TestConfigTmpPath:
             # Check the base dir itself is gone without depending on test results
             assert base_dir == []
 
+    def test_retention_count_toml_string_deprecated(self, pytester: Pytester) -> None:
+        pytester.maketoml('[pytest]\ntmp_path_retention_count = "2"\n')
+        pytester.makepyfile(
+            """
+            def test_1(tmp_path_factory):
+                assert tmp_path_factory._retention_count == 2
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=1, warnings=1)
+        result.stdout.fnmatch_lines(
+            ["*PytestRemovedIn10Warning: tmp_path_retention_count = '2' in TOML*"]
+        )
+
+    def test_retention_count_invalid(self, pytester: Pytester) -> None:
+        """An invalid count is a usage error, not an internal error."""
+        pytester.makeini("[pytest]\ntmp_path_retention_count = abc\n")
+        pytester.makepyfile("def test(): pass")
+
+        result = pytester.runpytest()
+
+        assert result.ret == pytest.ExitCode.USAGE_ERROR
+        result.stderr.fnmatch_lines(
+            ["*config option 'tmp_path_retention_count' expects an int, got 'abc'"]
+        )
+        result.stdout.no_fnmatch_line("*INTERNALERROR*")
+
     @pytest.mark.parametrize("policy", ['"failed"', '"all"'])
     @pytest.mark.parametrize("count", [0, 1, 3])
     def test_retention_count(self, pytester: Pytester, policy, count) -> None:
@@ -328,6 +360,71 @@ class TestConfigTmpPath:
             base_dir = filter(lambda x: not x.is_symlink(), child.iterdir())
             # Check the base dir itself is gone
             assert len(list(base_dir)) == 0
+
+    def test_policy_failed_removes_read_only_tmp_path(self, pytester: Pytester) -> None:
+        """A passed test's tmp_path is removed even if it has a read-only file,
+        which blocks removal on Windows, in a read-only directory, which blocks
+        it elsewhere."""
+        pytester.makepyfile(
+            """
+            def test_pass(tmp_path):
+                subdir = tmp_path / "subdir"
+                subdir.mkdir()
+                subdir.joinpath("file.txt").touch(mode=0o400)
+                subdir.chmod(0o500)
+
+            # Keeps the base directory from being removed after the session.
+            def test_fail(tmp_path):
+                assert 0
+            """
+        )
+        pytester.makeini("[pytest]\ntmp_path_retention_policy = failed")
+
+        pytester.inline_run().assertoutcome(passed=1, failed=1)
+
+        remaining = {p.name for p in pytester._test_tmproot.glob("*/pytest-0/test_*0")}
+        assert remaining == {"test_fail0"}
+
+    def test_policy_failed_removes_read_only_basetemp(self, pytester: Pytester) -> None:
+        """Same as above, for the base directory when all tests passed."""
+        pytester.makepyfile(
+            """
+            def test_pass(tmp_path_factory):
+                subdir = tmp_path_factory.mktemp("subdir")
+                subdir.joinpath("file.txt").touch(mode=0o400)
+                subdir.chmod(0o500)
+            """
+        )
+        pytester.makeini("[pytest]\ntmp_path_retention_policy = failed")
+
+        pytester.inline_run().assertoutcome(passed=1)
+
+        assert not list(pytester._test_tmproot.glob("*/pytest-0"))
+
+    def test_policy_failed_ignores_file_that_cannot_be_removed(
+        self, pytester: Pytester
+    ) -> None:
+        """An open file, which Windows does not remove, neither fails the run nor
+        keeps the other files from being removed."""
+        pytester.makepyfile(
+            """
+            def test_pass(tmp_path, request):
+                # Closed after the base directory was cleaned up.
+                file = open(tmp_path / "a_open.txt", "w", encoding="utf-8")
+                request.config.add_cleanup(file.close)
+                read_only = tmp_path / "b_read_only.txt"
+                read_only.touch()
+                read_only.chmod(0o400)
+            """
+        )
+        pytester.makeini("[pytest]\ntmp_path_retention_policy = failed")
+
+        reprec = pytester.inline_run("-Werror")
+
+        reprec.assertoutcome(passed=1)
+        assert reprec.ret == 0
+        remaining = [p.name for p in pytester._test_tmproot.glob("*/pytest-0/*/*.txt")]
+        assert remaining == (["a_open.txt"] if sys.platform == "win32" else [])
 
     # issue #10502
     def test_policy_failed_removes_dir_when_skipped_from_fixture(
@@ -622,11 +719,221 @@ class TestNumberedDir:
         attempt_symlink_to(the_symlink, tmp_path / (self.PREFIX + "5"))
         self._do_cleanup(tmp_path)
 
+    def test_cleanup_dead_symlink_removed_concurrently(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
+        the_symlink = tmp_path / (self.PREFIX + "current")
+        attempt_symlink_to(the_symlink, tmp_path / (self.PREFIX + "5"))
+        resolve = Path.resolve
+
+        def resolve_after_concurrent_unlink(path: Path, strict: bool = False) -> Path:
+            assert path == the_symlink
+            path.unlink()  # another session removes the dead symlink first
+            return resolve(path, strict)
+
+        monkeypatch.setattr(Path, "resolve", resolve_after_concurrent_unlink)
+        pathlib.cleanup_dead_symlinks(tmp_path)
+        assert not the_symlink.is_symlink()
+
+    def test_cleanup_keeps_symlink_that_cannot_be_resolved(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
+        the_symlink = tmp_path / (self.PREFIX + "current")
+        attempt_symlink_to(the_symlink, tmp_path / (self.PREFIX + "5"))
+        monkeypatch.setattr(Path, "resolve", _raise_oserror)
+        pathlib.cleanup_dead_symlinks(tmp_path)
+        assert the_symlink.is_symlink()
+
     def test_removal_accepts_lock(self, tmp_path):
         dir = make_numbered_dir(root=tmp_path, prefix=self.PREFIX)
         create_cleanup_lock(dir)
         maybe_delete_a_numbered_dir(dir)
         assert dir.is_dir()
+
+    def _make_dir_with_file(self, path: Path) -> Path:
+        path.joinpath("sub").mkdir(parents=True)
+        path.joinpath("sub", "file").write_bytes(b"x")
+        return path
+
+    def _cleanup(
+        self, root: Path, consider_lock_dead_if_created_before: float = 0
+    ) -> None:
+        cleanup_numbered_dir(
+            root=root,
+            prefix=self.PREFIX,
+            keep=3,
+            consider_lock_dead_if_created_before=consider_lock_dead_if_created_before,
+        )
+
+    def _pin_names(self, monkeypatch: MonkeyPatch) -> None:
+        """Rename directories to garbage-0, garbage-1 and so on instead of to
+        random names, so that the cleanup is the same on every run."""
+        numbers = itertools.count()
+        monkeypatch.setattr(uuid, "uuid4", lambda: next(numbers))
+
+    def test_cleanup_garbage_race_with_removal(
+        self,
+        tmp_path: Path,
+        monkeypatch: MonkeyPatch,
+        recwarn: pytest.WarningsRecorder,
+    ) -> None:
+        """A cleanup must not make another cleanup of the same root fail.
+
+        rm_rf removes a garbage directory's lock long before its last rmdir, so
+        another process cleaning up the same root can find the directory
+        unlocked in between. If that process writes into the directory before
+        renaming it, the last rmdir fails with "Directory not empty" and rm_rf
+        warns.
+
+        The overlap is replayed in one process, in a fixed order: the other
+        cleanup runs just before the last rmdir, and the last rmdir is made
+        when the other cleanup renames the directory.
+        """
+        for i in range(4):
+            self._make_dir_with_file(tmp_path / f"{self.PREFIX}{i}")
+        self._pin_names(monkeypatch)
+        real_rmdir = os.rmdir
+        real_rename = Path.rename
+        held: list[Path] = []
+        outcome: list[OSError | None] = []
+        other_running: list[None] = []
+
+        def rmdir(path: str, *, dir_fd: int | None = None) -> None:
+            if (
+                dir_fd is None
+                and os.path.basename(path).startswith("garbage-")
+                and not held
+            ):
+                held.append(Path(path))
+                other_running.append(None)
+                self._cleanup(tmp_path)  # The other process.
+                other_running.pop()
+                # The held rmdir was made at the other cleanup's rename, and
+                # its outcome is checked below.
+                return
+            real_rmdir(path, dir_fd=dir_fd)
+
+        def rename(path: Path, target: Path) -> Path:
+            if other_running and not outcome and path.name == held[0].name:
+                outcome.append(_raised(real_rmdir, path))
+            return real_rename(path, target)
+
+        monkeypatch.setattr(os, "rmdir", rmdir)
+        monkeypatch.setattr(Path, "rename", rename)
+        self._cleanup(tmp_path)
+
+        assert [p.name for p in held] == ["garbage-0"]
+        assert outcome == [None]
+        assert not recwarn.list
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["fun-1", "fun-2", "fun-3"]
+
+    def test_cleanup_removes_garbage(
+        self,
+        tmp_path: Path,
+        monkeypatch: MonkeyPatch,
+        recwarn: pytest.WarningsRecorder,
+    ) -> None:
+        """An unlocked garbage directory is taken over by renaming it, with
+        nothing written into it first, and removed."""
+        for i in range(3):
+            self._make_dir_with_file(tmp_path / f"{self.PREFIX}{i}")
+        self._make_dir_with_file(tmp_path / "garbage-a")
+        self._pin_names(monkeypatch)
+        real_rename = Path.rename
+        renamed: list[tuple[str, str, list[str]]] = []
+
+        def rename(path: Path, target: Path) -> Path:
+            contents = sorted(p.name for p in path.iterdir())
+            renamed.append((path.name, target.name, contents))
+            return real_rename(path, target)
+
+        monkeypatch.setattr(Path, "rename", rename)
+        self._cleanup(tmp_path)
+
+        assert renamed == [("garbage-a", "garbage-0", ["sub"])]
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["fun-0", "fun-1", "fun-2"]
+        assert not recwarn.list
+
+    def test_cleanup_garbage_locked(
+        self,
+        tmp_path: Path,
+        monkeypatch: MonkeyPatch,
+        recwarn: pytest.WarningsRecorder,
+    ) -> None:
+        """A garbage directory is left alone until its lock is dead."""
+        garbage = self._make_dir_with_file(tmp_path / "garbage-a")
+        lock = get_lock_path(garbage)
+        lock.touch()
+        os.utime(lock, (1000, 1000))
+        self._pin_names(monkeypatch)
+
+        self._cleanup(tmp_path, consider_lock_dead_if_created_before=1000)
+        assert sorted(p.name for p in garbage.iterdir()) == [".lock", "sub"]
+
+        self._cleanup(tmp_path, consider_lock_dead_if_created_before=1001)
+        assert list(tmp_path.iterdir()) == []
+        assert not recwarn.list
+
+    def test_cleanup_lock_held_while_emptying(
+        self,
+        tmp_path: Path,
+        monkeypatch: MonkeyPatch,
+        recwarn: pytest.WarningsRecorder,
+    ) -> None:
+        """A numbered directory keeps its lock until everything else in it is
+        removed, so that no other process can lock it in the meantime (#15435).
+
+        A process that looked the directory up before it was renamed creates
+        its lock in the renamed directory. The test creates that lock there
+        while the directory is being emptied.
+        """
+        d = tmp_path / f"{self.PREFIX}0"
+        d.mkdir()
+        d.joinpath("file").write_bytes(b"x")
+        self._pin_names(monkeypatch)
+        garbage = tmp_path / "garbage-0"
+        real_unlink = os.unlink
+        outcomes: list[OSError | None] = []
+
+        def unlink(path: str, *, dir_fd: int | None = None) -> None:
+            if os.path.basename(path) == "file":
+                outcomes.append(_raised(create_cleanup_lock, garbage))
+            real_unlink(path, dir_fd=dir_fd)
+
+        monkeypatch.setattr(os, "unlink", unlink)
+        maybe_delete_a_numbered_dir(d)
+
+        assert [str(e) for e in outcomes] == [f"cannot create lockfile in {garbage}"]
+        assert list(tmp_path.iterdir()) == []
+        assert not recwarn.list
+
+    def test_removal_failure_drops_lock(
+        self,
+        tmp_path: Path,
+        monkeypatch: MonkeyPatch,
+        recwarn: pytest.WarningsRecorder,
+    ) -> None:
+        """If removing the renamed directory raises, its lock is still
+        removed, so that a later cleanup can take the directory."""
+        d = self._make_dir_with_file(tmp_path / f"{self.PREFIX}0")
+        self._pin_names(monkeypatch)
+        monkeypatch.setattr(pathlib, "_rm_rf_lock_last", _raise_oserror)
+
+        maybe_delete_a_numbered_dir(d)
+
+        garbage = tmp_path / "garbage-0"
+        assert [p.name for p in tmp_path.iterdir()] == ["garbage-0"]
+        assert [p.name for p in garbage.iterdir()] == ["sub"]
+        assert not recwarn.list
+
+
+def _raised(func: Callable[..., object], *args: object) -> OSError | None:
+    """Call ``func`` and return the OSError it raises, or None if it returns."""
+    try:
+        func(*args)
+    except OSError as e:
+        return e
+    return None
 
 
 def _raise_oserror(*args: object, **kwargs: object) -> None:
@@ -695,6 +1002,22 @@ class TestRmRf:
         rm_rf(tmp_path / "foo")
 
         assert not (tmp_path / "foo").exists()
+
+    def test_rm_rf_does_not_follow_link(self, tmp_path: Path) -> None:
+        target = tmp_path / "target"
+        target.mkdir()
+        (target / "foo.txt").touch()
+        link = tmp_path / "link"
+        if sys.platform == "win32":
+            import _winapi
+
+            _winapi.CreateJunction(str(target), str(link))
+        else:
+            link.symlink_to(target)
+
+        rm_rf(link, ignore_errors=True)
+
+        assert (target / "foo.txt").is_file()
 
     def test_on_rm_rf_error(self, tmp_path: Path) -> None:
         adir = tmp_path / "dir"
@@ -862,6 +1185,126 @@ class TestRmRf:
         exc_info = PermissionError()
         on_rm_rf_error(os.unlink, str(fn), exc_info, start_path=tmp_path)
         assert not fn.exists()
+
+    @pytest.mark.skipif(not hasattr(os, "getuid"), reason="unix permissions")
+    def test_rm_rf_empty_dir_under_read_only_parent(self, tmp_path: Path) -> None:
+        root = tmp_path / "root"
+        parent = root / "parent"
+        empty = parent / "empty"
+        empty.mkdir(parents=True)
+        parent.chmod(0o500)
+
+        try:
+            rm_rf(root)
+        finally:
+            with suppress(FileNotFoundError):
+                parent.chmod(0o700)
+        assert not root.exists()
+
+    def test_on_rm_rf_error_chmods_empty_dir_parents(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
+        parent = tmp_path / "parent"
+        empty = parent / "empty"
+        empty.mkdir(parents=True)
+        chmod_paths: list[str] = []
+
+        def record_chmod(path: str) -> bool:
+            chmod_paths.append(path)
+            return _chmod_rwx(path)
+
+        monkeypatch.setattr(pathlib, "_chmod_rwx", record_chmod)
+        assert on_rm_rf_error(
+            os.rmdir, str(empty), PermissionError(), start_path=tmp_path
+        )
+        assert str(parent) in chmod_paths
+        assert not empty.exists()
+
+    def test_on_rm_rf_error_does_not_chmod_above_start_path(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
+        """Nothing above start_path is changed if removing start_path itself fails."""
+        root = tmp_path / "root"
+        root.mkdir()
+        chmod_paths: list[str] = []
+        monkeypatch.setattr(pathlib, "_chmod_rwx", chmod_paths.append)
+
+        assert on_rm_rf_error(os.rmdir, str(root), PermissionError(), start_path=root)
+
+        assert chmod_paths == [str(root)]
+        assert not root.exists()
+
+    @pytest.mark.skipif(not hasattr(os, "getuid"), reason="unix permissions")
+    def test_rm_rf_inaccessible_dir_under_read_only_root(self, tmp_path: Path) -> None:
+        """The nested rm_rf call can still make the original path writable."""
+        root = tmp_path / "root"
+        adir = root / "dir"
+        adir.mkdir(parents=True)
+        (adir / "foo.txt").touch()
+        adir.chmod(0)
+        root.chmod(0o500)
+
+        try:
+            rm_rf(root)
+        finally:
+            with suppress(FileNotFoundError):
+                root.chmod(0o700)
+        assert not root.exists()
+
+    def test_on_rm_rf_error_ignore_errors(self, tmp_path: Path) -> None:
+        """What cannot be removed is skipped without an error or a warning."""
+        adir = tmp_path / "dir"
+        adir.mkdir()
+        (adir / "foo.txt").touch()
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            for func, exc in (
+                (os.unlink, RuntimeError()),
+                (None, PermissionError()),
+                # Fails again, because the directory is not empty.
+                (os.rmdir, PermissionError()),
+            ):
+                assert not on_rm_rf_error(
+                    func, str(adir), exc, start_path=tmp_path, ignore_errors=True
+                )
+        assert adir.is_dir()
+
+        # Without the flag, the error of the second attempt is raised.
+        with pytest.raises(OSError):
+            on_rm_rf_error(os.rmdir, str(adir), PermissionError(), start_path=tmp_path)
+
+    def test_on_rm_rf_error_ignore_errors_in_inaccessible_directory(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
+        """A file that cannot be removed does not keep the other files of a
+        directory that had to be made accessible first."""
+        adir = tmp_path / "dir"
+        adir.mkdir()
+        for name in ("a.txt", "b.txt", "c.txt"):
+            (adir / name).touch()
+        self.chmod_r(adir)
+        stuck: list[str] = []
+        unlink = os.unlink
+
+        def unlink_all_but_first(path: str, **kwargs: Any) -> None:
+            name = os.path.basename(path)
+            if not stuck:
+                stuck.append(name)
+            if name in stuck:
+                raise PermissionError(path)
+            unlink(path, **kwargs)
+
+        monkeypatch.setattr(os, "unlink", unlink_all_but_first)
+        on_rm_rf_error(
+            os.scandir,
+            str(adir),
+            PermissionError(),
+            start_path=tmp_path,
+            ignore_errors=True,
+        )
+
+        assert [p.name for p in adir.iterdir()] == stuck
 
 
 def attempt_symlink_to(path, to_path):

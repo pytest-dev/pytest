@@ -131,6 +131,218 @@ def test_capturing_bytes_in_utf8_encoding(pytester: Pytester, method: str) -> No
     result.stdout.fnmatch_lines(["*1 passed*"])
 
 
+@pytest.mark.parametrize(
+    ("method", "capture_fixture"),
+    [
+        ("sys", "capsys"),
+        ("fd", "capfd"),
+        ("tee-sys", "capteesys"),
+    ],
+)
+def test_capture_uses_replaced_stream_codec(
+    pytester: Pytester, monkeypatch: MonkeyPatch, method: str, capture_fixture: str
+) -> None:
+    """Bytes written using .encoding round-trip through readouterr()."""
+    pytester.makepyfile(
+        f"""\
+        import sys
+
+        def test_encoding({capture_fixture}):
+            text = "b\\u00f6y\\n"
+            assert sys.stdout.encoding == sys.__stdout__.encoding
+            assert sys.stdout.errors == sys.__stdout__.errors
+            assert sys.stderr.encoding == sys.__stderr__.encoding
+            assert sys.stderr.errors == sys.__stderr__.errors
+            for stream in (sys.stdout, sys.stderr):
+                stream.buffer.write(text.encode(stream.encoding))
+                stream.flush()
+            out, err = {capture_fixture}.readouterr()
+            assert out == text
+            assert err == text
+        """
+    )
+    monkeypatch.setenv("PYTHONIOENCODING", "latin-1")
+    result = pytester.runpytest_subprocess(f"--capture={method}")
+    result.stdout.fnmatch_lines(["*1 passed*"])
+
+
+@pytest.mark.parametrize("method", ["sys", "fd", "tee-sys"])
+def test_capture_uses_replaced_stream_errors(
+    pytester: Pytester, monkeypatch: MonkeyPatch, method: str
+) -> None:
+    """Text the replaced stream cannot encode fails the same way."""
+    pytester.makepyfile(
+        """\
+        import pytest
+        import sys
+
+        def test_encoding():
+            with pytest.raises(UnicodeEncodeError):
+                sys.stdout.write("\\u65e5\\u672c\\u8a9e")
+        """
+    )
+    monkeypatch.setenv("PYTHONIOENCODING", "latin-1")
+    result = pytester.runpytest_subprocess(f"--capture={method}")
+    result.stdout.fnmatch_lines(["*1 passed*"])
+
+
+@pytest.mark.parametrize(
+    ("method", "capture_fixture"),
+    [
+        ("sys", "capsys"),
+        ("fd", "capfd"),
+        ("tee-sys", "capteesys"),
+    ],
+)
+def test_capture_stderr_uses_replaced_stream_errors(
+    pytester: Pytester, monkeypatch: MonkeyPatch, method: str, capture_fixture: str
+) -> None:
+    """Stderr keeps its ``backslashreplace`` handler for unencodable text."""
+    pytester.makepyfile(
+        f"""\
+        import sys
+
+        def test_encoding({capture_fixture}):
+            assert sys.stderr.errors == "backslashreplace"
+            sys.stderr.write("\\u65e5")
+            out, err = {capture_fixture}.readouterr()
+            assert out == ""
+            assert err == "\\\\u65e5"
+        """
+    )
+    monkeypatch.setenv("PYTHONIOENCODING", "latin-1")
+    result = pytester.runpytest_subprocess(f"--capture={method}")
+    result.assert_outcomes(passed=1)
+
+
+@pytest.mark.parametrize(
+    ("method", "capture_fixture"),
+    [
+        ("sys", "capsysbinary"),
+        ("fd", "capfdbinary"),
+    ],
+)
+def test_capture_binary_uses_replaced_stream_codec(
+    pytester: Pytester, monkeypatch: MonkeyPatch, method: str, capture_fixture: str
+) -> None:
+    """Text writes use the replaced stream's encoding and error handler during binary capture."""
+    pytester.makepyfile(
+        f"""\
+        def test_encoding({capture_fixture}):
+            print("b\\u00f6y")
+            out, err = {capture_fixture}.readouterr()
+            assert out == "b\\u00f6y\\n".encode("latin-1")
+            assert err == b""
+        """
+    )
+    monkeypatch.setenv("PYTHONIOENCODING", "latin-1")
+    result = pytester.runpytest_subprocess(f"--capture={method}")
+    result.stdout.fnmatch_lines(["*1 passed*"])
+
+
+@pytest.mark.parametrize(
+    ("method", "capture_fixture"),
+    [
+        ("sys", "capsys"),
+        ("fd", "capfd"),
+    ],
+)
+def test_capture_flushes_undecodable_bytes(
+    pytester: Pytester, monkeypatch: MonkeyPatch, method: str, capture_fixture: str
+) -> None:
+    """Raw bytes that decode with replacement do not break capture teardown."""
+    pytester.makepyfile(
+        f"""\
+        import sys
+
+        def test_encoding({capture_fixture}):
+            sys.stdout.buffer.write(b"\\xff")
+            sys.stdout.flush()
+        """
+    )
+    monkeypatch.setenv("PYTHONIOENCODING", "ascii")
+    result = pytester.runpytest_subprocess(f"--capture={method}")
+    result.assert_outcomes(passed=1)
+
+
+@pytest.mark.parametrize(
+    ("method", "capture_fixture"),
+    [
+        ("sys", "capsys"),
+        ("fd", "capfd"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("encoding", "errors", "data", "expected"),
+    [
+        ("utf-8", "surrogateescape", b"\xff", "\udcff"),
+        ("utf-8", "surrogatepass", b"\xed\xa0\x80", "\ud800"),
+        ("utf-8", "surrogatepass", b"\xff", "\ufffd"),
+        ("utf-8", "surrogatepass", b"\xe3\xff\x81\x82", "\ufffd\ufffd\ufffd\ufffd"),
+    ],
+)
+def test_capture_decodes_surrogate_bytes(
+    pytester: Pytester,
+    monkeypatch: MonkeyPatch,
+    method: str,
+    capture_fixture: str,
+    encoding: str,
+    errors: str,
+    data: bytes,
+    expected: str,
+) -> None:
+    """Surrogate handlers are tried first; only undecodable bytes are replaced."""
+    pytester.makepyfile(
+        f"""\
+        import sys
+
+        def test_encoding({capture_fixture}):
+            sys.stdout.buffer.write({data!r})
+            sys.stdout.flush()
+            out, err = {capture_fixture}.readouterr()
+            assert out == {expected!r}
+            assert err == ""
+        """
+    )
+    monkeypatch.setenv("PYTHONIOENCODING", f"{encoding}:{errors}")
+    result = pytester.runpytest_subprocess(f"--capture={method}")
+    result.assert_outcomes(passed=1)
+
+
+@pytest.mark.parametrize(
+    ("encoding", "errors", "data", "expected"),
+    [
+        ("utf-8", "surrogatepass", b"\xe3\x81", "\ufffd"),
+        ("utf-16-le", "surrogateescape", b"\x00", "\ufffd"),
+    ],
+)
+def test_decode_capture_replaces_undecodable_tail(
+    encoding: str, errors: str, data: bytes, expected: str
+) -> None:
+    assert capture._decode_capture(data, encoding, errors) == expected
+
+
+def test_decode_capture_surrogatepass_codec_error_falls_back_to_replace() -> None:
+    data = b"\x83[\xa0R\xcdmJ\xc1\xeb"
+    assert capture._decode_capture(data, "utf-16", "surrogatepass") == data.decode(
+        "utf-16", "replace"
+    )
+
+
+def test_capture_wrappers_use_configured_codec() -> None:
+    with capture.CaptureIO() as stream:
+        assert (stream.encoding, stream.errors) == ("UTF-8", "strict")
+    with capture.CaptureIO(encoding="latin-1", errors="strict") as stream:
+        assert (stream.encoding, stream.errors) == ("latin-1", "strict")
+        stream.write("b\u00f6y")
+        stream.buffer.write(b" na\xefve")
+        assert stream.getvalue() == "b\u00f6y na\xefve"
+    with capture.EncodedFile(
+        io.BytesIO(), encoding="latin-1", errors="strict"
+    ) as stream:
+        assert (stream.encoding, stream.errors) == ("latin-1", "strict")
+
+
 def test_collect_capturing(pytester: Pytester) -> None:
     p = pytester.makepyfile(
         """
@@ -266,6 +478,245 @@ class TestPerTestCapturing:
                 "*1 error*",
             ]
         )
+
+    def test_parametrized_fixture_finalizer_captured_by_own_test(
+        self, pytester: Pytester
+    ) -> None:
+        """Finalizer output of a parametrized scoped fixture belongs to the
+        test using that fixture parameter."""
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture(scope="module", params=["A", "B", "C"])
+            def ola(request):
+                param = request.param
+                print(f"{param} setup")
+                request.addfinalizer(lambda: print(f"{param} finalizer"))
+                return param
+
+            def test_me(ola):
+                print(f"{ola} test")
+            """
+        )
+        rec = pytester.inline_run()
+        rec.assertoutcome(passed=3)
+        teardown_outputs = {
+            rep.nodeid.rpartition("::")[2]: rep.capstdout
+            for rep in rec.getreports("pytest_runtest_logreport")
+            if rep.when == "teardown"
+        }
+        assert teardown_outputs == {
+            "test_me[A]": "A setup\nA test\nA finalizer\n",
+            "test_me[B]": "B setup\nB test\nB finalizer\n",
+            "test_me[C]": "C setup\nC test\nC finalizer\n",
+        }
+
+    def test_parametrized_fixture_finalizer_output_with_skipped_next_user(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture(scope="module", params=["A", "B"])
+            def x(request):
+                yield request.param
+                print("FINAL x", request.param)
+
+            def test_1(x): pass
+
+            @pytest.mark.skip
+            def test_2(x): pass
+            """
+        )
+        items, _ = pytester.inline_genitems()
+        assert len(items) == 4
+        rec = pytester.inline_run()
+        rec.assertoutcome(passed=2, skipped=2)
+        params = {
+            item.nodeid: item.callspec.params
+            for item in items
+            if hasattr(item, "callspec")
+        }
+        finalizer_outputs: list[tuple[str, str]] = []
+        for rep in rec.getreports("pytest_runtest_logreport"):
+            if rep.capstdout:
+                assert rep.when == "teardown", rep.nodeid
+            for name, value in re.findall(r"FINAL (\w) (\w)", rep.capstdout):
+                assert params[rep.nodeid].get(name) == value, rep.nodeid
+                finalizer_outputs.append((name, value))
+        assert sorted(finalizer_outputs) == [("x", "A"), ("x", "B")]
+
+    def test_parametrized_fixture_finalizer_keeps_indirect_user_alive(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(
+            """
+            import pytest
+
+            class Res:
+                alive = True
+
+            @pytest.fixture(scope="module")
+            def x(request):
+                r = Res()
+                yield r
+                r.alive = False
+
+            @pytest.fixture(scope="module")
+            def mod(request):
+                return request.getfixturevalue("x")
+
+            @pytest.mark.parametrize("x", ["A"], indirect=True)
+            def test_a(x, mod): assert mod.alive
+
+            def test_b(mod): assert mod.alive
+
+            @pytest.mark.parametrize("x", ["B"], indirect=True)
+            def test_c(x): assert x.alive
+            """
+        )
+        rec = pytester.inline_run()
+        rec.assertoutcome(passed=3)
+
+    def test_parametrized_fixture_finalizer_with_indirect_param_and_setup_error(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture(scope="module")
+            def ola(request):
+                param = getattr(request, "param", "default")
+                request.addfinalizer(lambda: print("FINAL", param))
+                if param == "A":
+                    raise RuntimeError("setup failed")
+                return param
+
+            @pytest.mark.parametrize("ola", ["A"], indirect=True)
+            def test_first(ola): pass
+
+            def test_second(ola): pass
+            """
+        )
+        rec = pytester.inline_run()
+        rec.assertoutcome(passed=1, failed=1)
+        teardown = {
+            rep.nodeid.rpartition("::")[2]: rep.capstdout
+            for rep in rec.getreports("pytest_runtest_logreport")
+            if rep.when == "teardown"
+        }
+        assert teardown == {
+            "test_first[A]": "FINAL A\n",
+            "test_second": "FINAL default\n",
+        }
+
+    def test_parametrized_fixture_finalizer_errors_do_not_hide_teardown(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture(scope="module")
+            def x(request):
+                yield
+                print("FINAL x", request.param)
+                raise ValueError(f"x {request.param}")
+
+            @pytest.fixture(scope="module")
+            def y(request):
+                yield
+                print("FINAL y", request.param)
+                raise ValueError(f"y {request.param}")
+
+            @pytest.fixture
+            def z(x, y):
+                yield
+                raise ValueError("z boom")
+
+            @pytest.mark.parametrize("x,y", [(1, 1), (2, 2)], indirect=True)
+            def test_me(z): pass
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=2, errors=2)
+        stdout = result.stdout.str()
+        for text in ["z boom", "x 1", "y 1", "x 2", "y 2"]:
+            assert text in stdout
+
+    def test_parametrized_fixture_finalizer_single_error(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture(scope="module", params=["A", "B"])
+            def ola(request):
+                yield
+                if request.param == "A":
+                    raise RuntimeError("failure A")
+
+            def test_me(ola): pass
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=2, errors=1)
+        assert "failure A" in result.stdout.str()
+
+    def test_parametrized_fixture_finalizer_error_does_not_swallow_exit(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture(scope="module", params=["A", "B"])
+            def ola(request):
+                yield
+                if request.param == "A":
+                    raise RuntimeError("boom")
+
+            @pytest.fixture
+            def stop(ola):
+                yield
+                pytest.exit("stop now", returncode=7)
+
+            def test_me(ola, stop): pass
+            """
+        )
+        result = pytester.runpytest_subprocess()
+        result.stdout.fnmatch_lines(["*Exit: stop now*"])
+        result.stdout.no_fnmatch_line("*test_me?B?*")
+
+    def test_parametrized_fixture_finalizer_exit_wins_over_teardown_error(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture(scope="module", params=["A", "B"])
+            def ola(request):
+                yield
+                if request.param == "A":
+                    pytest.exit("stop now", returncode=7)
+
+            @pytest.fixture
+            def boom():
+                yield
+                raise RuntimeError("boom")
+
+            def test_me(ola, boom): pass
+            """
+        )
+        result = pytester.runpytest()
+        assert result.ret == 7
+        result.stdout.fnmatch_lines(["*Exit: stop now*"])
+        result.stdout.no_fnmatch_line("*test_me?B?*")
 
     def test_capturing_outerr(self, pytester: Pytester) -> None:
         p1 = pytester.makepyfile(
@@ -1093,6 +1544,139 @@ class TestFDCapture:
             stmp = stmp_file.read()
             assert stmp == data2
 
+    @pytest.mark.parametrize("encoding", ["utf-8-sig", "utf-16", "utf-32"])
+    def test_writeorg_does_not_repeat_stream_bom(
+        self, pytester: Pytester, monkeypatch: MonkeyPatch, encoding: str
+    ) -> None:
+        monkeypatch.setenv("PYTHONIOENCODING", encoding)
+        script = pytester.makepyfile(
+            """
+            import os
+            import pathlib
+            import sys
+
+            from _pytest.capture import FDCapture
+
+            out = pathlib.Path(__file__).with_name("out.bin")
+            fd = os.open(str(out), os.O_WRONLY | os.O_CREAT | os.O_TRUNC)
+            os.dup2(fd, 1)
+            os.close(fd)
+
+            sys.stdout.write("before|")
+            sys.stdout.flush()
+
+            cap = FDCapture(1)
+            cap.start()
+            sys.stdout.write("captured|")
+            sys.stdout.flush()
+            cap.writeorg(cap.snap())
+            cap.done()
+
+            sys.stdout.write("after|")
+            sys.stdout.flush()
+            """
+        )
+        result = pytester.runpython(script)
+        assert result.ret == 0, result.stderr.str()
+        endian = "le" if sys.byteorder == "little" else "be"
+        bomless = "utf-8" if encoding == "utf-8-sig" else f"{encoding}-{endian}"
+        expected = "\ufeffbefore|captured|after|".encode(bomless)
+        assert (pytester.path / "out.bin").read_bytes() == expected
+
+    def test_writeorg_replaces_unencodable_text(self, pytester: Pytester) -> None:
+        script = pytester.makepyfile(
+            r"""
+            import os
+            import pathlib
+            import sys
+            from io import BytesIO, TextIOWrapper
+
+            from _pytest.capture import FDCapture
+
+            out = pathlib.Path(__file__).with_name("out.bin")
+            fd = os.open(str(out), os.O_WRONLY | os.O_CREAT | os.O_TRUNC)
+            os.dup2(fd, 1)
+            os.close(fd)
+
+            sys.stdout = TextIOWrapper(BytesIO(), encoding="ascii", errors="strict")
+
+            cap = FDCapture(1)
+            cap.start()
+            cap.writeorg("\u00e9")
+            cap.done()
+            """
+        )
+        result = pytester.runpython(script)
+        assert result.ret == 0, result.stderr.str()
+        assert (pytester.path / "out.bin").read_bytes() == b"\\xe9"
+
+    def test_writeorg_while_suspended(
+        self, pytester: Pytester, monkeypatch: MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("PYTHONIOENCODING", "utf-8-sig")
+        script = pytester.makepyfile(
+            """
+            import os
+            import pathlib
+            import sys
+
+            from _pytest.capture import FDCapture
+
+            out = pathlib.Path(__file__).with_name("out.bin")
+            fd = os.open(str(out), os.O_WRONLY | os.O_CREAT | os.O_TRUNC)
+            os.dup2(fd, 1)
+            os.close(fd)
+
+            sys.stdout.write("before|")
+            sys.stdout.flush()
+
+            cap = FDCapture(1)
+            cap.start()
+            cap.suspend()
+            cap.writeorg("suspended|")
+            cap.resume()
+            cap.done()
+
+            sys.stdout.write("after|")
+            sys.stdout.flush()
+            """
+        )
+        result = pytester.runpython(script)
+        assert result.ret == 0, result.stderr.str()
+        assert (pytester.path / "out.bin").read_bytes() == (
+            b"\xef\xbb\xbfbefore|suspended|after|"
+        )
+
+    def test_writeorg_preserves_literal_bom(self, pytester: Pytester) -> None:
+        script = pytester.makepyfile(
+            r"""
+            import os
+            import pathlib
+            import sys
+            from io import BytesIO, TextIOWrapper
+
+            from _pytest.capture import FDCapture
+
+            out = pathlib.Path(__file__).with_name("out.bin")
+            fd = os.open(str(out), os.O_WRONLY | os.O_CREAT | os.O_TRUNC)
+            os.dup2(fd, 1)
+            os.close(fd)
+
+            sys.stdout = TextIOWrapper(BytesIO(), encoding="utf-8-sig")
+
+            cap = FDCapture(1)
+            cap.start()
+            cap.writeorg("first|")
+            cap.writeorg("\ufeffliteral|")
+            cap.done()
+            """
+        )
+        result = pytester.runpython(script)
+        assert result.ret == 0, result.stderr.str()
+        assert (pytester.path / "out.bin").read_bytes() == (
+            b"first|\xef\xbb\xbfliteral|"
+        )
+
     def test_simple_resume_suspend(self) -> None:
         with saved_fd(1):
             cap = capture.FDCapture(1)
@@ -1137,6 +1721,28 @@ def saved_fd(fd):
     finally:
         os.dup2(new_fd, fd)
         os.close(new_fd)
+
+
+def test_write_to_stream_replaces_unencodable_text() -> None:
+    buffer = io.BytesIO()
+    stream = io.TextIOWrapper(buffer, encoding="ascii", write_through=True)
+
+    capture._write_to_stream(stream, "\u00e9")
+
+    assert buffer.getvalue() == b"\\xe9"
+
+
+@pytest.mark.parametrize(
+    ("encoding", "expected"),
+    [
+        ("utf-8-sig", "utf-8"),
+        ("utf-16", f"utf-16-{'le' if sys.byteorder == 'little' else 'be'}"),
+        ("utf-32", f"utf-32-{'le' if sys.byteorder == 'little' else 'be'}"),
+        ("latin-1", "latin-1"),
+    ],
+)
+def test_bomless_encoding(encoding: str, expected: str) -> None:
+    assert capture._bomless_encoding(encoding) == expected
 
 
 class TestStdCapture:
@@ -1186,11 +1792,15 @@ class TestStdCapture:
         assert capture_result.out == "hello"
         assert capture_result.err == "world"
 
-    def test_capturing_readouterr_unicode(self) -> None:
+    def test_capturing_readouterr_unicode(self, monkeypatch: MonkeyPatch) -> None:
+        monkeypatch.setattr(
+            sys, "stdout", io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+        )
+        text = "hx\u0105\u0107"
         with self.getcapture() as cap:
-            print("hxąć")
+            print(text)
             out, _err = cap.readouterr()
-        assert out == "hxąć\n"
+        assert out == text + "\n"
 
     def test_reset_twice_error(self) -> None:
         with self.getcapture() as cap:
@@ -1497,12 +2107,14 @@ def test_capturing_and_logging_fundamentals(pytester: Pytester, method: str) -> 
 
 
 def test_error_attribute_issue555(pytester: Pytester) -> None:
+    stdout_errors = sys.stdout.errors
+    stderr_errors = sys.stderr.errors
     pytester.makepyfile(
-        """
+        f"""
         import sys
         def test_capattr():
-            assert sys.stdout.errors == "replace"
-            assert sys.stderr.errors == "replace"
+            assert sys.stdout.errors == {stdout_errors!r}
+            assert sys.stderr.errors == {stderr_errors!r}
     """
     )
     reprec = pytester.inline_run()
