@@ -1,0 +1,1 @@
+Treat a mapping passed as ``argvalues`` for a single indirectly parametrized fixture as one parameter value instead of iterating over its keys.

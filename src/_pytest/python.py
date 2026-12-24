@@ -1498,6 +1498,26 @@ class Metafunc:
         """
         nodeid = self.definition.nodeid
 
+        # A mapping passed as argvalues for a single indirectly parametrized
+        # argument is one parameter value, not a collection of its keys.
+        # See https://github.com/pytest-dev/pytest/issues/11632.
+        parsed_argnames, force_tuple = ParameterSet._parse_parametrize_args(
+            argnames, argvalues
+        )
+        if (
+            force_tuple
+            and isinstance(argvalues, Mapping)
+            and (
+                indirect is True
+                or (
+                    isinstance(indirect, Sequence)
+                    and not isinstance(indirect, str)
+                    and parsed_argnames[0] in indirect
+                )
+            )
+        ):
+            argvalues = [argvalues]
+
         argnames, parametersets = ParameterSet._for_parametrize(
             argnames,
             argvalues,

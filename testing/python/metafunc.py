@@ -1021,6 +1021,44 @@ class TestMetafunc:
         assert metafunc._calls[0].params == dict(x="a", y="b")
         assert list(metafunc._arg2fixturedefs.keys()) == ["x", "y"]
 
+    @pytest.mark.parametrize("indirect", [True, ["x"]])
+    def test_parametrize_indirect_mapping_single_value(
+        self, indirect: bool | list[str]
+    ) -> None:
+        """A dict argvalues for a single indirect fixture is one param, not keys (#11632)."""
+
+        def func(x):
+            pass
+
+        metafunc = self.Metafunc(func)
+        param = {"foo": "bar", "hello": "world"}
+        metafunc.parametrize("x", param, indirect=indirect)
+        assert len(metafunc._calls) == 1
+        assert metafunc._calls[0].params == {"x": param}
+
+    def test_parametrize_direct_mapping_iterates_keys(self) -> None:
+        """Non-indirect parametrization keeps iterating over mapping keys."""
+
+        def func(x):
+            pass
+
+        metafunc = self.Metafunc(func)
+        metafunc.parametrize("x", {"foo": "bar", "hello": "world"})
+        assert len(metafunc._calls) == 2
+        assert [call.params["x"] for call in metafunc._calls] == ["foo", "hello"]
+
+    def test_parametrize_indirect_sequence_of_mappings(self) -> None:
+        """A sequence of mappings still produces one param per mapping."""
+
+        def func(x):
+            pass
+
+        metafunc = self.Metafunc(func)
+        params = [{"foo": "bar"}, {"hello": "world"}]
+        metafunc.parametrize("x", params, indirect=True)
+        assert len(metafunc._calls) == 2
+        assert [call.params["x"] for call in metafunc._calls] == params
+
     def test_parametrize_indirect_wrong_type(self) -> None:
         def func(x, y):
             pass
