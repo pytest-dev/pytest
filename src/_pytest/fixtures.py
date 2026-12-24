@@ -16,6 +16,7 @@ from collections.abc import Set as AbstractSet
 import dataclasses
 import functools
 import inspect
+import math
 import os
 from pathlib import Path
 import sys
@@ -117,6 +118,9 @@ _FixtureCachedResult = (
 
 
 def _cache_key_equal(left: object, right: object) -> bool:
+    # Equal float zeros can have observably different signs.
+    if type(left) is float and type(right) is float and left == right == 0:
+        return math.copysign(1, left) == math.copysign(1, right)
     try:
         return bool(left == right)
     except (ValueError, RuntimeError):
