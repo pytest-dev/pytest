@@ -175,6 +175,7 @@ html_static_path = ["_static"]
 html_css_files = [
     "pytest-custom.css",
 ]
+html_js_files = ["plugin-list.js"]
 
 html_title = "pytest documentation"
 html_short_title = f"pytest-{release}"

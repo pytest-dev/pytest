@@ -219,6 +219,7 @@ def main() -> None:
         f.write(FILE_HEAD)
         f.write(f"This list contains {len(plugins)} plugins.\n\n")
         f.write(".. only:: not latex\n\n")
+        f.write("   .. rst-class:: pytest-plugin-list\n\n")
 
         _ = wcwidth  # reference library that must exist for tabulate to work
         plugin_table = tabulate.tabulate(plugins, headers="keys", tablefmt="rst")
