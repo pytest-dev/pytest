@@ -377,3 +377,26 @@ def test_show_fixture_action_with_bytes(pytester: Pytester) -> None:
         sys.executable, "-bb", "-m", "pytest", "--setup-show", str(test_file)
     )
     assert result.ret == 0
+
+
+@pytest.mark.parametrize("ids", ["['zero']", "lambda n: {0: 'zero'}[n]"])
+def test_setup_indirect_override_ids(pytester: Pytester, mode: str, ids: str) -> None:
+    pytester.makepyfile(
+        f"""
+        import pytest
+
+        @pytest.fixture(params=[0], ids={ids})
+        def resource(request):
+            yield request.param
+
+        @pytest.mark.parametrize("resource", [1, 2, 3], indirect=True)
+        def test_resource(resource):
+            assert resource > 0
+        """
+    )
+    result = pytester.runpytest(mode)
+    assert result.ret == 0
+    output = result.stdout.str()
+    for value in (1, 2, 3):
+        assert output.count(f"SETUP    F resource[{value}]") == 1
+        assert output.count(f"TEARDOWN F resource[{value}]") == 1
