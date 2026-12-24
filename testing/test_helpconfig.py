@@ -25,6 +25,18 @@ def test_version_less_verbose(pytester: Pytester, flag: str) -> None:
     assert result.stdout.str().strip() == f"pytest {pytest.__version__}"
 
 
+@pytest.mark.parametrize("flag", ["--version", "-V"])
+def test_version_flag_after_double_dash_not_treated_as_option(
+    pytester: Pytester, flag: str
+) -> None:
+    """``--version``/``-V`` after ``--`` must be treated as a path, not a flag (#15727)."""
+    testdir = pytester.mkdir(flag)
+    testdir.joinpath("test_sample.py").write_text("def test_ok(): pass")
+    result = pytester.runpytest_subprocess("--", flag)
+    assert result.ret == ExitCode.OK
+    result.stdout.fnmatch_lines(["*1 passed*"])
+
+
 def test_versions() -> None:
     """Regression check for the public version attributes in pytest."""
     assert isinstance(pytest.__version__, str)

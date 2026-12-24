@@ -239,12 +239,18 @@ def _main(
 ) -> int | ExitCode:
     # Handle a single `--version`/`-V` argument early to avoid starting up the entire pytest infrastructure.
     new_args = sys.argv[1:] if args is None else args
-    if (
-        isinstance(new_args, Sequence)
-        and (new_args.count("--version") + new_args.count("-V")) == 1
-    ):
-        sys.stdout.write(f"pytest {__version__}\n")
-        return ExitCode.OK
+    if isinstance(new_args, Sequence):
+        # Only inspect the tokens that appear *before* the end-of-options marker
+        # ``--``.  Tokens after ``--`` are positional paths and must not be
+        # treated as flags (see https://github.com/pytest-dev/pytest/issues/15727).
+        try:
+            end_of_opts = list(new_args).index("--")
+            args_before_eoo = list(new_args)[:end_of_opts]
+        except ValueError:
+            args_before_eoo = list(new_args)
+        if (args_before_eoo.count("--version") + args_before_eoo.count("-V")) == 1:
+            sys.stdout.write(f"pytest {__version__}\n")
+            return ExitCode.OK
 
     old_pytest_version = os.environ.get("PYTEST_VERSION")
     try:
