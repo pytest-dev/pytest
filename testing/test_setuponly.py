@@ -8,6 +8,33 @@ from _pytest.pytester import Pytester
 import pytest
 
 
+@pytest.mark.parametrize("mode", ["--setup-show", "--setup-only"])
+def test_setup_show_announces_fixture_before_body(
+    pytester: Pytester, mode: str
+) -> None:
+    p = pytester.makepyfile(
+        """
+        import pytest
+
+        @pytest.fixture(params=["example"], ids=["sample"])
+        def slow():
+            print("BODY-ENTERED", flush=True)
+            yield "value"
+
+        def test_value(slow):
+            assert slow == "value"
+        """
+    )
+
+    result = pytester.runpytest_subprocess(mode, "-s", p)
+    assert result.ret == 0
+    output = result.stdout.str()
+    setup = "SETUP    F slow['sample']"
+    assert output.count(setup) == 1
+    assert output.index(setup) < output.index("BODY-ENTERED")
+    assert output.index("BODY-ENTERED") < output.index("TEARDOWN F slow['sample']")
+
+
 @pytest.fixture(params=["--setup-only", "--setup-plan", "--setup-show"], scope="module")
 def mode(request):
     return request.param
