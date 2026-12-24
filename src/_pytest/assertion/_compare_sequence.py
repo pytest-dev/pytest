@@ -55,6 +55,9 @@ def _items_equal(a: object, b: object) -> bool:
 def _suffix_matches(
     longer: Sequence[object], shorter: Sequence[object], index: int
 ) -> bool:
+    if isinstance(longer, range) and isinstance(shorter, range):
+        # Ranges compare their slices in O(1); avoid walking a huge suffix.
+        return longer[index + 1 :] == shorter[index:]
     return all(
         _items_equal(longer[index + 1 + offset], shorter[index + offset])
         for offset in range(len(shorter) - index)
@@ -72,7 +75,11 @@ def _compare_eq_sequence(
     len_right = len(right)
     found_diff = False
     i = -1
-    for i in range(min(len_left, len_right)):
+    common_length = min(len_left, len_right)
+    if isinstance(left, range) and isinstance(right, range):
+        # First two items fix start and step, so the prefix check is O(1).
+        common_length = min(common_length, 2)
+    for i in range(common_length):
         if not _items_equal(left[i], right[i]):
             if comparing_bytes:
                 # when comparing bytes, we want to see their ascii representation

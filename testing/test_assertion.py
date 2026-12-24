@@ -636,6 +636,51 @@ class TestAssert_reprcompare:
         assert "- " + "a" * 50 + "eggs" in lines
         assert "+ " + "a" * 50 + "spam" in lines
 
+    @pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
+    @pytest.mark.parametrize("removed", [True, False])
+    def test_text_skipping_preserves_line_start(self, newline, removed) -> None:
+        prefix = newline.join(["[metadata]", "name = pkg", "version = 1.0", ""])
+        shorter = prefix + "license_files = LICENSES" + newline
+        longer = prefix + "license_file = LICENSE" + newline
+        longer += "license_files = LICENSES" + newline
+        left, right = (shorter, longer) if removed else (longer, shorter)
+
+        lines = list(_compare_eq_text(left, right, util.dummy_highlighter, 0, "ndiff"))
+
+        assert lines == [
+            f"Skipping {len(prefix)} identical leading characters in diff, use -v to show",
+            ("- " if removed else "+ ") + "license_file = LICENSE",
+            "  license_files = LICENSES",
+        ]
+
+    @pytest.mark.parametrize("prefix", ["", "header\n"])
+    def test_text_skipping_keeps_long_line_context_bounded(self, prefix) -> None:
+        left = prefix + "a" * 200 + "x"
+        right = prefix + "a" * 200 + "y"
+
+        lines = list(_compare_eq_text(left, right, util.dummy_highlighter, 0, "ndiff"))
+
+        assert lines[0] == (
+            f"Skipping {len(prefix) + 190} identical leading characters in diff, use -v to show"
+        )
+        assert "+ " + "a" * 10 + "x" in lines
+        assert "- " + "a" * 10 + "y" in lines
+
+    def test_text_skipping_preserves_line_with_common_suffix(self) -> None:
+        prefix = "shared header\n" * 4
+        suffix = "\n" + "z" * 60
+        left = prefix + "option = x" + suffix
+        right = prefix + "option = y" + suffix
+
+        lines = list(_compare_eq_text(left, right, util.dummy_highlighter, 0, "ndiff"))
+
+        assert lines[0] == (
+            f"Skipping {len(prefix)} identical leading characters in diff, use -v to show"
+        )
+        assert "identical trailing characters" in lines[1]
+        assert "+ option = x" in lines
+        assert "- option = y" in lines
+
     def test_multiline_text_diff(self) -> None:
         left = "foo\nspam\nbar"
         right = "foo\neggs\nbar"
@@ -829,6 +874,49 @@ class TestAssert_reprcompare:
         expl = callequal([0, 1, 2], [0, 1])
         assert expl is not None
         assert len(expl) > 1
+
+    def test_range_different_lengths(self) -> None:
+        assert callequal(range(5), range(7)) == [
+            "range(0, 5) == range(0, 7)",
+            "",
+            "Right contains 2 more items, first extra item: 5",
+        ]
+        assert callequal(range(7), range(5)) == [
+            "range(0, 7) == range(0, 5)",
+            "",
+            "Left contains 2 more items, first extra item: 5",
+        ]
+        # Verbose adds no full diff for ranges.
+        assert callequal(range(5), range(7), verbose=1) == callequal(range(5), range(7))
+
+    def test_range_different_items(self) -> None:
+        assert callequal(range(5), range(1, 6)) == [
+            "range(0, 5) == range(1, 6)",
+            "",
+            "At index 0 diff: 0 != 1",
+        ]
+        assert callequal(range(0, 10, 2), range(0, 13, 3)) == [
+            "range(0, 10, 2) == range(0, 13, 3)",
+            "",
+            "At index 1 diff: 2 != 3",
+        ]
+        assert callequal(range(5), range(1, 6), verbose=1) == callequal(
+            range(5), range(1, 6)
+        )
+
+    def test_range_huge_comparison_is_fast(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            def test_huge_range():
+                assert range(10**12) == range(10**12 + 2)
+            """
+        )
+        result = pytester.runpytest_subprocess("-v", timeout=10)
+        assert result.ret == 1
+        result.stdout.fnmatch_lines(
+            ["E*Right contains 2 more items, first extra item: 1000000000000*"]
+        )
+        result.stdout.no_fnmatch_line("E*Full diff*")
 
     def test_list_wrap_for_multiple_lines(self) -> None:
         long_d = "d" * 80
