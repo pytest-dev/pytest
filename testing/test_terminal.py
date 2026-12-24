@@ -450,7 +450,11 @@ class TestTerminal:
         )
         if fulltrace:
             result.stdout.fnmatch_lines(
-                ["*raise KeyboardInterrupt   # simulating the user*"]
+                [
+                    "*! KeyboardInterrupt !*",
+                    "*_pytest*",
+                    "*raise KeyboardInterrupt   # simulating the user*",
+                ]
             )
         else:
             result.stdout.fnmatch_lines(
