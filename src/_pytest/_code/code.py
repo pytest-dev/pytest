@@ -4,6 +4,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Callable
 from collections.abc import Iterable
+from collections.abc import Iterator
 from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
@@ -13,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import textwrap
 from traceback import extract_tb
 from traceback import format_exception
 from traceback import format_exception_only
@@ -894,6 +896,89 @@ class ExceptionInfo(Generic[E]):
 TracebackFilter: TypeAlias = bool | Callable[[ExceptionInfo[BaseException]], Traceback]
 
 
+def _iter_multiline_literals(
+    node: ast.AST,
+) -> Iterator[ast.List | ast.Tuple | ast.Set | ast.Dict]:
+    if isinstance(node, (ast.List, ast.Tuple, ast.Set, ast.Dict)):
+        if node.lineno != node.end_lineno:
+            yield node
+            return
+    for child in ast.iter_child_nodes(node):
+        yield from _iter_multiline_literals(child)
+
+
+def fold_decorator_literals(
+    lines: Sequence[str],
+    tree: ast.AST | None = None,
+    *,
+    firstlineno: int = 0,
+    before_lineno: int | None = None,
+) -> tuple[list[str], int]:
+    """Replace multiline list/tuple/set/dict literals in decorators with
+    ``[...]``, ``(...)`` or ``{...}``.
+    """
+    original_lines = [line.rstrip("\r\n") for line in lines]
+    if not original_lines or not original_lines[0].lstrip().startswith("@"):
+        return original_lines, 0
+    margin = ""
+    if tree is None:
+        text = textwrap.dedent("\n".join(original_lines))
+        work_lines = text.split("\n")
+        margin = original_lines[0][: len(original_lines[0]) - len(work_lines[0])]
+        try:
+            tree = ast.parse(text)
+        except SyntaxError:
+            return original_lines, 0
+    else:
+        work_lines = list(original_lines)
+    function = next(
+        (
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.decorator_list
+            and node.decorator_list[0].lineno - 1 == firstlineno
+        ),
+        None,
+    )
+    values: list[ast.List | ast.Tuple | ast.Set | ast.Dict] = []
+    for decorator in function.decorator_list if function else []:
+        for value in _iter_multiline_literals(decorator):
+            if value.end_lineno is not None and (
+                before_lineno is None or value.end_lineno < before_lineno
+            ):
+                values.append(value)
+    removed = 0
+    for value in sorted(values, key=lambda value: value.lineno, reverse=True):
+        assert value.end_lineno is not None and value.end_col_offset is not None
+        start = value.lineno - 1 - firstlineno
+        end = value.end_lineno - 1 - firstlineno
+        if start < 0 or end >= len(work_lines):
+            continue
+        start_col = _byte_offset_to_character_offset(
+            work_lines[start], value.col_offset
+        )
+        end_col = _byte_offset_to_character_offset(
+            work_lines[end], value.end_col_offset
+        )
+        match value:
+            case ast.List():
+                placeholder = "[...]"
+            case ast.Tuple():
+                placeholder = "(...)"
+            case _:
+                placeholder = "{...}"
+        work_lines[start : end + 1] = [
+            work_lines[start][:start_col] + placeholder + work_lines[end][end_col:]
+        ]
+        removed += end - start
+    if not removed:
+        return original_lines, 0
+    if margin:
+        work_lines = [margin + line if line else line for line in work_lines]
+    return work_lines, removed
+
+
 @dataclasses.dataclass
 class ExceptionInfoFormatter:
     """Helper object to format ExceptionInfo's and individual exception parts
@@ -1150,6 +1235,19 @@ class ExceptionInfoFormatter:
             else:
                 line_index = entry.relline
                 end_line_index, colno, end_colno = entry._get_positions()
+                tree = self.astcache.get(entry.frame.code.path)
+                if self.truncate_args and tree is not None:
+                    folded, removed = fold_decorator_literals(
+                        source.raw_lines,
+                        tree,
+                        firstlineno=entry.getfirstlinesource(),
+                        before_lineno=entry.lineno + 1,
+                    )
+                    if removed:
+                        source = Source(folded)
+                        line_index -= removed
+                        if end_line_index is not None:
+                            end_line_index -= removed
             short = style == "short"
             reprargs = self.repr_args(entry) if not short else None
             s = self.get_source(

@@ -37,6 +37,7 @@ from _pytest import nodes
 from _pytest._code import getfslineno
 from _pytest._code import Source
 from _pytest._code.code import ExceptionInfoFormatter
+from _pytest._code.code import fold_decorator_literals
 from _pytest._code.code import TerminalRepr
 from _pytest._io import TerminalWriter
 from _pytest.compat import assert_never
@@ -1014,6 +1015,8 @@ class FixtureLookupError(LookupError):
                 addline(error_msg % (fspath, lineno + 1))
             else:
                 addline(f"file {fspath}, line {lineno + 1}")
+                if self.request.config.get_verbosity() <= 2:
+                    lines, _ = fold_decorator_literals(lines)
                 for i, line in enumerate(lines):
                     line = line.rstrip()
                     addline("  " + line)

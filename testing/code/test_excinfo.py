@@ -2627,3 +2627,134 @@ def test_check_error_notes_failure(
     with pytest.raises(AssertionError):
         with pytest.raises(type(error), match=match):
             raise error
+
+
+class TestCollapseDecoratorLiterals:
+    """Multiline literals in decorators don't flood tracebacks (#8484)."""
+
+    SOURCE = """
+        import pytest
+
+        pm = pytest.mark
+
+        def identity(*args, **kwargs):
+            return lambda function: function
+
+        @identity(
+            {
+                "a",
+            },
+            (
+                1,
+            ),
+        )
+        @pm.parametrize(
+            "number",
+            [
+                1,
+                2,
+            ],
+            ids=[
+                "one",
+                "two",
+            ],
+        )
+        @pytest.mark.skipif(
+            {
+                "a": 1,
+            }
+            == {},
+            reason="never",
+        )
+        @pytest.mark.parametrize("letter", ("a",))
+        def test_number(number, letter):
+            assert number == 1
+    """
+
+    def test_multiline_literals_in_decorators_are_collapsed(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(self.SOURCE)
+
+        result = pytester.runpytest()
+
+        result.stdout.fnmatch_lines(
+            [
+                "    @identity(",
+                "        {...},",
+                "        (...),",
+                "    )",
+                "    @pm.parametrize(",
+                '        "number",',
+                "        [...],",
+                "        ids=[...],",
+                "    )",
+                "    @pytest.mark.skipif(",
+                "        {...}",
+                "        == {},",
+                '        reason="never",',
+                "    )",
+                '    @pytest.mark.parametrize("letter", ("a",))',
+                "    def test_number(number, letter):",
+                ">       assert number == 1",
+                "E       assert 2 == 1",
+                "",
+                "test_multiline_literals_in_decorators_are_collapsed.py:36: AssertionError",
+            ],
+            consecutive=True,
+        )
+
+    def test_non_literal_decorator_arguments_are_kept(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.mark.parametrize(
+                "a",
+                list(
+                    range(2)
+                ),
+            )
+            def test_it(a):
+                assert a == 0
+            """
+        )
+
+        result = pytester.runpytest()
+
+        result.stdout.fnmatch_lines(
+            [
+                "    @pytest.mark.parametrize(",
+                '        "a",',
+                "        list(",
+                "            range(2)",
+                "        ),",
+                "    )",
+                "    def test_it(a):",
+                ">       assert a == 0",
+                "E       assert 1 == 0",
+            ],
+            consecutive=True,
+        )
+
+    def test_full_source_when_very_verbose(self, pytester: Pytester) -> None:
+        pytester.makepyfile(self.SOURCE)
+
+        result = pytester.runpytest("-vvv")
+
+        result.stdout.fnmatch_lines(
+            [
+                "    @pm.parametrize(",
+                '        "number",',
+                "        [",
+                "            1,",
+                "            2,",
+                "        ],",
+                "        ids=[",
+                '            "one",',
+                '            "two",',
+                "        ],",
+                "    )",
+            ],
+            consecutive=True,
+        )
