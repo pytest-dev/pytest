@@ -166,7 +166,7 @@ class TestClass:
         )
 
     def test_class_inheriting_from_protocol(self, pytester: Pytester) -> None:
-        """Concrete test classes inheriting from typing.Protocol can be collected (#12807)."""
+        """Concrete test classes inheriting from typing.Protocol are collected (#12807)."""
         pytester.makepyfile(
             """
             from typing import Protocol

@@ -970,7 +970,7 @@ def hasinit(obj: object) -> bool:
             for base in getattr(obj, "__mro__", ()):
                 base_init = base.__dict__.get("__init__", _PROTOCOL_INIT)
                 if base_init is not _PROTOCOL_INIT:
-                    return base_init != object.__init__
+                    return bool(base_init != object.__init__)
             return False
         return init != object.__init__
     return False
