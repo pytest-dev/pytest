@@ -643,6 +643,54 @@ instead, configure the ``junit_duration_report`` option like this:
         [pytest]
         junit_duration_report = call
 
+.. _junit suite grouping:
+
+Group tests into named suites
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use :func:`pytest.mark.junit_suite_name` to place tests under a named
+``<testsuite>`` in the JUnit XML report. For example, in a test module:
+
+.. code-block:: python
+
+    import pytest
+
+    pytestmark = pytest.mark.junit_suite_name("api")
+
+
+    @pytest.mark.junit_suite_name("auth")
+    class TestLogin:
+        def test_login(self): ...
+
+
+    def test_ping(): ...
+
+``test_login`` appears in the ``auth`` suite inside ``api``, and ``test_ping``
+appears directly in ``api``. You can also mark an individual test or a
+parameter set. Tests with the same suite path share a suite, including
+tests in different files. Unmarked tests with no marked ancestors appear
+directly under the suite named by :confval:`junit_suite_name`.
+
+To name a whole directory, add a mark to its collector. For example, in
+the ``conftest.py`` above a directory named ``services``:
+
+.. code-block:: python
+
+    from pathlib import Path
+
+    import pytest
+
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_collect_directory(path):
+        directory = yield
+        if directory is not None and path == Path(__file__).with_name("services"):
+            directory.add_marker(pytest.mark.junit_suite_name("services"))
+        return directory
+
+Each named suite reports the counts and summed testcase times for its
+descendants. The root suite reports the elapsed time for the whole run.
+
 .. _record_property example:
 
 record_property

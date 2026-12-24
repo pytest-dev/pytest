@@ -195,6 +195,16 @@ Add warning filters to marked test items.
             def test_foo(): ...
 
 
+pytest.mark.junit_suite_name
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. py:function:: pytest.mark.junit_suite_name(name, /)
+
+    Group the marked tests in a named JUnit XML suite. Marks on enclosing
+    collectors create outer suites. See :ref:`junit suite grouping`.
+
+    :param str name: Name of the suite.
+
 .. _`pytest.mark.parametrize ref`:
 
 pytest.mark.parametrize

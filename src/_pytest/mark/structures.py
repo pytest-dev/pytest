@@ -602,6 +602,10 @@ if TYPE_CHECKING:
         def __call__(self, *fixtures: str) -> MarkDecorator:  # type: ignore[override]
             ...
 
+    class _JunitSuiteNameMarkDecorator(MarkDecorator):
+        def __call__(self, name: str, /) -> MarkDecorator:  # type: ignore[override]
+            ...
+
     class _FilterwarningsMarkDecorator(MarkDecorator):
         def __call__(self, *filters: str) -> MarkDecorator:  # type: ignore[override]
             ...
@@ -632,6 +636,7 @@ class MarkGenerator:
         parametrize: _ParametrizeMarkDecorator
         usefixtures: _UsefixturesMarkDecorator
         filterwarnings: _FilterwarningsMarkDecorator
+        junit_suite_name: _JunitSuiteNameMarkDecorator
 
     def __init__(self, *, _ispytest: bool = False) -> None:
         check_ispytest(_ispytest)

@@ -1099,6 +1099,9 @@ def test_dont_configure_on_workers(tmp_path: Path) -> None:
         def getini(self, name: str) -> str:
             return "pytest"
 
+        def addinivalue_line(self, name: str, value: str) -> None:
+            pass
+
         junitprefix = None
         # XXX: shouldn't need tmp_path ?
         xmlpath = str(tmp_path.joinpath("junix.xml"))
@@ -1869,6 +1872,117 @@ def test_set_suite_name(
     assert result.ret == 0
     node = dom.get_first_by_tag("testsuite")
     node.assert_attr(name=expected)
+
+
+def test_nested_suite_names(pytester: Pytester, run_and_parse: RunAndParse) -> None:
+    pytester.mkpydir("pkg")
+    pytester.makeconftest(
+        """
+        from pathlib import Path
+        import pytest
+
+        @pytest.hookimpl(wrapper=True)
+        def pytest_collect_directory(path):
+            directory = yield
+            if directory is not None and path == Path(__file__).with_name("pkg"):
+                directory.add_marker(pytest.mark.junit_suite_name("services"))
+            return directory
+        """
+    )
+    pytester.makepyfile(
+        "def test_plain(): pass",
+        **{
+            "pkg/test_api": """
+                import pytest
+                pytestmark = pytest.mark.junit_suite_name("api")
+
+                def test_ping():
+                    pass
+
+                @pytest.mark.junit_suite_name("auth")
+                class TestLogin:
+                    @pytest.mark.junit_suite_name("session & cookie")
+                    def test_login(self):
+                        pass
+
+                    @pytest.mark.skip(reason="offline")
+                    def test_logout(self):
+                        pass
+            """,
+            "pkg/test_more": """
+                import pytest
+                pytestmark = pytest.mark.junit_suite_name("api")
+
+                @pytest.fixture
+                def cleanup():
+                    yield
+                    raise RuntimeError()
+
+                def test_both(cleanup):
+                    assert False
+            """,
+        },
+    )
+    result, doc = run_and_parse(
+        "--strict-markers",
+        "-o",
+        "junit_suite_name=project",
+        family="xunit2",
+        suite_name="project",
+    )
+    result.assert_outcomes(passed=3, skipped=1, failed=1, errors=1)
+    root = doc.get_first_by_tag("testsuite")
+    root.assert_attr(tests=6, failures=1, errors=1, skipped=1)
+    assert [n["name"] for n in root.children if n.tag == "testcase"] == ["test_plain"]
+    (services,) = (n for n in root.children if n.tag == "testsuite")
+    services.assert_attr(name="services", tests=5, failures=1, errors=1, skipped=1)
+    api = services.get_unique_child
+    api.assert_attr(name="api", tests=5, failures=1, errors=1, skipped=1)
+    assert float(api["time"]) == pytest.approx(
+        sum(float(case["time"]) for case in api.find_by_tag("testcase"))
+    )
+    (auth,) = (n for n in api.children if n.tag == "testsuite")
+    auth.assert_attr(name="auth", tests=2, failures=0, errors=0, skipped=1)
+    session, logout = auth.children
+    session.assert_attr(name="session & cookie", tests=1)
+    session.get_unique_child.assert_attr(name="test_login")
+    logout.assert_attr(name="test_logout")
+
+
+def test_suite_name_xdist(
+    pytester: Pytester, monkeypatch: MonkeyPatch, run_and_parse: RunAndParse
+) -> None:
+    pytest.importorskip("xdist")
+    monkeypatch.delenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", raising=False)
+    pytester.makepyfile(
+        """
+        import pytest
+        @pytest.mark.junit_suite_name("workers")
+        @pytest.mark.parametrize("value", range(4))
+        def test_worker(value):
+            pass
+        """
+    )
+    result, doc = run_and_parse("-n2", family="xunit2")
+    result.assert_outcomes(passed=4)
+    suite = doc.get_first_by_tag("testsuite").get_unique_child
+    suite.assert_attr(name="workers", tests=4)
+    assert len(suite.children) == 4
+
+
+def test_invalid_suite_name(pytester: Pytester) -> None:
+    pytester.makepyfile(
+        """
+        import pytest
+        @pytest.mark.junit_suite_name(42)
+        def test_invalid(): pass
+        """
+    )
+    result = pytester.runpytest("--junitxml=junit.xml")
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    result.stderr.fnmatch_lines(
+        ["*test_invalid: junit_suite_name requires one positional string*"]
+    )
 
 
 def test_escaped_skipreason_issue3533(

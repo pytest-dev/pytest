@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from collections.abc import Generator
+from dataclasses import dataclass
+from dataclasses import field
 import functools
 import os
 import platform
@@ -42,6 +44,7 @@ import pytest
 
 xml_key = StashKey["LogXML"]()
 xml_attributes_key = StashKey[dict[str, str]]()
+suite_path_key = StashKey[list[str]]()
 
 _JunitLogging = Literal["no", "log", "system-out", "system-err", "out-err", "all"]
 _JunitDurationReport = Literal["total", "call"]
@@ -394,6 +397,9 @@ def pytest_runtest_makereport(
     item: Item, call: CallInfo[None]
 ) -> Generator[None, TestReport, TestReport]:
     report = yield
+    suite_path = item.stash.get(suite_path_key, None)
+    if suite_path:
+        report._junitxml_suite_path = suite_path  # type: ignore[attr-defined]
     xml_attributes = item.stash.get(xml_attributes_key, None)
     if xml_attributes:
         # A copy with plain str values, so the report can be serialized.
@@ -499,6 +505,9 @@ def pytest_addoption(parser: Parser) -> None:
 
 
 def pytest_configure(config: Config) -> None:
+    config.addinivalue_line(
+        "markers", "junit_suite_name(name): group tests in a named JUnit XML suite."
+    )
     xmlpath = config.option.xmlpath
     # Prevent opening xmllog on worker nodes (xdist).
     if xmlpath and not hasattr(config, "workerinput"):
@@ -512,6 +521,24 @@ def pytest_configure(config: Config) -> None:
             config.getini("junit_log_passing_tests"),
         )
         config.pluginmanager.register(config.stash[xml_key])
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config: Config, items: list[Item]) -> None:
+    if not config.option.xmlpath:
+        return
+    for item in items:
+        path = []
+        for node, mark in item._iter_markers_with_node(
+            "junit_suite_name", order=nodes.MarkerOrder.FARTHEST_FIRST
+        ):
+            if len(mark.args) != 1 or mark.kwargs or not isinstance(mark.args[0], str):
+                raise pytest.UsageError(
+                    f"{node.nodeid}: junit_suite_name requires one positional string"
+                )
+            path.append(mark.args[0])
+        if path:
+            item.stash[suite_path_key] = path
 
 
 def pytest_unconfigure(config: Config) -> None:
@@ -532,6 +559,44 @@ def mangle_test_address(address: str) -> list[str]:
     if oid.params is not None:
         names[-1] += f"[{oid.params}]"
     return names
+
+
+@dataclass
+class _NamedSuite:
+    element: ET.Element
+    children: dict[str, _NamedSuite] = field(default_factory=dict)
+    tests: int = 0
+    failures: int = 0
+    errors: int = 0
+    skipped: int = 0
+    duration: float = 0.0
+
+    def append(self, path: tuple[str, ...], case: ET.Element) -> None:
+        suite = self
+        for name in path:
+            if name not in suite.children:
+                child = ET.SubElement(
+                    suite.element, "testsuite", name=bin_xml_escape(name)
+                )
+                suite.children[name] = _NamedSuite(child)
+            suite = suite.children[name]
+            suite.tests += 1
+            suite.failures += len(case.findall("failure"))
+            suite.errors += len(case.findall("error"))
+            suite.skipped += len(case.findall("skipped"))
+            suite.duration += float(case.attrib["time"])
+        suite.element.append(case)
+
+    def finish_children(self) -> None:
+        for suite in self.children.values():
+            suite.element.attrib.update(
+                tests=str(suite.tests),
+                failures=str(suite.failures),
+                errors=str(suite.errors),
+                skipped=str(suite.skipped),
+                time=f"{suite.duration:.3f}",
+            )
+            suite.finish_children()
 
 
 class LogXML:
@@ -557,7 +622,7 @@ class LogXML:
             ["error", "passed", "failure", "skipped"], 0
         )
         self.node_reporters: dict[tuple[NodeId, object], _NodeReporter] = {}
-        self.node_reporters_ordered: list[_NodeReporter] = []
+        self.node_reporters_ordered: list[tuple[tuple[str, ...], _NodeReporter]] = []
         self.global_properties: list[tuple[str, str]] = []
 
         # List of reports that failed on call but teardown is pending.
@@ -602,7 +667,8 @@ class LogXML:
         reporter = _NodeReporter(node_id, self)
 
         self.node_reporters[key] = reporter
-        self.node_reporters_ordered.append(reporter)
+        suite_path = tuple(getattr(report, "_junitxml_suite_path", ()))
+        self.node_reporters_ordered.append((suite_path, reporter))
 
         return reporter
 
@@ -767,8 +833,10 @@ class LogXML:
             global_properties = self._get_global_properties_node()
             if global_properties is not None:
                 suite_node.append(global_properties)
-            for node_reporter in self.node_reporters_ordered:
-                suite_node.append(node_reporter.to_xml())
+            root_suite = _NamedSuite(suite_node)
+            for path, node_reporter in self.node_reporters_ordered:
+                root_suite.append(path, node_reporter.to_xml())
+            root_suite.finish_children()
             testsuites = ET.Element("testsuites")
             testsuites.set("name", "pytest tests")
             testsuites.append(suite_node)
