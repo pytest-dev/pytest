@@ -55,7 +55,8 @@ _subtest_call: ContextVar[CallInfo[None] | None] = ContextVar(
 def call_subtest_makereport(item: Item, call: CallInfo[None]) -> TestReport:
     token = _subtest_call.set(call)
     try:
-        return item.ihook.pytest_runtest_makereport(item=item, call=call)
+        report: TestReport = item.ihook.pytest_runtest_makereport(item=item, call=call)
+        return report
     finally:
         _subtest_call.reset(token)
 
