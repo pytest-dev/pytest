@@ -1,0 +1,1 @@
+The test jobs and the ``tox`` environment that run against the main branch of ``pluggy`` now use Python 3.11, as ``pluggy`` no longer supports Python 3.10 there.

@@ -718,6 +718,50 @@ raise ValueError()
         assert repr.reprtraceback.reprentries[1].lines[0] == ">   ???"
         assert repr.chain[0][0].reprentries[1].lines[0] == ">   ???"
 
+    def test_repr_source_later_match_case(self, importasmod) -> None:
+        """An exception in a case after the first one shows its source (#15704)."""
+        mod = importasmod(
+            """
+            def func(x):
+                match x:
+                    case 1:
+                        pass
+                    case _ if 1 / 0:
+                        pass
+            """
+        )
+        excinfo = pytest.raises(ZeroDivisionError, mod.func, 2)
+        lines = ExceptionInfoFormatter().repr_excinfo(excinfo).reprtraceback
+        assert ">           case _ if 1 / 0:" in lines.reprentries[-1].lines
+
+    def test_repr_source_parenthesized_match_case(self, importasmod) -> None:
+        """An exception in the guard of a multi-line case shows its source (#15704)."""
+        mod = importasmod(
+            """
+            def later(x):
+                match x:
+                    case 1:
+                        pass
+                    case (
+                        str()
+                        | int()
+                    ) if 1 / 0:
+                        pass
+
+            def first(x):
+                match x:
+                    case (
+                        str()
+                        | int()
+                    ) if 1 / 0:
+                        pass
+            """
+        )
+        for func in (mod.later, mod.first):
+            excinfo = pytest.raises(ZeroDivisionError, func, 2)
+            traceback = ExceptionInfoFormatter().repr_excinfo(excinfo).reprtraceback
+            assert ">           ) if 1 / 0:" in traceback.reprentries[-1].lines
+
     def test_repr_source_failing_fullsource(self, monkeypatch) -> None:
         pr = ExceptionInfoFormatter()
 
@@ -962,6 +1006,240 @@ raise ValueError()
         assert len(reprtb.lines) == 2
         assert reprtb.lines[0] == "    return 1 / 0"
         assert reprtb.lines[1] == "           ^^^^^"
+
+    @pytest.mark.skipif(
+        "sys.version_info < (3,11)",
+        reason="Column level traceback info added in python 3.11",
+    )
+    def test_repr_traceback_entry_carets_multiline(self, importasmod) -> None:
+        mod = importasmod(
+            """
+            def foo(a, b):
+                raise ValueError
+            def entry():
+                x = 1
+                result = foo(
+                    1, 2,
+                ) + x
+        """
+        )
+        with pytest.raises(ValueError) as excinfo:
+            mod.entry()
+        entry = excinfo.traceback[-2]
+
+        reprtb = ExceptionInfoFormatter(style="long").repr_traceback_entry(entry)
+        assert reprtb.lines == [
+            "    def entry():",
+            "        x = 1",
+            ">       result = foo(",
+            "                 ^^^^",
+            "            1, 2,",
+            "            ^^^^^",
+            "        ) + x",
+            "        ^",
+        ]
+
+        reprtb = ExceptionInfoFormatter(style="short").repr_traceback_entry(entry)
+        assert reprtb.lines == [
+            "    result = foo(",
+            "             ^^^^",
+        ]
+
+    @pytest.mark.skipif(
+        "sys.version_info < (3,11)",
+        reason="Column level traceback info added in python 3.11",
+    )
+    def test_repr_traceback_entry_carets_multiline_blank_line(
+        self, importasmod
+    ) -> None:
+        """A blank line inside the expression gets no carets."""
+        mod = importasmod(
+            """
+            def foo(a, b):
+                raise ValueError
+            def entry():
+                result = foo(1,
+
+                    2) + 1
+        """
+        )
+        with pytest.raises(ValueError) as excinfo:
+            mod.entry()
+        entry = excinfo.traceback[-2]
+
+        reprtb = ExceptionInfoFormatter(style="long").repr_traceback_entry(entry)
+        assert reprtb.lines == [
+            "    def entry():",
+            ">       result = foo(1,",
+            "                 ^^^^^^",
+            "    ",
+            "            2) + 1",
+            "            ^^",
+        ]
+
+    @pytest.mark.skipif(
+        "sys.version_info < (3,11)",
+        reason="Column level traceback info added in python 3.11",
+    )
+    def test_repr_traceback_entry_carets_multiline_long(self, importasmod) -> None:
+        """All the source lines are shown, but a long expression only gets
+        carets under its first and last lines."""
+        mod = importasmod(
+            """
+            def foo(*args):
+                raise ValueError
+            def entry():
+                r = 0 + foo(
+                    1,
+                    2,
+                    3,
+                    4,
+                    5,
+                    6,
+                    7,
+                    8,
+                ) + 0
+        """
+        )
+        with pytest.raises(ValueError) as excinfo:
+            mod.entry()
+        entry = excinfo.traceback[-2]
+
+        reprtb = ExceptionInfoFormatter(style="long").repr_traceback_entry(entry)
+        assert reprtb.lines == [
+            "    def entry():",
+            ">       r = 0 + foo(",
+            "                ^^^^",
+            "            1,",
+            "            2,",
+            "            3,",
+            "            4,",
+            "            5,",
+            "            6,",
+            "            7,",
+            "            8,",
+            "        ) + 0",
+            "        ^",
+        ]
+
+    @pytest.mark.skipif(
+        "sys.version_info < (3,11)",
+        reason="Column level traceback info added in python 3.11",
+    )
+    @pytest.mark.parametrize("style", ["short", "long"])
+    def test_repr_traceback_entry_carets_wide_characters(
+        self, importasmod, style: TracebackStyle
+    ) -> None:
+        """Carets are aligned by display width: each of these CJK characters
+        takes two terminal columns."""
+        mod = importasmod(
+            """
+            def foo(a):
+                raise ValueError
+            def entry():
+                r = "日本語" + foo(1)
+        """
+        )
+        with pytest.raises(ValueError) as excinfo:
+            mod.entry()
+        p = ExceptionInfoFormatter(style=style)
+        reprtb = p.repr_traceback_entry(excinfo.traceback[-2])
+        # `r = "日本語" + ` is 12 characters but 15 columns wide.
+        indent = {"short": 4, "long": 8}[style]
+        assert reprtb.lines[-1] == " " * (indent + 15) + "^^^^^^"
+
+    def test_display_width(self) -> None:
+        from _pytest._code.code import _display_width
+
+        assert _display_width("abc") == 3
+        assert _display_width("日本語") == 6
+        # Combining characters take no column.
+        assert _display_width("é") == 1
+        # Non-printable characters, like tabs, count as one column.
+        assert _display_width("\t") == 1
+
+    @pytest.mark.skipif(
+        "sys.version_info < (3,11)",
+        reason="Column level traceback info added in python 3.11",
+    )
+    def test_repr_traceback_entry_carets_multiline_whole_statement(
+        self, importasmod
+    ) -> None:
+        """No carets when the expression is all of the code on its lines."""
+        mod = importasmod(
+            """
+            def foo(a, b):
+                raise ValueError
+            def entry():
+                foo(
+                    1,
+                    2,
+                )
+        """
+        )
+        with pytest.raises(ValueError) as excinfo:
+            mod.entry()
+        entry = excinfo.traceback[-2]
+
+        reprtb = ExceptionInfoFormatter(style="long").repr_traceback_entry(entry)
+        assert reprtb.lines == [
+            "    def entry():",
+            ">       foo(",
+            "            1,",
+            "            2,",
+            "        )",
+        ]
+
+        reprtb = ExceptionInfoFormatter(style="short").repr_traceback_entry(entry)
+        assert reprtb.lines == ["    foo("]
+
+    @pytest.mark.skipif(
+        "sys.version_info < (3,11)",
+        reason="Column level traceback info added in python 3.11",
+    )
+    @pytest.mark.parametrize("style", ["short", "long"])
+    def test_repr_traceback_entry_carets_trailing_whitespace(
+        self, importasmod, style
+    ) -> None:
+        """Trailing whitespace on the line does not shift the carets."""
+        mod = importasmod("def entry():\n    return 1 / 0   \n")
+        with pytest.raises(ZeroDivisionError) as excinfo:
+            mod.entry()
+        p = ExceptionInfoFormatter(style=style)
+        reprtb = p.repr_traceback_entry(excinfo.traceback[-1])
+        indent = {"short": 11, "long": 15}[style]
+        assert reprtb.lines[-1] == " " * indent + "^^^^^"
+
+    @pytest.mark.skipif(
+        "sys.version_info < (3,11)",
+        reason="Column level traceback info added in python 3.11",
+    )
+    def test_traceback_entry_positions(self, importasmod) -> None:
+        mod = importasmod(
+            """
+            def foo(a, b):
+                raise ValueError
+            def entry():
+                foo(
+                    1,
+                    2) + 1
+        """
+        )
+        with pytest.raises(ValueError) as excinfo:
+            mod.entry()
+        entry = excinfo.traceback[-2]
+        assert entry._get_positions() == (3, 4, 10)
+        assert entry.end_lineno_relative == 3
+        assert entry.colno == 4
+        assert entry.end_colno == 10
+
+    def test_highlight_spans_backwards_positions(self) -> None:
+        """Positions ending before they start give no highlight."""
+        source = _pytest._code.Source("a = 1\nb = 2")
+        spans = ExceptionInfoFormatter._get_highlight_spans(
+            source, line_index=1, end_line_index=0, colno=0, end_colno=1
+        )
+        assert spans == {}
 
     def test_repr_tracebackentry_no(self, importasmod):
         mod = importasmod(
@@ -2248,6 +2526,59 @@ def test_tracebackhide_in_exceptiongroup_is_respected(pytester: Pytester) -> Non
     result.stdout.no_fnmatch_line("*in f2*")
     result.stdout.no_fnmatch_line("*in f3*")
     result.stdout.no_fnmatch_line("*in g1*")
+
+
+def test_tracebackhide_in_exceptiongroup_distinguishes_same_line_frames(
+    pytester: Pytester,
+) -> None:
+    p = pytester.makepyfile(
+        """
+        import sys
+        if sys.version_info < (3, 11):
+            from exceptiongroup import ExceptionGroup
+
+        def fail(number):
+            __tracebackhide__ = number == 1
+            if number == 0:
+                raise ValueError("boom")
+            fail(number - 1)
+
+        def test():
+            try:
+                fail(2)
+            except ValueError as error:
+                raise ExceptionGroup("failure", [error]) from None
+        """
+    )
+    result = pytester.runpytest(str(p), "--tb=short")
+    assert result.ret == 1
+    assert result.stdout.str().count("fail(number - 1)") == 1
+
+
+def test_tracebackhide_in_exceptiongroup_with_tracebacklimit(
+    pytester: Pytester,
+) -> None:
+    p = pytester.makepyfile(
+        """
+        import sys
+        if sys.version_info < (3, 11):
+            from exceptiongroup import ExceptionGroup
+
+        def fail():
+            __tracebackhide__ = True
+            raise ValueError("boom")
+
+        def test(monkeypatch):
+            monkeypatch.setattr(sys, "tracebacklimit", 1, raising=False)
+            try:
+                fail()
+            except ValueError as error:
+                raise ExceptionGroup("failure", [error]) from None
+        """
+    )
+    result = pytester.runpytest(str(p), "--tb=short")
+    assert result.ret == 1
+    result.stdout.fnmatch_lines(["*ValueError: boom*"])
 
 
 def add_note(err: BaseException, msg: str) -> None:
