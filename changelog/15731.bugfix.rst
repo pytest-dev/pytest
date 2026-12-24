@@ -1,1 +1,1 @@
-Fixed incorrect fixture labels and setup errors with ``--setup-show``, ``--setup-only``, and ``--setup-plan`` when indirect parametrization overrides a fixture's parameters and IDs.
+Fixed incorrect fixture labels and setup errors with ``--setup-show``, ``--setup-only``, and ``--setup-plan`` when an overriding fixture or indirect parametrization supplies the parameter values.

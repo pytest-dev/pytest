@@ -6,9 +6,9 @@ from _pytest._io.saferepr import saferepr
 from _pytest.config import Config
 from _pytest.config import ExitCode
 from _pytest.config.argparsing import Parser
-from _pytest.fixtures import _parametrized_by_mark
 from _pytest.fixtures import FixtureDef
 from _pytest.fixtures import SubRequest
+from _pytest.mark import ParameterSet
 from _pytest.scope import Scope
 import pytest
 
@@ -37,17 +37,19 @@ def pytest_fixture_setup(
         if hasattr(request, "param"):
             # Save the fixture parameter so ._show_fixture_action() can
             # display it now and during the teardown (in .finish()).
-            # An explicit parametrization overrides the fixture's parameters
-            # and its IDs. Its index belongs to the overriding parameter list.
-            if fixturedef.ids and not _parametrized_by_mark(
-                request._pyfuncitem, fixturedef.argname
-            ):
-                if callable(fixturedef.ids):
-                    param = fixturedef.ids(request.param)
-                else:
-                    param = fixturedef.ids[request.param_index]
-            else:
-                param = request.param
+            param = request.param
+            index = request.param_index
+            # The index may belong to an overriding fixture or to an
+            # indirect parametrization. Only use IDs for our own values.
+            if fixturedef.ids and fixturedef.params and index < len(fixturedef.params):
+                value = fixturedef.params[index]
+                if isinstance(value, ParameterSet):
+                    (value,) = value.values
+                if value is param:
+                    if callable(fixturedef.ids):
+                        param = fixturedef.ids(param)
+                    else:
+                        param = fixturedef.ids[index]
             fixturedef.cached_param = param  # type: ignore[attr-defined]
         _show_fixture_action(fixturedef, request.config, "SETUP")
 

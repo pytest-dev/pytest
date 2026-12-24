@@ -64,6 +64,7 @@ from _pytest.deprecated import FIXTUREDEF_HAS_LOCATION_DEPRECATED
 from _pytest.deprecated import PARSEFACTORIES_NODEID_DEPRECATED
 from _pytest.deprecated import YIELD_FIXTURE
 from _pytest.main import Session
+from _pytest.mark import Mark
 from _pytest.mark import ParameterSet
 from _pytest.mark.structures import MarkDecorator
 from _pytest.outcomes import Exit
@@ -1764,14 +1765,6 @@ def _resolve_args_directness(
     return arg_directness
 
 
-def _parametrized_by_mark(node: nodes.Node, argname: str) -> bool:
-    for mark in node.iter_markers("parametrize"):
-        names, _ = ParameterSet._parse_parametrize_args(*mark.args, **mark.kwargs)
-        if argname in names:
-            return True
-    return False
-
-
 def _get_direct_parametrize_args(node: nodes.Node) -> set[str]:
     """Return all direct parametrization arguments of a node, so we don't
     mistake them for fixtures.
@@ -2061,13 +2054,21 @@ class FixtureManager:
 
     def pytest_generate_tests(self, metafunc: Metafunc) -> None:
         """Generate new tests based on parametrized fixtures used by the given metafunc"""
+
+        def get_parametrize_mark_argnames(mark: Mark) -> Sequence[str]:
+            args, _ = ParameterSet._parse_parametrize_args(*mark.args, **mark.kwargs)
+            return args
+
         for argname in metafunc.fixturenames:
             # Get the FixtureDefs for the argname.
             fixture_defs = metafunc._arg2fixturedefs.get(argname, ())
 
             # If the test itself parametrizes using this argname, give it
             # precedence.
-            if _parametrized_by_mark(metafunc.definition, argname):
+            if any(
+                argname in get_parametrize_mark_argnames(mark)
+                for mark in metafunc.definition.iter_markers("parametrize")
+            ):
                 continue
 
             # In the common case we only look at the fixture def with the
