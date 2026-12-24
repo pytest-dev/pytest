@@ -1200,21 +1200,26 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
 
         # Only run `self.check` once we know `exception` is of the correct type.
         if not self._check_check(exception):
-            reason = (
+            self._fail_reason = (
                 cast(str, self._fail_reason) + f" on the {type(exception).__name__}"
             )
-            if (
-                len(actual_exceptions) == len(self.expected_exceptions) == 1
-                and isinstance(expected := self.expected_exceptions[0], type)
-                # we explicitly break typing here :)
-                and self._check_check(actual_exceptions[0])  # type: ignore[arg-type]
-            ):
-                self._fail_reason = reason + (
-                    f", but did return True for the expected {self._repr_expected(expected)}."
-                    f" You might want RaisesGroup(RaisesExc({expected.__name__}, check=<...>))"
-                )
-            else:
-                self._fail_reason = reason
+            if len(actual_exceptions) == len(
+                self.expected_exceptions
+            ) == 1 and isinstance(expected := self.expected_exceptions[0], type):
+                assert self.check is not None
+                try:
+                    # We explicitly break typing here to see if the user meant to
+                    # run `check` on the sub-exception instead of the group.
+                    matched_subexception = bool(
+                        self.check(actual_exceptions[0])  # type: ignore[arg-type]
+                    )
+                except Exception:
+                    matched_subexception = False
+                if matched_subexception:
+                    self._fail_reason += (
+                        f", but did return True for the expected {self._repr_expected(expected)}."
+                        f" You might want RaisesGroup(RaisesExc({expected.__name__}, check=<...>))"
+                    )
             return False
 
         return True

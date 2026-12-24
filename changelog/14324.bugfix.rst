@@ -1,0 +1,1 @@
+Fixed :class:`pytest.RaisesGroup` crashing when its ``check`` callable returns ``False`` for the raised exception group and then raises an exception (such as :exc:`AttributeError`) while checking a single contained sub-exception to build a diagnostic hint.

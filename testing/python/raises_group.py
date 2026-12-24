@@ -435,6 +435,54 @@ def test_check() -> None:
     ):
         raise ExceptionGroup("", (ValueError(),))
 
+    # Regression test for #14324: `check` accessing group-only attributes must
+    # not crash when probing the contained exception for the diagnostic hint.
+    def has_multiple_exceptions(e: ExceptionGroup[ValueError]) -> bool:
+        return len(e.exceptions) > 1
+
+    has_multiple_repr = repr_callable(has_multiple_exceptions)
+    with (
+        fails_raises_group(
+            f"check {has_multiple_repr} did not return True on the ExceptionGroup"
+        ),
+        RaisesGroup(ValueError, match="Main message", check=has_multiple_exceptions),
+    ):
+        raise ExceptionGroup("Main message", [ValueError("foo")])
+
+    rg = RaisesGroup(ValueError, check=has_multiple_exceptions)
+    assert not rg.matches(ExceptionGroup("Main message", [ValueError("foo")]))
+    assert (
+        rg.fail_reason
+        == f"check {has_multiple_repr} did not return True on the ExceptionGroup"
+    )
+
+    with (
+        fails_raises_group(
+            f"RaisesGroup(ValueError, check={has_multiple_repr}): check did not return True on the ExceptionGroup"
+        ),
+        RaisesGroup(RaisesGroup(ValueError, check=has_multiple_exceptions)),
+    ):
+        raise ExceptionGroup("outer", [ExceptionGroup("inner", [ValueError("foo")])])
+
+    # Exceptions raised when checking the ExceptionGroup itself still propagate.
+    def buggy_group_check(e: ExceptionGroup[ValueError]) -> bool:
+        raise RuntimeError("boom on group")
+
+    with (
+        pytest.raises(RuntimeError, match=r"^boom on group$"),
+        RaisesGroup(ValueError, check=buggy_group_check),
+    ):
+        raise ExceptionGroup("", [ValueError()])
+
+    # Multi-exception groups skip the single-subexception hint probe cleanly.
+    with (
+        fails_raises_group(
+            f"check {is_exc_repr} did not return True on the ExceptionGroup"
+        ),
+        RaisesGroup(ValueError, ValueError, check=is_exc),
+    ):
+        raise ExceptionGroup("", [ValueError("a"), ValueError("b")])
+
 
 def test_unwrapped_match_check() -> None:
     def my_check(e: object) -> bool:  # pragma: no cover
