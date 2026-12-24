@@ -1,0 +1,1 @@
+Fixed incorrect fixture labels and setup errors with ``--setup-show``, ``--setup-only``, and ``--setup-plan`` when indirect parametrization overrides a fixture's parameters and IDs.
