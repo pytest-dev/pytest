@@ -1,0 +1,1 @@
+Fixed ``--version``/``-V`` being treated as an option flag when it appears after the ``--`` end-of-options separator, causing pytest to print its version and exit instead of running tests in the named directories.
