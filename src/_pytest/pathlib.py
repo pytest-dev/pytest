@@ -873,17 +873,14 @@ def spec_matches_module_path(module_spec: ModuleSpec | None, module_path: Path) 
     return False
 
 
-# Implement a special _is_same function on Windows which returns True if the two filenames
-# compare equal, to circumvent os.path.samefile returning False for mounts in UNC (#7678).
-if sys.platform.startswith("win"):
+def _is_same(f1: str, f2: str) -> bool:
+    """Return whether two paths refer to the same file.
 
-    def _is_same(f1: str, f2: str) -> bool:
-        return Path(f1) == Path(f2) or os.path.samefile(f1, f2)
-
-else:
-
-    def _is_same(f1: str, f2: str) -> bool:
-        return os.path.samefile(f1, f2)
+    Equal paths are the same file by definition, so compare them before asking the
+    file system: os.path.samefile() can return False for a file and itself on
+    Windows UNC mounts (#7678) and on mounts with unstable inode numbers (#15736).
+    """
+    return Path(f1) == Path(f2) or os.path.samefile(f1, f2)
 
 
 def module_name_from_path(path: Path, root: Path) -> str:

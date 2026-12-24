@@ -562,12 +562,11 @@ def test_visit_ignores_errors(tmp_path: Path) -> None:
     ] == ["bar", "foo"]
 
 
-@pytest.mark.skipif(not sys.platform.startswith("win"), reason="Windows only")
 def test_samefile_false_negatives(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
     """
     import_file() should not raise ImportPathMismatchError if the paths are exactly
-    equal on Windows. It seems directories mounted as UNC paths make os.path.samefile
-    return False, even when they are clearly equal.
+    equal. Directories mounted as UNC paths on Windows (#7678) and mounts with unstable
+    inode numbers (#15736) make os.path.samefile return False for a file and itself.
     """
     module_path = tmp_path.joinpath("my_module.py")
     module_path.write_text("def foo(): return 42", encoding="utf-8")
