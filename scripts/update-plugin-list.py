@@ -174,12 +174,13 @@ def iter_plugins() -> Iterator[PluginInfo]:
                 return packaging.version.Version("0.0.0alpha")
 
         releases = response.json()["releases"]
+        last_release = "N/A"
         for release in sorted(releases, key=version_sort_key, reverse=True):
             if releases[release]:
                 release_date = datetime.date.fromisoformat(
                     releases[release][-1]["upload_time_iso_8601"].split("T")[0]
                 )
-                last_release = release_date.strftime("%b %d, %Y")
+                last_release = release_date.isoformat()
                 break
         name = f":pypi:`{info['name']}`"
         summary = ""

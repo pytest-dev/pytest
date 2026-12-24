@@ -1,0 +1,7 @@
+{
+  "name": "pytest-docs",
+  "private": true,
+  "dependencies": {
+    "datatables.net-dt": "3.1.8"
+  }
+}

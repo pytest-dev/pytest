@@ -19,34 +19,3 @@
     width: 50%;
   }
 }
-
-/* Interactive plugin discovery, with the original table as a no-JS fallback. */
-.pytest-plugin-list-controls label {
-  display: block;
-  font-weight: bold;
-}
-.pytest-plugin-list-controls input {
-  max-width: 100%;
-  width: 24rem;
-  padding: 0.4rem;
-  color: inherit;
-  background: var(--color-background-primary);
-  border: 1px solid var(--color-foreground-muted);
-  border-radius: 0.2rem;
-}
-table.pytest-plugin-list th button {
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-  padding: 0.2rem;
-  text-decoration: underline;
-}
-table.pytest-plugin-list th button:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
-}
-table.pytest-plugin-list tr[hidden] {
-  display: none;
-}
