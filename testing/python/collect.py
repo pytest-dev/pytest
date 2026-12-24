@@ -165,6 +165,43 @@ class TestClass:
             ]
         )
 
+    def test_class_inheriting_from_protocol(self, pytester: Pytester) -> None:
+        """Concrete test classes inheriting from typing.Protocol can be collected (#12807)."""
+        pytester.makepyfile(
+            """
+            from typing import Protocol
+
+            class TestBase(Protocol):
+                value: int
+
+            class TestConcrete(TestBase):
+                value = 1
+
+                def test_value(self):
+                    assert self.value == 1
+
+            class MixinWithInit:
+                def __init__(self, x):
+                    self.x = x
+
+            class TestWithMixinInit(TestBase, MixinWithInit):
+                value = 2
+
+                def test_skipped(self):
+                    assert True
+            """
+        )
+        result = pytester.runpytest("-W", "default::pytest.PytestCollectionWarning")
+        result.assert_outcomes(passed=1, warnings=2)
+        result.stdout.fnmatch_lines(
+            [
+                "*cannot collect test class 'TestBase' because it has "
+                "a __init__ constructor*",
+                "*cannot collect test class 'TestWithMixinInit' because it has "
+                "a __init__ constructor*",
+            ]
+        )
+
     def test_class_with_new_warning(self, pytester: Pytester) -> None:
         pytester.makepyfile(
             """
