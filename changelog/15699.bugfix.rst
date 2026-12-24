@@ -1,0 +1,1 @@
+With :confval:`tmp_path_retention_policy` set to ``failed``, temporary directories of passed tests that contain read-only files (on Windows) or read-only directories (on other platforms) are now removed when the test ends, instead of being left behind until a later session.

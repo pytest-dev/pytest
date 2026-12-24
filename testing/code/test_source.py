@@ -628,6 +628,46 @@ else:
         assert str(source) == "    y = 7"
 
 
+class TestMatch:
+    def setup_class(self) -> None:
+        self.source = """\
+match x:
+    case 1:
+        y = 3
+    case _ if check(x):
+        y = 5
+"""
+
+    def test_match_line(self) -> None:
+        source = getstatement(0, self.source)
+        assert str(source) == "match x:"
+
+    def test_first_case_line(self) -> None:
+        source = getstatement(1, self.source)
+        assert str(source) == "    case 1:"
+
+    def test_first_case_body(self) -> None:
+        source = getstatement(2, self.source)
+        assert str(source) == "        y = 3"
+
+    def test_later_case_line(self) -> None:
+        """A later case is not part of the previous case's body (#15704)."""
+        source = getstatement(3, self.source)
+        assert str(source) == "    case _ if check(x):"
+
+    def test_later_case_body(self) -> None:
+        source = getstatement(4, self.source)
+        assert str(source) == "        y = 5"
+
+    @pytest.mark.parametrize("first_case", ["", "    case 1:\n        pass\n"])
+    def test_parenthesized_pattern(self, first_case: str) -> None:
+        """The case line itself is included if its pattern starts on a later line."""
+        case = "    case (\n        str()\n        | int()\n    ) if check(x):"
+        source = f"match x:\n{first_case}{case}\n        pass\n"
+        lineno = source.splitlines().index("    ) if check(x):")
+        assert str(getstatement(lineno, source)) == case
+
+
 def test_semicolon() -> None:
     s = """\
 hello ; pytest.skip()
