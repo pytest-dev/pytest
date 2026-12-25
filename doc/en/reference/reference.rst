@@ -3023,6 +3023,7 @@ Collection
 
     Ignore path during collection (multi-allowed).
     Can be specified multiple times.
+    With ``--pyargs``, relative paths also match the end of collected paths.
 
 .. option:: --ignore-glob=PATTERN
 

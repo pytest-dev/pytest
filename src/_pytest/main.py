@@ -452,6 +452,17 @@ def pytest_ignore_collect(collection_path: Path, config: Config) -> bool | None:
     if collection_path in ignore_paths:
         return True
 
+    if excludeopt and config.getoption("pyargs"):
+        for ignore in excludeopt:
+            ignore_path = Path(ignore)
+            if (
+                not ignore_path.is_absolute()
+                and ignore_path.parts
+                and collection_path.parts[-len(ignore_path.parts) :]
+                == ignore_path.parts
+            ):
+                return True
+
     ignore_globs = config._getconftest_pathlist(
         "collect_ignore_glob", path=collection_path.parent
     )
