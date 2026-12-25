@@ -224,6 +224,37 @@ def test_teardown_logging(pytester: Pytester) -> None:
     )
 
 
+def test_teardown_logging_after_setup_error(pytester: Pytester) -> None:
+    pytester.makepyfile(
+        """
+        import logging
+        import pytest
+
+        @pytest.fixture
+        def resource():
+            yield
+            logging.warning("resource teardown logged")
+
+        @pytest.fixture
+        def broken(resource):
+            raise RuntimeError("setup failed")
+
+        def test_example(broken):
+            pass
+        """
+    )
+    result = pytester.runpytest()
+    result.assert_outcomes(errors=1)
+    result.stdout.fnmatch_lines(
+        [
+            "*= ERRORS =*",
+            "*_ ERROR at setup of test_example _*",
+            "*- Captured log teardown -*",
+            "*WARNING*resource teardown logged",
+        ]
+    )
+
+
 @pytest.mark.parametrize("enabled", [True, False])
 def test_log_cli_enabled_disabled(pytester: Pytester, enabled: bool) -> None:
     msg = "critical message logged by test"
