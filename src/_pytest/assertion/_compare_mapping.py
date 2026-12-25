@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from collections.abc import Collection
 from collections.abc import Iterator
+from collections.abc import KeysView
 from collections.abc import Mapping
+from collections.abc import Set as AbstractSet
 import heapq
 import pprint
 
@@ -13,6 +15,17 @@ from _pytest.assertion._typing import NO_TRUNCATION_BUDGET
 from _pytest.assertion._typing import TruncationBudget
 
 
+def _keys_view(mapping: Mapping[object, object]) -> AbstractSet[object]:
+    """Return a set-like view of ``mapping``'s keys.
+
+    Some mappings override ``keys()`` to return a plain list (for example
+    ``starlette.datastructures.Headers``); wrap those in a ``KeysView``, which
+    still resolves membership through the mapping.
+    """
+    keys = mapping.keys()
+    return keys if isinstance(keys, AbstractSet) else KeysView(mapping)
+
+
 def _compare_eq_mapping(
     left: Mapping[object, object],
     right: Mapping[object, object],
@@ -20,9 +33,13 @@ def _compare_eq_mapping(
     verbose: int = 0,
     truncation_budget: TruncationBudget = NO_TRUNCATION_BUDGET,
 ) -> Iterator[str]:
-    set_left = set(left)
-    set_right = set(right)
-    common = set_left.intersection(set_right)
+    # Use the key views rather than ``set(left)``/``set(right)``: their set
+    # operations resolve membership through the mappings themselves, so a
+    # mapping with its own key equivalence (case-insensitive keys, for
+    # example) is compared the way it compares itself.
+    keys_left = _keys_view(left)
+    keys_right = _keys_view(right)
+    common = keys_left & keys_right
     same = {k: left[k] for k in common if left[k] == right[k]}
     if same and verbose < 2:
         yield f"Omitting {len(same)} identical items, use -vv to show"
@@ -38,12 +55,12 @@ def _compare_eq_mapping(
                 + " != "
                 + highlighter(saferepr({k: right[k]}))
             )
-    extra_left = set_left - set_right
+    extra_left = keys_left - keys_right
     len_extra_left = len(extra_left)
     if len_extra_left:
         yield f"Left contains {len_extra_left} more item{'' if len_extra_left == 1 else 's'}:"
         yield from _format_extra_items(left, extra_left, highlighter, truncation_budget)
-    extra_right = set_right - set_left
+    extra_right = keys_right - keys_left
     len_extra_right = len(extra_right)
     if len_extra_right:
         yield f"Right contains {len_extra_right} more item{'' if len_extra_right == 1 else 's'}:"

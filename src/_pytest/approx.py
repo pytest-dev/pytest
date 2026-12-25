@@ -19,7 +19,6 @@ import pprint
 import sys
 from typing import Any
 from typing import Generic
-from typing import SupportsAbs
 from typing import TYPE_CHECKING
 from typing import TypeGuard
 from typing import TypeVar
@@ -504,11 +503,6 @@ class ApproxScalar(Approx[ExpectedT]):
                     f"relative tolerance for a scalar value must be an int, float or Decimal, "
                     f"got {type(rel).__name__}"
                 )
-            if not isinstance(expected, SupportsAbs):
-                raise TypeError(
-                    f"expected value must support abs(...) when relative tolerance is used, "
-                    f"got {type(expected).__name__}"
-                )
         if abs is not None and not isinstance(abs, (int, float, Decimal)):
             raise TypeError(
                 f"absolute tolerance for a scalar value must be an int, float or Decimal, "
@@ -567,10 +561,13 @@ class ApproxScalar(Approx[ExpectedT]):
             # numpy<1.13.  See #3748.
             return all(self.__eq__(a) for a in asarray.flat)
 
-        # Short-circuit exact equality, except for bool and np.bool_
-        if _is_bool(self.expected) and not _is_bool(actual):
+        # Short-circuit exact equality; mixed bool/number is unequal
+        if _is_bool(self.expected):
+            if not _is_bool(actual):
+                return False
+        elif _is_bool(actual) and isinstance(self.expected, Complex | Decimal):
             return False
-        elif actual == self.expected:
+        if actual == self.expected:
             return True
 
         # If either type is non-numeric, fall back to strict equality.
@@ -636,7 +633,8 @@ class ApproxScalar(Approx[ExpectedT]):
         # because we don't want to raise errors about the relative tolerance if
         # we aren't even going to use it.
         rel = self.rel if self.rel is not None else self.DEFAULT_RELATIVE_TOLERANCE
-        # expected is SupportAbs, checked in __init__.
+        # Only reached for numeric expected values: __eq__ returns early
+        # for anything else, so no relative tolerance is computed for it.
         # The typing here is not exact...
         abs_expected: ExpectedT = abs(self.expected)  # type: ignore[arg-type]
         relative_tolerance: float | Decimal = rel * abs_expected  # type: ignore[operator]
@@ -1033,7 +1031,10 @@ def _contains_decimal(expected: object) -> bool:
     if _is_sequence_like(expected):
         # ``.flat`` also makes a 0-d numpy array iterable, which it is not
         # otherwise, despite being sized and subscriptable.
-        values = getattr(expected, "flat", expected)
+        try:
+            values = getattr(expected, "flat", expected)
+        except NotImplementedError:  # ``.flat`` raises like this on a jax.Array
+            return False  # But JAX arrays cannot contain `Decimal` anyway
         return any(isinstance(value, Decimal) for value in values)
     return False
 
@@ -1133,10 +1134,14 @@ def _is_nan(val: Any) -> bool:
     # out-of-float-range values into infinities (see #15005).
     if isinstance(val, Decimal):
         return val.is_nan()
+    if isinstance(val, int):
+        return False
     return math.isnan(val)
 
 
 def _is_inf(val: Any) -> bool:
     if isinstance(val, Decimal):
         return val.is_infinite()
+    if isinstance(val, int):
+        return False
     return math.isinf(val)

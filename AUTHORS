@@ -4,6 +4,7 @@ merlinux GmbH, Germany, office at merlinux eu
 Contributors include::
 
 Aaron Coleman
+Aathithya Arasu S
 Abdeali JK
 Abdelrahman Elbehery
 Abhijeet Kasurde
@@ -23,11 +24,13 @@ Alex Lambson
 Alex Chen
 Alexander Johnson
 Alexander King
+Alexander683
 Alexei Kozlenok
 algojogacor
 Alice Purcell
 Allan Feldman
 Aly Sivji
+Amine-LG
 Amir Elkess
 Ammar Askar
 Anatoly Bubenkoff
@@ -45,6 +48,7 @@ Andrzej Ostrowski
 Andy Freeland
 Anita Hammer
 Anna Tasiopoulou
+Ant Newman
 Anthon van der Neut
 Anthony Shaw
 Anthony Sottile
@@ -54,6 +58,7 @@ Anton Zhilin
 Antony Lee
 Arel Cordero
 Arias Emmanuel
+Ariel Even
 Ariel Pillemer
 Armin Rigo
 Aron Coyle
@@ -114,9 +119,11 @@ Christopher Gilling
 Christopher Head
 Claire Cecil
 Claudio Madotto
+Cleisson
 Clément M.T. Robert
 Cornelius Riemenschneider
 CrazyMerlyn
+Cristi Burca
 Cristian Vera
 Cyrus Maden
 Daara Shaw
@@ -150,6 +157,7 @@ Diego Russo
 Dima Gerasimov
 Dmitry Dygalo
 Dmitry Pribysh
+Dmitry Spikhalsky
 Dominic Mortlock
 Duncan Betts
 Edison Gustavo Muenz
@@ -167,6 +175,7 @@ Eric Hunsberger
 Eric Liu
 Eric Siegerman
 Eric Yuan
+Eric Zhao
 Erik Aronesty
 Erik Hasse
 Erik M. Bray
@@ -187,8 +196,10 @@ Floris Bruynooghe
 Frank Hoffmann
 Fraser Stark
 Freya Bruhin
+Gabriel Gerlero
 Gabriel Landau
 Gabriel Reis
+Gang Eun Lee
 Garion Milazzo
 Garvit Shubham
 Gene Wood
@@ -204,13 +215,18 @@ Grig Gheorghiu
 Grigorii Eremeev (budulianin)
 Guido Wesdorp
 Guoqiang Zhang
+hfycium
 Hamza Mobeen
 Harald Armin Massa
+Harith Nabil
+Harpreet Singh
 Harshna
 Henk-Jaap Wagenaar
 Henry Schreiner
 Holger Kohr
+Huanhuan Li
 Hugo van Kemenade
+Hugohong258
 Hui Wang (coldnight)
 Ian Bicking
 Ian Lesperance
@@ -229,18 +245,22 @@ Jakob van Santen
 Jakub Mitoraj
 James Bourbeau
 James Frost
+James V
 Jan Balster
 Janne Vanhala
 Jason R. Coombs
 Javier Domingo Cansino
+Javier Martinez
 Javier Romero
 Jeff Rackauckas
 Jeff Widman
 Jenni Rinker
 Jens Tröger
 Jiajun Xu
+JOEL JOSEPH KB
 John Eddie Ayson
 John Litborn
+John Merrill
 John Towler
 Jon Parise
 Jon Sonesen
@@ -260,10 +280,12 @@ Jurko Gospodnetić
 Justice Ndou
 Justyna Janczyszyn
 Kale Kundert
+Kalent Chia
 Kamran Ahmad
 Kenny Y
 Karl O. Pinc
 Karthikeyan Singaravelan
+Karunya Muddana
 Katarzyna Jachim
 Katarzyna Król
 Katerina Koukiou
@@ -290,8 +312,10 @@ Liam DeVoe
 Llandy Riveron Del Risco
 Loic Esteve
 lovetheguitar
+Luana Pinho Bueno Penha
 Lukas Bednar
 Luke Murphy
+Maciej Zieliński
 Maciek Fijalkowski
 Madan Kumar
 Maggie Chung
@@ -303,6 +327,7 @@ Marc Mueller
 Marc Schlaich
 Marcel Telka
 Marcelo Duarte Trevisani
+Marcelo Markus
 Marcin Augustynów
 Marcin Bachry
 Marc Bresson
@@ -326,6 +351,7 @@ Matthias Hafner
 Maxim Filipenko
 Maximilian Cosmo Sitter
 mbyt
+mdeck
 Michael Aquilina
 Michael Birtwell
 Michael Droettboom
@@ -346,7 +372,10 @@ Mike Lundy
 Mike Ma
 Milan Lesnek
 minbang930
+Minh Dau
 Miro Hrončok
+Mohanad Yehia
+Mohit Gaur
 Mulat Mekonen
 mrbean-bremen
 Nathan Goldbaum
@@ -366,9 +395,11 @@ Nico Vidal
 Nikesh Chavhan
 Nikolay Kondratyev
 Nipunn Koorapati
+nyvexis1
 Oleg Pidsadnyi
 Oleg Sushchenko
 Oleksandr Zavertniev
+Oleksii Ovdiienko
 Olga Matoula
 Oliver Bestwalter
 Olivier Grisel
@@ -377,7 +408,10 @@ Omer Hadari
 Omri Golan
 Ondřej Súkup
 Onkesh Bansal
+Orel Damari
+Oriya Peretz
 Oscar Benjamin
+Paneendra Kumar
 Parth Patel
 Patrick Hayes
 Patrick Lannigan
@@ -426,6 +460,7 @@ Roberto Polli
 Roland Puntaier
 Romain Dorgueil
 Roman Bolshakov
+Romil Patel
 Ronny Pfannschmidt
 Roqia Salah
 Ross Lawley
@@ -445,6 +480,7 @@ Samuel Therrien (Avasam)
 Samuele Pedroni
 Sanket Duthade
 Sankt Petersbug
+Santiago Fiori
 Saravanan Padmanaban
 Sean Malloy
 Segev Finer
@@ -454,13 +490,16 @@ Seth Junot
 Shantanu Jain
 Sharad Nair
 Shaygan Hooshyari
+Shimon Schwartz
 Shubham Adep
 Simon Blanchard
 Simon Gomizelj
 Simon Holesch
 Simon Kerr
+Simon Philip
 Skylar Downes
 Srinivas Reddy Thatiparthy
+Stamatis-Christos Saridakis
 Stefaan Lippens
 Stefan Farmbauer
 Stefan Scherfke
@@ -469,6 +508,7 @@ Stefanie Molin
 Stefano Taschini
 Steffen Allner
 Stephan Obermann
+Suresh Babu
 Sven
 Sven-Hendrik Haase
 Sviatoslav Sydorenko
@@ -484,6 +524,7 @@ Tareq Alayan
 Tatiana Ovary
 Ted Xiao
 Terje Runde
+theman6660
 Thomas Grainger
 Thomas Hisch
 Tianyu Dongfang
@@ -492,9 +533,11 @@ Tim Strazny
 TJ Bruno
 Tobias Diez
 Tobias Petersen
+Toluwalase Akinyemi
 Tom Dalton
 Tom Most
 Tom Viner
+Toma Ionescu
 Tomáš Gavenčiak
 Tomer Keren
 Tom Kuson
@@ -510,6 +553,7 @@ Victor Maryama
 Victor Rodriguez
 Victor Uriarte
 Vidar T. Fauske
+Vidit Patankar
 Vijay Arora
 Virendra Patil
 Virgil Dupras
@@ -527,14 +571,19 @@ Wil Cooley
 Will Riley
 William Lee
 Wim Glenn
+Wintreist
+wiski-i
 Wouter van Ackooy
 Xixi Zhao
 Xuan Luong
 Xuecong Liao
 Yannick Péroux
 Yao Xiao
+Yash Khambhatta
 Yoav Caspi
+Yu-xiao404
 Yuliang Shao
+Yury V. Zaytsev
 Yusuke Kadowaki
 Yutian Li
 Yuval Shimon

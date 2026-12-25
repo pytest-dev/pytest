@@ -51,7 +51,7 @@ dependencies = [
     "exceptiongroup>=1; python_version<'3.11'",
     "iniconfig>=2",
     "packaging>=24",
-    "pluggy>=1.5,<2",
+    "pluggy>=1.6,<2",
     "pygments>=2.15",
     "tomli>=2; python_version<'3.11'",
 ]
@@ -66,7 +66,8 @@ optional-dependencies.dev = [
     # Test execution and coverage
     "coverage>=7.5",
     "hypothesis>=6.75",
-    "mock",
+    # mock 5.2.0 imports asyncio.set_event_loop_policy, removed in Python 3.16.
+    "mock; python_version<'3.16'",
     "numpy>=1.26",
     "pexpect>=4.9",
     "pytest-xdist>=3.5",
@@ -267,6 +268,13 @@ lint.pyupgrade.keep-runtime-typing = false
 [tool.pylint.main]
 # Maximum number of characters on a single line.
 max-line-length = 120
+# Report pylint comments that are useless, unclear or outdated.
+enable = [
+    "bad-inline-option",
+    "deprecated-pragma",
+    "use-symbolic-message-instead",
+    "useless-suppression",
+]
 disable = [
     "abstract-method",
     "arguments-differ",
@@ -383,7 +391,7 @@ disable = [
     "unidiomatic-typecheck",
     "unnecessary-comprehension",
     "unnecessary-dunder-call",
-    "unnecessary-lambda",
+    "unnecessary-lambda",                     # PLW0108 from ruff
     "unnecessary-lambda-assignment",
     "unpacking-non-sequence",
     "unspecified-encoding",
@@ -480,6 +488,8 @@ filterwarnings = [
     # https://github.com/pytest-dev/pytest/issues/2366
     # https://github.com/pytest-dev/pytest/pull/13057
     'default::pytest.PytestFDWarning',
+    # pytest's own tests use custom parametrization IDs which are not selectable with -k.
+    'ignore::pytest.PytestParametrizationWarning',
     # https://github.com/pexpect/pexpect/issues/827
     # CPython emits this from os.forkpty() with stacklevel=1, so it is attributed
     # to stdlib pty (caller of os.forkpty via pty.fork), not ptyprocess. Match on
@@ -491,6 +501,12 @@ filterwarnings = [
     # Cython-compiled numpy.random warns on import under PyPy 3.11.16 (PyPy 8.0);
     # hypothesis imports it whenever numpy is loaded, failing any @given test.
     'ignore:cython.collection_type only works on PyPy:RuntimeWarning',
+    # elementpath (via xmlschema) warns on import when the running Python's
+    # Unicode version is newer than its bundled tables (Python 3.16 alphas).
+    'ignore:unexpected Unicode version:UnicodeWarning',
+    # xmlschema and elementpath still import typing.AnyStr (deprecated in 3.16).
+    'ignore:.typing\.AnyStr. is deprecated:DeprecationWarning:xmlschema.*',
+    'ignore:.typing\.AnyStr. is deprecated:DeprecationWarning:elementpath.*',
 ]
 pytester_example_dir = "testing/example_scripts"
 markers = [

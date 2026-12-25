@@ -1,0 +1,1 @@
+Fixed ``INI_STRING_TYPE_NON_STR_VALUE`` deprecation warning being a shared warning instance instead of an ``UnformattedWarning`` factory, which caused traceback frames to accumulate when emitted multiple times under ``-W error``.
