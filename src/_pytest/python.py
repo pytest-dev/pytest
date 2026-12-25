@@ -967,11 +967,15 @@ def hasinit(obj: object) -> bool:
         if init is _PROTOCOL_INIT and not getattr(obj, "_is_protocol", False):
             # Concrete subclasses of typing.Protocol inherit _no_init_or_replace_init
             # until first instantiation; inspect the MRO without mutating obj.
-            for base in getattr(obj, "__mro__", ()):
-                base_init = base.__dict__.get("__init__", _PROTOCOL_INIT)
-                if base_init is not _PROTOCOL_INIT:
-                    init = base_init
-                    break
+            init = next(
+                (
+                    base_init
+                    for base in getattr(obj, "__mro__", ())
+                    if (base_init := base.__dict__.get("__init__", _PROTOCOL_INIT))
+                    is not _PROTOCOL_INIT
+                ),
+                init,
+            )
         return init != object.__init__
     return False
 
