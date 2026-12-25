@@ -1,0 +1,1 @@
+pytest no longer fails with an error such as ``unexpected value continuation`` when it cannot parse a ``setup.cfg`` that has no pytest section. A ``.cfg`` file passed with :option:`-c` still has to be valid.
