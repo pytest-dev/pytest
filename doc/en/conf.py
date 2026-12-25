@@ -1,10 +1,18 @@
 from __future__ import annotations
 
+from base64 import b64encode
+from hashlib import sha512
+from http.client import HTTPException
+from io import BytesIO
+import json
+import logging
 import os
 from pathlib import Path
 import shutil
+import tarfile
 from textwrap import dedent
 from typing import TYPE_CHECKING
+from urllib.request import urlopen
 
 from pytest import __version__ as full_version
 
@@ -286,7 +294,69 @@ if IS_RELEASE_ON_RTD:
 # https://www.sphinx-doc.org/en/master/development/tutorials/extending_syntax.html#the-setup-function
 
 
+def _download_datatables(outdir: Path) -> bool:
+    """Copy the pinned assets, returning False if a download fails."""
+    lock = json.loads(Path(__file__).with_name("package-lock.json").read_bytes())
+    static = outdir / "_static"
+    static.mkdir(exist_ok=True)
+    for name, asset in (
+        ("datatables.net", "js/dataTables.min.js"),
+        ("datatables.net-dt", "css/dataTables.dataTables.min.css"),
+    ):
+        package = lock["packages"][f"node_modules/{name}"]
+        url = package["resolved"]
+        if not url.startswith(f"https://registry.npmjs.org/{name}/-/"):
+            raise ValueError(f"Unexpected registry for {name}")
+        try:
+            with urlopen(url, timeout=15) as response:
+                data = response.read()
+        except (OSError, HTTPException) as exc:
+            # Keep the static table usable even for offline builds with -W.
+            logging.getLogger("pytest.docs").warning(
+                "WARNING: Could not load DataTables: %s", exc
+            )
+            return False
+        digest = b64encode(sha512(data).digest()).decode("ascii")
+        if package["integrity"] != f"sha512-{digest}":
+            raise ValueError(f"Integrity check failed for {name}")
+        with tarfile.open(fileobj=BytesIO(data), mode="r:gz") as archive:
+            stream = archive.extractfile(f"package/{asset}")
+            if stream is None:
+                raise ValueError(f"Missing {asset} in {name}")
+            (static / Path(asset).name).write_bytes(stream.read())
+    return True
+
+
+def _plugin_list_assets(
+    app: sphinx.application.Sphinx,
+    pagename: str,
+    templatename: str,
+    context: dict[str, object],
+    doctree: object,
+) -> None:
+    if pagename != "reference/plugin_list" or app.builder.name != "html":
+        return
+
+    if not _download_datatables(Path(app.outdir)):
+        return
+
+    app.add_css_file("dataTables.dataTables.min.css")
+    app.add_js_file("dataTables.min.js")
+    app.add_js_file(
+        None,
+        body=dedent("""
+            document.addEventListener('DOMContentLoaded', () => {
+                new DataTable('table.pytest-plugin-list', {
+                    pageLength: 100,
+                    lengthMenu: [25, 50, 100, 250, {label: 'All', value: -1}],
+                });
+            });
+        """),
+    )
+
+
 def setup(app: sphinx.application.Sphinx) -> None:
+    app.connect("html-page-context", _plugin_list_assets)
     app.add_crossref_type(
         "fixture",
         "fixture",
