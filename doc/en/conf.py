@@ -294,8 +294,8 @@ if IS_RELEASE_ON_RTD:
 # https://www.sphinx-doc.org/en/master/development/tutorials/extending_syntax.html#the-setup-function
 
 
-def _download_datatables(outdir: Path) -> None:
-    """Copy only the required assets from the pinned npm packages."""
+def _download_datatables(outdir: Path) -> bool:
+    """Copy the pinned assets, returning False if a download fails."""
     lock = json.loads(Path(__file__).with_name("package-lock.json").read_bytes())
     static = outdir / "_static"
     static.mkdir(exist_ok=True)
@@ -307,8 +307,15 @@ def _download_datatables(outdir: Path) -> None:
         url = package["resolved"]
         if not url.startswith(f"https://registry.npmjs.org/{name}/-/"):
             raise ValueError(f"Unexpected registry for {name}")
-        with urlopen(url, timeout=15) as response:
-            data = response.read()
+        try:
+            with urlopen(url, timeout=15) as response:
+                data = response.read()
+        except (OSError, HTTPException) as exc:
+            # Keep the static table usable even for offline builds with -W.
+            logging.getLogger("pytest.docs").warning(
+                "WARNING: Could not load DataTables: %s", exc
+            )
+            return False
         digest = b64encode(sha512(data).digest()).decode("ascii")
         if package["integrity"] != f"sha512-{digest}":
             raise ValueError(f"Integrity check failed for {name}")
@@ -317,6 +324,7 @@ def _download_datatables(outdir: Path) -> None:
             if stream is None:
                 raise ValueError(f"Missing {asset} in {name}")
             (static / Path(asset).name).write_bytes(stream.read())
+    return True
 
 
 def _plugin_list_assets(
@@ -329,27 +337,21 @@ def _plugin_list_assets(
     if pagename != "reference/plugin_list" or app.builder.name != "html":
         return
 
-    try:
-        _download_datatables(Path(app.outdir))
-    except (
-        OSError,
-        HTTPException,
-        EOFError,
-        tarfile.TarError,
-        KeyError,
-        ValueError,
-    ) as exc:
-        # Keep the static table usable even for offline builds with -W.
-        logging.getLogger("pytest.docs").warning(
-            "WARNING: Could not load DataTables: %s", exc
-        )
+    if not _download_datatables(Path(app.outdir)):
         return
 
     app.add_css_file("dataTables.dataTables.min.css")
     app.add_js_file("dataTables.min.js")
     app.add_js_file(
         None,
-        body="document.addEventListener('DOMContentLoaded', () => new DataTable('table.pytest-plugin-list'));",
+        body=dedent("""
+            document.addEventListener('DOMContentLoaded', () => {
+                new DataTable('table.pytest-plugin-list', {
+                    pageLength: 100,
+                    lengthMenu: [25, 50, 100, 250, {label: 'All', value: -1}],
+                });
+            });
+        """),
     )
 
 
