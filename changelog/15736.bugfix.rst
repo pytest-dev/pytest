@@ -1,0 +1,4 @@
+Fixed the ``import file mismatch`` check on file systems without usable inode numbers:
+
+* It no longer reports a mismatch between a file and itself when the inode number changes between two calls, for example on Docker Desktop for Mac bind mounts.
+* It no longer misses real mismatches when the inode number is 0 for every file, for example on some Windows network drives, where one test module could silently run in place of another.

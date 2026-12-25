@@ -8,6 +8,7 @@ from collections.abc import Sequence
 import errno
 import importlib.abc
 import importlib.machinery
+import itertools
 import os.path
 from pathlib import Path
 import pickle
@@ -562,26 +563,60 @@ def test_visit_ignores_errors(tmp_path: Path) -> None:
     ] == ["bar", "foo"]
 
 
-@pytest.mark.skipif(not sys.platform.startswith("win"), reason="Windows only")
-def test_samefile_false_negatives(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
-    """
-    import_file() should not raise ImportPathMismatchError if the paths are exactly
-    equal on Windows. It seems directories mounted as UNC paths make os.path.samefile
-    return False, even when they are clearly equal.
-    """
-    module_path = tmp_path.joinpath("my_module.py")
-    module_path.write_text("def foo(): return 42", encoding="utf-8")
-    monkeypatch.syspath_prepend(tmp_path)
+class TestImportPathUnusableFileId:
+    """import_path() must not rely on the inode number / file ID alone: some file
+    systems report 0 for every file (#14864), others a different number for the same
+    file on each call (#7678, #15736)."""
 
-    with monkeypatch.context() as mp:
-        # Forcibly make os.path.samefile() return False here to ensure we are comparing
-        # the paths too. Using a context to narrow the patch as much as possible given
-        # this is an important system function.
-        mp.setattr(os.path, "samefile", lambda x, y: False)
-        module = import_path(
-            module_path, root=tmp_path, consider_namespace_packages=False
+    @pytest.fixture(params=["zero", "unstable"])
+    def unusable_file_id(
+        self, request: pytest.FixtureRequest, monkeypatch: MonkeyPatch
+    ) -> None:
+        real_stat = os.stat
+        file_ids = (
+            itertools.repeat(0) if request.param == "zero" else itertools.count(1)
         )
-    assert getattr(module, "foo")() == 42
+
+        def stat(*args: Any, **kwargs: Any) -> os.stat_result:
+            st = real_stat(*args, **kwargs)
+            return os.stat_result((st[0], next(file_ids), *st[2:]))
+
+        monkeypatch.setattr(os, "stat", stat)
+
+    def import_path(self, path: Path) -> ModuleType:
+        return import_path(path, root=path.parent, consider_namespace_packages=False)
+
+    @pytest.fixture(autouse=True)
+    def restore_import_state(self, monkeypatch: MonkeyPatch) -> Iterator[None]:
+        monkeypatch.setattr(sys, "path", sys.path[:])
+        yield
+        sys.modules.pop("my_module", None)
+
+    @pytest.fixture
+    def module_path(self, tmp_path: Path) -> Path:
+        path = tmp_path / "real" / "my_module.py"
+        path.parent.mkdir()
+        path.write_text("def foo(): return 42", encoding="utf-8")
+        return path
+
+    @pytest.mark.usefixtures("unusable_file_id")
+    def test_same_path(self, module_path: Path) -> None:
+        assert self.import_path(module_path).foo() == 42
+
+    @pytest.mark.usefixtures("unusable_file_id")
+    def test_same_file_via_symlink(self, module_path: Path, tmp_path: Path) -> None:
+        symlink_or_skip(module_path.parent, tmp_path / "link")
+        mod = self.import_path(module_path)
+        assert self.import_path(tmp_path / "link" / "my_module.py") is mod
+
+    @pytest.mark.usefixtures("unusable_file_id")
+    def test_different_file(self, module_path: Path, tmp_path: Path) -> None:
+        other = tmp_path / "other" / "my_module.py"
+        other.parent.mkdir()
+        other.write_text("def foo(): return 0", encoding="utf-8")
+        self.import_path(module_path)
+        with pytest.raises(ImportPathMismatchError):
+            self.import_path(other)
 
 
 def test_samefile_nofollow(tmp_path: Path) -> None:
