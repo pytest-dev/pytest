@@ -741,6 +741,7 @@ def test_syspath_prepend_with_namespace_packages(
 
 def test_setattr_magicmock_child_restored():
     from unittest.mock import MagicMock
+
     from _pytest.monkeypatch import MonkeyPatch
 
     shared = MagicMock()
