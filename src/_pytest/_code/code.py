@@ -1031,7 +1031,8 @@ class ExceptionInfoFormatter:
         start of its last line, as in CPython's own tracebacks.
 
         Returns an empty dict when there is no column information, or when the
-        expression covers all of the code on its lines: highlighting it would
+        expression covers all of the code on its lines or is the call making up
+        the whole value of an assignment or ``return``: highlighting it would
         add nothing.
         """
         if end_line_index is None or colno is None or end_colno is None:
@@ -1064,6 +1065,10 @@ class ExceptionInfoFormatter:
             if start > code_start or end < code_end:
                 covers_everything = False
         if covers_everything:
+            return {}
+        if last_index == line_index and _is_whole_value_call(
+            source.raw_lines[line_index], *spans[line_index]
+        ):
             return {}
         return spans
 
@@ -1706,6 +1711,37 @@ def _byte_offset_to_character_offset(line: str, offset: int) -> int:
     """Converts a byte based offset in a string to a code-point."""
     as_utf8 = line.encode("utf-8")
     return len(as_utf8[:offset].decode("utf-8", errors="replace"))
+
+
+def _is_whole_value_call(raw_line: str, start: int, end: int) -> bool:
+    """Return whether ``raw_line[start:end]`` is a call that is the whole
+    value of the assignment or ``return`` statement on ``raw_line``.
+
+    Like CPython's tracebacks, this covers ``x = f(1)`` (one name as target)
+    and ``return f(1)`` (calling a plain name), where the carets would only
+    repeat what the line already says.
+    """
+    code_start = len(raw_line) - len(raw_line.lstrip())
+    code = raw_line[code_start:].rstrip()
+    try:
+        statement = ast.parse(code).body[0]
+    except (SyntaxError, IndexError):
+        return False
+    match statement:
+        case ast.Return(value=ast.Call(func=ast.Name()) as value):
+            pass
+        case ast.Assign(targets=[ast.Name()], value=ast.Call() as value):
+            pass
+        case _:
+            return False
+    if value.lineno != 1 or value.end_lineno != 1:
+        return False
+    assert value.end_col_offset is not None
+    value_start = code_start + _byte_offset_to_character_offset(code, value.col_offset)
+    value_end = code_start + _byte_offset_to_character_offset(
+        code, value.end_col_offset
+    )
+    return (value_start, value_end) == (start, end)
 
 
 def _get_anchors(segment: str) -> tuple[int, int] | None:

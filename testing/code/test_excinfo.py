@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 import _pytest._code
 from _pytest._code.code import _get_anchors
+from _pytest._code.code import _is_whole_value_call
 from _pytest._code.code import ExceptionChainRepr
 from _pytest._code.code import ExceptionInfo
 from _pytest._code.code import ExceptionInfoFormatter
@@ -1303,6 +1304,62 @@ raise ValueError()
         *_, code, markers = reprtb.lines
         assert code.endswith('return d["key"]["inner"] + 1')
         assert markers == " " * code.index("d[") + "~~~~~~~~^^^^^^^^^"
+
+    @pytest.mark.parametrize(
+        ("line", "expected"),
+        [
+            ("result = foo(1)", True),
+            ("    return foo(1)", True),
+            ("result = obj.method(1)", True),
+            ("result = foo(1)  # comment", True),
+            # CPython still marks a call on an attribute in a return.
+            ("return obj.method(1)", False),
+            ("result = foo(1) + 1", False),
+            ("result = [foo(1)]", False),
+            ("a = b = foo(1)", False),
+            ("a, b = foo(1)", False),
+            ("obj.attr = foo(1)", False),
+            ("result += foo(1)", False),
+            ("foo(1)", False),
+            ("if x: return foo(1)", False),
+            ("def f(", False),
+        ],
+    )
+    def test_is_whole_value_call(self, line: str, expected: bool) -> None:
+        """Only a call making up the whole value of a simple assignment or
+        ``return`` is unmarked, as in CPython."""
+        call = "foo(1)" if "foo(1)" in line else "obj.method(1)"
+        start = line.find(call)
+        assert start >= 0 or not expected
+        end = start + len(call)
+        assert _is_whole_value_call(line, start, end) is expected
+
+    @pytest.mark.skipif(
+        "sys.version_info < (3,11)",
+        reason="Column level traceback info added in python 3.11",
+    )
+    @pytest.mark.parametrize("style", ["short", "long"])
+    def test_repr_traceback_entry_no_markers_whole_value_call(
+        self, importasmod, style: TracebackStyle
+    ) -> None:
+        """A call that is the whole value of an assignment or ``return`` gets
+        no marker line."""
+        mod = importasmod(
+            """
+            def foo(a):
+                raise ValueError
+            def assigned():
+                result = foo(1)
+            def returned():
+                return foo(1)
+        """
+        )
+        p = ExceptionInfoFormatter(style=style)
+        for function in (mod.assigned, mod.returned):
+            with pytest.raises(ValueError) as excinfo:
+                function()
+            reprtb = p.repr_traceback_entry(excinfo.traceback[-2])
+            assert not any(set(line.strip()) <= set("~^") for line in reprtb.lines)
 
     @pytest.mark.skipif(
         "sys.version_info < (3,11)",
