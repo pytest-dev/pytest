@@ -543,3 +543,32 @@ def test_cache_error(pytester: Pytester) -> None:
             "* 1 passed in *",
         ]
     )
+
+
+def test_cache_invalid_date(pytester: Pytester) -> None:
+    pytester.makepyfile(
+        """
+        def test_1(): assert False
+        """
+    )
+    pytester.runpytest("--stepwise")
+
+    cache_file = pytester.path / f".pytest_cache/v/{STEPWISE_CACHE_DIR}"
+    data = json.loads(cache_file.read_text(encoding="UTF-8"))
+    data["last_cache_date_str"] = "not-a-date"
+    cache_file.write_text(json.dumps(data), encoding="UTF-8")
+
+    pytester.makepyfile(
+        """
+        def test_1(): pass
+        """
+    )
+    result = pytester.runpytest("--stepwise", "-v")
+    result.stdout.fnmatch_lines(
+        [
+            "stepwise: error reading cache, discarding (ValueError: *",
+            "stepwise: no previously failed tests, not skipping.",
+            "*::test_1 *PASSED*",
+            "* 1 passed in *",
+        ]
+    )

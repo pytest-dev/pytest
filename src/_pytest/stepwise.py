@@ -113,12 +113,15 @@ class StepwisePlugin:
         if cached_dict:
             try:
                 last_failed: str | None = cached_dict["last_failed"]
+                last_cache_date_str: str = cached_dict["last_cache_date_str"]
+                # Validate now so a corrupted date string discards the cache cleanly.
+                datetime.fromisoformat(last_cache_date_str)
                 return StepwiseCacheInfo(
                     NodeId.parse(last_failed) if last_failed is not None else None,
                     cached_dict["last_test_count"],
-                    cached_dict["last_cache_date_str"],
+                    last_cache_date_str,
                 )
-            except (KeyError, TypeError) as e:
+            except (KeyError, TypeError, ValueError) as e:
                 error = f"{type(e).__name__}: {e}"
                 self.report_status.append(f"error reading cache, discarding ({error})")
 
