@@ -613,6 +613,41 @@ class TestApprox:
             assert a == approx(x, rel=5e-8, abs=0.0)
             assert a != approx(x, rel=5e-9, abs=0.0)
 
+    @pytest.mark.parametrize("sign", [1, -1])
+    @pytest.mark.parametrize("rel", [None, 1e-6])
+    def test_large_integer_relative_tolerance(self, sign: int, rel: float | None):
+        expected = sign * 10**400
+        reference = approx(expected, rel=rel)
+        # Place integer differences on either side of the exact float product.
+        numerator, denominator = (1e-6).as_integer_ratio()
+        boundary = abs(expected) * numerator // denominator
+        with decimal.localcontext() as context:
+            context.prec = 2
+            context.traps[decimal.FloatOperation] = True
+            flags_before = context.flags.copy()
+            assert expected + 1 == reference
+            assert expected + boundary == reference
+            assert expected + boundary + 1 != reference
+            assert expected * 2 != reference
+            assert repr(reference).endswith("± 1.0e+394")
+            assert context.flags == flags_before
+
+    def test_large_integer_relative_tolerance_keeps_larger_absolute_tolerance(self):
+        expected = 10**5000  # Larger than Python's default int-to-string digit cap.
+        reference = approx(expected, rel=0.0, abs=2)
+        assert expected + 2 == reference
+        assert expected + 3 != reference
+
+    def test_large_integer_with_unusable_relative_tolerance(self) -> None:
+        # An infinite relative tolerance has no exact integer form to fall back on.
+        with pytest.raises(OverflowError):
+            assert 10**400 + 1 == approx(10**400, rel=float("inf"))
+
+    def test_large_integer_with_negative_relative_tolerance(self) -> None:
+        # Negative tolerances are rejected as for any other expected value.
+        with pytest.raises(ValueError, match="relative tolerance can't be negative"):
+            assert 10**400 + 1 == approx(10**400, rel=-1.0)
+
     def test_absolute_tolerance(self):
         within_1e8_abs = [(1e8 + 9e-9, 1e8), (1e0 + 9e-9, 1e0), (1e-8 + 9e-9, 1e-8)]
         for a, x in within_1e8_abs:
