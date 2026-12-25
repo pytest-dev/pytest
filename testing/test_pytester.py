@@ -95,6 +95,22 @@ def test_pytester_runs_with_plugin(pytester: Pytester) -> None:
     result.assert_outcomes(passed=1)
 
 
+def test_copy_example_requires_example_dir(pytester: Pytester) -> None:
+    pytester.makeini("[pytest]")
+    pytester.makefile(".txt", example="sample")
+    pytester.makepyfile(
+        """
+        import pytest
+
+        def test_copy(pytester):
+            with pytest.raises(ValueError, match="pytester_example_dir is unset"):
+                pytester.copy_example("example.txt")
+        """
+    )
+    result = pytester.runpytest("-p", "pytester")
+    result.assert_outcomes(passed=1)
+
+
 def test_pytester_with_doctest(pytester: Pytester) -> None:
     """Check that pytester can be used within doctests.
 
