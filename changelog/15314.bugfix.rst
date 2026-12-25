@@ -1,0 +1,1 @@
+Fixed :func:`pytest.approx` reporting wrapped-around differences when the expected value is a sequence and the obtained value is a NumPy integer array: NumPy scalars are now unboxed before the difference is computed, matching the behavior for NumPy array expected values.
