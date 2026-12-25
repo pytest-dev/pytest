@@ -1734,8 +1734,7 @@ def _is_whole_value_call(raw_line: str, start: int, end: int) -> bool:
             pass
         case _:
             return False
-    if value.lineno != 1 or value.end_lineno != 1:
-        return False
+    # ``code`` is one line, so the value is too.
     assert value.end_col_offset is not None
     value_start = code_start + _byte_offset_to_character_offset(code, value.col_offset)
     value_end = code_start + _byte_offset_to_character_offset(
@@ -1784,8 +1783,6 @@ def _get_anchors(segment: str) -> tuple[int, int] | None:
             end = offset(expr.end_col_offset)
         case _:
             return None
-    if not 0 <= start < end:
-        return None
     return start, end
 
 
