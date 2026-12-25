@@ -268,7 +268,16 @@ class MonkeyPatch:
             # resolve dynamically (#10644).
             target_dict = getattr(target, "__dict__", None)
             if isinstance(target_dict, Mapping):
-                oldval = target_dict.get(name, NOTSET)
+                if name in target_dict:
+                    oldval = target_dict[name]
+                elif hasattr(type(target), name):
+                    # Inherited class attribute: leave NOTSET so undo removes the
+                    # shadowing instance entry created by setattr (#10644).
+                    oldval = NOTSET
+                else:
+                    # Dynamically provided attribute (e.g. a MagicMock child):
+                    # keep the original value so undo restores it.
+                    oldval = getattr(target, name, NOTSET)
         setattr(target, name, value)
         self._setattr.append((target, name, oldval))
 

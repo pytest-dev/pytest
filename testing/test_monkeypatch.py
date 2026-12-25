@@ -737,3 +737,19 @@ def test_syspath_prepend_with_namespace_packages(
 
     modules_tmpdir.joinpath("main_app.py").write_text("app = True", encoding="utf-8")
     from main_app import app  # noqa: F401
+
+
+def test_setattr_magicmock_child_restored():
+    from unittest.mock import MagicMock
+    from _pytest.monkeypatch import MonkeyPatch
+
+    shared = MagicMock()
+    shared.connect  # ensure child mock exists
+
+    mp = MonkeyPatch()
+    mp.setattr(shared, "connect", MagicMock(return_value=1))
+    assert shared.connect() == 1
+    mp.undo()
+    # after undo, the original child mock must be usable
+    shared.connect.return_value = 2
+    assert shared.connect() == 2
