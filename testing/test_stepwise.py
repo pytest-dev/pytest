@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 import json
 from pathlib import Path
+import textwrap
 
 from _pytest.cacheprovider import Cache
 from _pytest.monkeypatch import MonkeyPatch
@@ -283,6 +284,83 @@ def test_stepwise_skip_is_independent(pytester: Pytester) -> None:
             "FAILED test_stepwise_skip_is_independent.py::test_one - assert False",
             "FAILED test_stepwise_skip_is_independent.py::test_two - assert False",
             "*Interrupted: Test failed, continuing from this test next run.*",
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    "first_test",
+    [
+        pytest.param(
+            """
+            @pytest.fixture
+            def broken_teardown():
+                yield
+                assert False
+
+            def test_1(broken_teardown):
+                assert False
+            """,
+            id="call-and-teardown",
+        ),
+        pytest.param(
+            """
+            def test_1(subtests):
+                for i in range(2):
+                    with subtests.test(i=i):
+                        assert False
+            """,
+            id="subtests",
+        ),
+        pytest.param(
+            """
+            class Test(unittest.TestCase):
+                def test_1(self):
+                    for i in range(2):
+                        with self.subTest(i=i):
+                            assert False
+            """,
+            id="unittest-subtests",
+        ),
+    ],
+)
+def test_stepwise_skip_test_with_multiple_failures(
+    pytester: Pytester, first_test: str
+) -> None:
+    """--stepwise-skip ignores all failures of the first failing test, not only
+    the first one reported."""
+    pytester.makepyfile(
+        "import unittest\nimport pytest\n"
+        + textwrap.dedent(first_test)
+        + textwrap.dedent(
+            """
+            def test_2(): pass
+            def test_3(): assert False
+            def test_4(): pass
+            """
+        )
+    )
+    result = pytester.runpytest("--stepwise", "-v")
+    result.stdout.fnmatch_lines(["*::test_1 *", "*Interrupted: Test failed*"])
+    result.stdout.no_fnmatch_line("*::test_2 *")
+
+    # Ignore test_1, stop at test_3.
+    result = pytester.runpytest("--stepwise-skip", "-v")
+    result.stdout.fnmatch_lines(
+        [
+            "*::test_2 PASSED*",
+            "*::test_3 FAILED*",
+            "*Interrupted: Test failed*",
+        ]
+    )
+    result.stdout.no_fnmatch_line("*::test_4 *")
+
+    # test_3 is now the test to continue from.
+    result = pytester.runpytest("--stepwise", "-v")
+    result.stdout.fnmatch_lines(
+        [
+            "stepwise: skipping 2 already passed items *",
+            "*::test_3 FAILED*",
         ]
     )
 
