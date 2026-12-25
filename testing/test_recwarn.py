@@ -82,6 +82,17 @@ class TestSubclassWarningPop:
         _warn = record.pop(self.ParentWarning)
         assert _warn.category is self.ChildWarning
 
+    def test_pop_returns_first_for_unrelated_categories(self):
+        import warnings
+
+        with pytest.warns(Warning) as record:
+            warnings.warn("first", UserWarning)
+            warnings.warn("second", RuntimeWarning)
+            warnings.warn("third", DeprecationWarning)
+
+        _warn = record.pop()
+        assert str(_warn.message) == "first"
+
 
 class TestWarningsRecorderChecker:
     def test_recording(self) -> None:
