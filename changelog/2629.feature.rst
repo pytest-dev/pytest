@@ -1,0 +1,7 @@
+Added :option:`--looponfail`, which runs the tests in a subprocess and waits for files to change.
+Then it runs the failed tests again until all pass, followed by all tests.
+
+Python files below the :ref:`rootdir <rootdir>` are polled.
+Plugins can provide a better file watcher with the new :hook:`pytest_looponfail_watcher` hook.
+
+It replaces the option of the same name in ``pytest-xdist``, whose ``xdist.looponfail`` plugin is now ignored.

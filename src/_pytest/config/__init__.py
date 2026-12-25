@@ -339,6 +339,8 @@ def directory_arg(path: str, optname: str) -> str:
 essential_plugins = (
     "mark",
     "main",
+    # Between main and helpconfig, so --help and the like take precedence.
+    "looponfail",
     "runner",
     "fixtures",
     "helpconfig",  # Provides -p.
@@ -605,6 +607,8 @@ class PytestPluginManager(PluginManager):
                     )
                 )
             )
+            return None
+        if name in _pytest.deprecated.REPLACED_EXTERNAL_PLUGINS:
             return None
         plugin_name = super().register(plugin, name)
         if plugin_name is not None:

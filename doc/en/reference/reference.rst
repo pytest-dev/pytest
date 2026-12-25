@@ -855,6 +855,8 @@ reporting or interaction with exceptions:
 .. autofunction:: pytest_keyboard_interrupt
 .. hook:: pytest_exception_interact
 .. autofunction:: pytest_exception_interact
+.. hook:: pytest_looponfail_watcher
+.. autofunction:: pytest_looponfail_watcher
 .. hook:: pytest_enter_pdb
 .. autofunction:: pytest_enter_pdb
 .. hook:: pytest_leave_pdb
@@ -2997,6 +2999,14 @@ Test Execution Control
 
     * ``all`` (default): runs the full test suite again
     * ``none``: just emits a message about no known failures and exits successfully
+
+.. option:: -f, --looponfail
+
+    Run the tests in a subprocess and wait for files to change.
+    Then run the failed tests again until all pass, followed by all tests.
+
+    Only available on the command line, not with :func:`pytest.main`.
+    See :hook:`pytest_looponfail_watcher` for replacing the file watcher.
 
 .. option:: --runxfail
 
