@@ -1,0 +1,1 @@
+Clarified how to specify paths for :option:`--ignore` and node IDs for :option:`--deselect` when running pytest from a subdirectory.

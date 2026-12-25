@@ -43,6 +43,11 @@ you will see that ``pytest`` only collects test-modules, which do not match the 
 
     ========================= 5 passed in 0.02 seconds =========================
 
+Relative :option:`--ignore` paths are resolved from the current working directory,
+including when supplied through :confval:`addopts`. For exclusions that should
+work from any directory, set :globalvar:`collect_ignore` in a ``conftest.py``.
+Its paths are relative to that file.
+
 The :option:`--ignore-glob` option allows to ignore test file paths based on Unix shell-style wildcards.
 If you want to exclude test-modules that end with ``_01.py``, execute ``pytest`` with :option:`--ignore-glob='*_01.py'`.
 
@@ -54,6 +59,14 @@ For example, say ``tests/foobar/test_foobar_01.py`` contains ``test_a`` and ``te
 You can run all of the tests within ``tests/`` *except* for ``tests/foobar/test_foobar_01.py::test_a``
 by invoking ``pytest`` with ``--deselect=tests/foobar/test_foobar_01.py::test_a``.
 ``pytest`` allows multiple ``--deselect`` options.
+
+:option:`--deselect` matches a node ID prefix. Its path is relative to the
+:ref:`rootdir <rootdir>`. For example, from inside ``tests/``, this command ignores
+the ``hello/`` directory and deselects ``test_a``.
+
+.. code-block:: console
+
+    $ pytest --rootdir=.. --ignore=hello --deselect=tests/foobar/test_foobar_01.py::test_a
 
 .. _duplicate-paths:
 
