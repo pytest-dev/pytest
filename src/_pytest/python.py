@@ -30,6 +30,7 @@ from typing import final
 from typing import get_args
 from typing import Literal
 from typing import NoReturn
+from typing import Protocol
 from typing import TYPE_CHECKING
 import warnings
 
@@ -953,9 +954,28 @@ class Class(PyCollector):
         )
 
 
+class _EmptyProtocol(Protocol):
+    pass
+
+
+_PROTOCOL_INIT = _EmptyProtocol.__init__
+
+
 def hasinit(obj: object) -> bool:
     init: object = getattr(obj, "__init__", None)
     if init:
+        if init is _PROTOCOL_INIT and not getattr(obj, "_is_protocol", False):
+            # Concrete subclasses of typing.Protocol inherit _no_init_or_replace_init
+            # until first instantiation; inspect the MRO without mutating obj.
+            init = next(
+                (
+                    base_init
+                    for base in getattr(obj, "__mro__", ())
+                    if (base_init := base.__dict__.get("__init__", _PROTOCOL_INIT))
+                    is not _PROTOCOL_INIT
+                ),
+                init,
+            )
         return init != object.__init__
     return False
 

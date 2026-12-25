@@ -1,0 +1,1 @@
+Concrete test classes inheriting from :class:`typing.Protocol` are now collected by pytest instead of being skipped with a ``__init__`` constructor warning, while keeping the warning for protocols themselves and subclasses that inherit a custom ``__init__``.
