@@ -1966,7 +1966,8 @@ def test_preparse_ordering_with_setuptools(
     )
     monkeypatch.setenv("PYTEST_PLUGINS", "mytestplugin")
     config = pytester.parseconfig()
-    plugin = config.pluginmanager.getplugin("mytestplugin")
+    plugin = config.pluginmanager.get_plugin("mytestplugin")
+    assert plugin is not None
     assert plugin.x == 42
 
 

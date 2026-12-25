@@ -14,6 +14,25 @@ Deprecated Features
 Below is a complete list of all pytest features which are considered deprecated. Using those features will issue
 :class:`~pytest.PytestWarning` or subclasses, which can be filtered using :ref:`standard warning filters <warnings>`.
 
+.. _pluginmanager-getplugin:
+
+``PytestPluginManager.getplugin()``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. deprecated:: 10.0
+
+``PytestPluginManager.getplugin()`` is an old alias of pluggy's
+:meth:`~pluggy.PluginManager.get_plugin` and will be removed in pytest 11.
+
+.. code-block:: python
+
+    # Deprecated
+    tr = config.pluginmanager.getplugin("terminalreporter")
+
+    # Use this instead
+    tr = config.pluginmanager.get_plugin("terminalreporter")
+
+
 .. _toml-numeric-strings:
 
 Numeric strings for integer options in TOML

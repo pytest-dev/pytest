@@ -17,6 +17,7 @@ from warnings import warn
 
 from _pytest.warning_types import PytestDeprecationWarning
 from _pytest.warning_types import PytestRemovedIn10Warning
+from _pytest.warning_types import PytestRemovedIn11Warning
 from _pytest.warning_types import UnformattedWarning
 
 
@@ -176,6 +177,13 @@ TERMINAL_WRITE_LINE_BYTES = UnformattedWarning(
     PytestRemovedIn10Warning,
     "Passing bytes to TerminalReporter.write_line() is deprecated, pass a str instead.\n"
     "See https://docs.pytest.org/en/stable/deprecations.html#terminalreporter-write-line-bytes",
+)
+
+
+PLUGINMANAGER_GETPLUGIN = UnformattedWarning(
+    PytestRemovedIn11Warning,
+    "PytestPluginManager.getplugin() is deprecated, use get_plugin() instead.\n"
+    "See https://docs.pytest.org/en/stable/deprecations.html#pluginmanager-getplugin",
 )
 
 

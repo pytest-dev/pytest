@@ -1,0 +1,1 @@
+``PytestPluginManager.getplugin()`` is deprecated, use :meth:`~pytest.PytestPluginManager.get_plugin` instead -- see :ref:`pluginmanager-getplugin`.

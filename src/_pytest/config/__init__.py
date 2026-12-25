@@ -621,7 +621,12 @@ class PytestPluginManager(PluginManager):
         return plugin_name
 
     def getplugin(self, name: str):
-        # Support deprecated naming because plugins (xdist e.g.) use it.
+        """:meta private:
+
+        .. deprecated:: 10.0
+            Use :meth:`get_plugin` instead.
+        """
+        warnings.warn(_pytest.deprecated.PLUGINMANAGER_GETPLUGIN.format(), stacklevel=2)
         plugin: _PluggyPlugin | None = self.get_plugin(name)
         return plugin
 
