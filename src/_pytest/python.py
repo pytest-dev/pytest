@@ -532,6 +532,7 @@ def importtestmodule(
 ):
     # We assume we are only called once per module.
     importmode = config.getoption("--import-mode")
+    skip_toplevel = config.getoption("traceback_skip_toplevel", ())
     try:
         mod = import_path(
             path,
@@ -541,7 +542,9 @@ def importtestmodule(
         )
     except SyntaxError as e:
         raise nodes.Collector.CollectError(
-            ExceptionInfo.from_current().getrepr(style="short")
+            ExceptionInfo.from_current().getrepr(
+                style="short", skip_toplevel=skip_toplevel
+            )
         ) from e
     except ImportPathMismatchError as e:
         raise nodes.Collector.CollectError(
@@ -558,7 +561,7 @@ def importtestmodule(
         if config.get_verbosity() < 2:
             exc_info.traceback = exc_info.traceback.filter(filter_traceback)
         exc_repr = (
-            exc_info.getrepr(style="short")
+            exc_info.getrepr(style="short", skip_toplevel=skip_toplevel)
             if exc_info.traceback
             else exc_info.exconly()
         )
@@ -1924,12 +1927,15 @@ class Function(PyobjMixin, nodes.Item):
             # issue364: mark all but first and last frames to
             # only show a single-line message for each frame.
             if self.config.getoption("tbstyle", "auto") == "auto":
-                if len(ntraceback) > 2:
+                shown = ntraceback.skip_toplevel(
+                    self.config.getoption("traceback_skip_toplevel", ())
+                )
+                if len(shown) > 2:
                     ntraceback = Traceback(
                         (
-                            ntraceback[0],
-                            *(t.with_repr_style("short") for t in ntraceback[1:-1]),
-                            ntraceback[-1],
+                            shown[0],
+                            *(t.with_repr_style("short") for t in shown[1:-1]),
+                            shown[-1],
                         )
                     )
 

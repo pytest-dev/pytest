@@ -235,6 +235,15 @@ class TestTraceback_f_g_h:
         else:
             assert len(ntraceback) == len(traceback)
 
+    def test_traceback_skip_toplevel_without_module_name(self) -> None:
+        namespace: dict[str, Any] = {}
+        exec("def f(): raise ValueError", namespace)
+        with pytest.raises(ValueError) as excinfo:
+            namespace["f"]()
+        traceback = excinfo.traceback
+        assert len(traceback) == 2
+        assert traceback.skip_toplevel([__name__]) == traceback[1:]
+
     def test_traceback_recursion_index(self):
         def f(n):
             if n < 10:

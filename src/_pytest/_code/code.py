@@ -458,6 +458,21 @@ class Traceback(list[TracebackEntry]):
             fn = excinfo_or_fn
         return Traceback(filter(fn, self))
 
+    def skip_toplevel(self, names: Iterable[str]) -> Traceback:
+        """Return a Traceback instance without the entries of the given packages
+        and modules.
+
+        A name covers the module itself and everything below it: ``django.db``
+        covers ``django.db.models``, but not ``django.dbx``.
+        """
+        prefixes = tuple(f"{name}." for name in names)
+
+        def is_kept(entry: TracebackEntry) -> bool:
+            module = entry.frame.f_globals.get("__name__", "")
+            return not f"{module}.".startswith(prefixes)
+
+        return self.filter(is_kept)
+
     def recursionindex(self) -> int | None:
         """Return the index of the frame/TracebackEntry where recursion originates if
         appropriate, None if no recursion occurred."""
@@ -731,6 +746,7 @@ class ExceptionInfo(Generic[E]):
         truncate_locals: bool = True,
         truncate_args: bool = True,
         chain: bool = True,
+        skip_toplevel: Sequence[str] = (),
     ) -> ReprExceptionInfo | ExceptionChainRepr:
         """Return str()able representation of this exception info.
 
@@ -768,6 +784,10 @@ class ExceptionInfo(Generic[E]):
         :param bool chain:
             If chained exceptions should be shown.
 
+        :param skip_toplevel:
+            Names of packages and modules whose entries are skipped, in addition
+            to the entries hidden by ``tbfilter``.
+
         .. versionchanged:: 3.9
 
             Added the ``chain`` parameter.
@@ -793,6 +813,7 @@ class ExceptionInfo(Generic[E]):
             truncate_locals=truncate_locals,
             truncate_args=truncate_args,
             chain=chain,
+            skip_toplevel=skip_toplevel,
         )
         return fmt.repr_excinfo(self)
 
@@ -915,6 +936,7 @@ class ExceptionInfoFormatter:
     truncate_locals: bool = True
     truncate_args: bool = True
     chain: bool = True
+    skip_toplevel: Sequence[str] = ()
 
     astcache: dict[str | Path, ast.AST] = dataclasses.field(
         default_factory=dict, init=False, repr=False
@@ -1190,8 +1212,21 @@ class ExceptionInfoFormatter:
                 return np
         return str(path)
 
-    def repr_traceback(self, excinfo: ExceptionInfo[BaseException]) -> ReprTraceback:
+    def _filter_traceback(self, excinfo: ExceptionInfo[BaseException]) -> Traceback:
         traceback = filter_excinfo_traceback(self.tbfilter, excinfo)
+        return traceback.skip_toplevel(self.skip_toplevel)
+
+    def _all_hidden_message(self, excinfo: ExceptionInfo[BaseException]) -> str:
+        if filter_excinfo_traceback(self.tbfilter, excinfo):
+            return "All traceback entries are hidden by `--traceback-skip-toplevel`."
+        return "All traceback entries are hidden. Pass `--full-trace` to see hidden and internal frames."
+
+    def repr_traceback(self, excinfo: ExceptionInfo[BaseException]) -> ReprTraceback:
+        if self.style in ("line", "value"):
+            # These styles show no entries, so there is nothing to skip.
+            traceback = filter_excinfo_traceback(self.tbfilter, excinfo)
+        else:
+            traceback = self._filter_traceback(excinfo)
 
         if isinstance(excinfo.value, RecursionError):
             traceback, extraline = self._truncate_recursive_traceback(traceback)
@@ -1200,7 +1235,7 @@ class ExceptionInfoFormatter:
 
         if not traceback:
             if extraline is None:
-                extraline = "All traceback entries are hidden. Pass `--full-trace` to see hidden and internal frames."
+                extraline = self._all_hidden_message(excinfo)
             entries = [self.repr_traceback_entry(None, excinfo)]
             return ReprTraceback(entries, extraline, style=self.style)
 
@@ -1279,14 +1314,14 @@ class ExceptionInfoFormatter:
                 # See https://github.com/pytest-dev/pytest/issues/9159
                 reprtraceback: ReprTraceback | ReprTracebackNative
                 if isinstance(e, BaseExceptionGroup):
-                    traceback = filter_excinfo_traceback(self.tbfilter, excinfo)
+                    traceback = self._filter_traceback(excinfo)
                     extraline = (
-                        "All traceback entries are hidden. Pass `--full-trace` to see hidden and internal frames."
-                        if not traceback
-                        else None
+                        self._all_hidden_message(excinfo) if not traceback else None
                     )
                     tb_exc = TracebackException.from_exception(excinfo.value)
-                    _filter_tracebackexception(tb_exc, excinfo.value, self.tbfilter)
+                    _filter_tracebackexception(
+                        tb_exc, excinfo.value, self._filter_traceback
+                    )
                     reprtraceback = ReprTracebackNative(
                         list(tb_exc.format()),
                         extraline=extraline,

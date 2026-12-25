@@ -1,0 +1,2 @@
+Added the :option:`--traceback-skip-toplevel` option, which skips the traceback entries of the given packages or modules, for example ``--traceback-skip-toplevel=_pytest,pluggy,sqlalchemy``.
+It works with and without :option:`--full-trace`.
