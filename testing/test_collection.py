@@ -1562,6 +1562,88 @@ def test_collect_sub_with_symlinks(use_pkg: bool, pytester: Pytester) -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "module_source, exit_code, outcomes",
+    [
+        pytest.param(
+            'import pytest; pytest.skip("module skipped", allow_module_level=True)',
+            ExitCode.OK,
+            {"passed": 1, "skipped": 1},
+            id="module-level-skip",
+        ),
+        pytest.param(
+            'import pytest; pytest.importorskip("missing_collectstart_dependency")',
+            ExitCode.OK,
+            {"passed": 1, "skipped": 1},
+            id="importorskip",
+        ),
+        pytest.param(
+            """
+            import sys
+            assert "unittest" not in sys.modules
+            import unittest
+            raise unittest.SkipTest("module skipped")
+            """,
+            ExitCode.OK,
+            {"passed": 1, "skipped": 1},
+            id="unittest-skip",
+        ),
+        pytest.param(
+            'import pytest; pytest.skip("module skipped")',
+            ExitCode.INTERRUPTED,
+            {"errors": 1},
+            id="disallowed-module-level-skip",
+        ),
+        pytest.param(
+            "import missing_collectstart_dependency",
+            ExitCode.INTERRUPTED,
+            {"errors": 1},
+            id="import-error",
+        ),
+    ],
+)
+def test_collectstart_import_outcomes(
+    pytester: Pytester,
+    module_source: str,
+    exit_code: ExitCode,
+    outcomes: dict[str, int],
+) -> None:
+    pytester.makeconftest(
+        """
+        import pytest
+
+        def pytest_collectstart(collector: pytest.Collector) -> None:
+            if isinstance(collector, pytest.Module):
+                _ = collector.obj
+        """
+    )
+    pytester.makepyfile(test_module=module_source, test_other="def test_pass(): pass")
+
+    # The built-in unittest plugin would import unittest before collection.
+    result = pytester.runpytest_subprocess("-p", "no:unittest")
+
+    assert result.ret == exit_code
+    result.assert_outcomes(**outcomes)
+    result.stdout.no_fnmatch_line("*INTERNALERROR*")
+
+
+def test_collectstart_plugin_error(pytester: Pytester) -> None:
+    pytester.makeconftest(
+        """
+        import pytest
+
+        def pytest_collectstart(collector: pytest.Collector) -> None:
+            raise RuntimeError("plugin bug")
+        """
+    )
+    pytester.makepyfile("def test_pass(): pass")
+
+    result = pytester.runpytest()
+
+    assert result.ret == ExitCode.INTERNAL_ERROR
+    result.stdout.fnmatch_lines("INTERNALERROR> *RuntimeError: plugin bug")
+
+
 def test_collector_respects_tbstyle(pytester: Pytester) -> None:
     p1 = pytester.makepyfile("assert 0")
     result = pytester.runpytest(p1, "--tb=native")

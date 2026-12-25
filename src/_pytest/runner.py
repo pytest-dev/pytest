@@ -522,15 +522,24 @@ def pytest_make_collect_report(collector: Collector) -> CollectReport:
     call = CallInfo.from_call(
         collect, "collect", reraise=(KeyboardInterrupt, SystemExit)
     )
+    return _make_collect_report_from_call(collector, call)
+
+
+def _collect_skip_exceptions() -> tuple[type[BaseException], ...]:
+    unittest = sys.modules.get("unittest")
+    if unittest is not None:
+        return (Skipped, unittest.SkipTest)
+    return (Skipped,)
+
+
+def _make_collect_report_from_call(
+    collector: Collector, call: CallInfo[list[Item | Collector]]
+) -> CollectReport:
     longrepr: tuple[str, int, str] | str | TerminalRepr | None = None
     if not call.excinfo:
         outcome: Literal["passed", "skipped", "failed"] = "passed"
     else:
-        skip_exceptions = [Skipped]
-        unittest = sys.modules.get("unittest")
-        if unittest is not None:
-            skip_exceptions.append(unittest.SkipTest)
-        if isinstance(call.excinfo.value, tuple(skip_exceptions)):
+        if isinstance(call.excinfo.value, _collect_skip_exceptions()):
             outcome = "skipped"
             r_ = collector._repr_failure_py(call.excinfo, "line")
             assert isinstance(r_, ExceptionChainRepr), repr(r_)
@@ -699,8 +708,24 @@ class SetupState:
 
 def collect_one_node(collector: Collector) -> CollectReport:
     ihook = collector.ihook
-    ihook.pytest_collectstart(collector=collector)
-    rep: CollectReport = ihook.pytest_make_collect_report(collector=collector)
+    rep: CollectReport
+    try:
+        ihook.pytest_collectstart(collector=collector)
+    except BaseException as exc:
+        if not isinstance(exc, (*_collect_skip_exceptions(), Collector.CollectError)):
+            raise
+        rep = _make_collect_report_from_call(
+            collector,
+            CallInfo(
+                result=None,
+                excinfo=ExceptionInfo.from_current(),
+                duration=timing.UNMEASURED,
+                when="collect",
+                _ispytest=True,
+            ),
+        )
+    else:
+        rep = ihook.pytest_make_collect_report(collector=collector)
     call = rep.__dict__.pop("call", None)
     if call and check_interactive_exception(call, rep):
         ihook.pytest_exception_interact(node=collector, call=call, report=rep)
