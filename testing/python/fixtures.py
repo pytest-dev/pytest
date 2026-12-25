@@ -4755,10 +4755,11 @@ def test_fixture_post_finalizer_hook_exception(pytester: Pytester) -> None:
     )
 
 
-def test_cache_key_equal_ignores_dict_order() -> None:
+def test_dict_cache_keys() -> None:
     nan = float("nan")
     # Reuse the same object even when it compares unequal to itself.
     assert _cache_key_equal({"a": [nan], "b": 2}, {"b": 2, "a": [nan]})
+    assert not _cache_key_equal({"a": [nan]}, {"a": [nan], "b": 2})
     assert not _cache_key_equal({"a": [nan]}, {"a": [float("nan")]})
 
 
@@ -4802,10 +4803,11 @@ class TestParamValueKey:
         assert ParamValueKey({"a": 1}, 0) == ParamValueKey({"b": 2}, 0)
         assert ParamValueKey({"a": 1}, 0) != ParamValueKey({"a": 1}, 1)
 
-    def test_exotic_eq(self) -> None:
+    @pytest.mark.parametrize("exc", [TypeError, ValueError, RuntimeError])
+    def test_exotic_eq(self, exc: type[Exception]) -> None:
         class Exotic:
             def __eq__(self, other: object) -> bool:
-                raise ValueError("cannot compare")
+                raise exc("cannot compare")
 
             def __hash__(self) -> int:
                 return 0
