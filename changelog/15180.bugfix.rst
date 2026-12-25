@@ -1,0 +1,2 @@
+The :confval:`faulthandler_timeout` now stays active after a failure, so it also covers the rest of the test and its fixture teardown.
+It is paused while in the debugger and continues with the remaining time afterwards. Previously the first failure or debugger session disabled it for the rest of the test.

@@ -1670,6 +1670,8 @@ passed multiple times. The expected format is ``name=value``. For example::
    fixture setup and teardown). Implemented using the :func:`faulthandler.dump_traceback_later` function,
    so all caveats there apply.
 
+   Time spent in the debugger does not count towards the timeout.
+
    .. tab:: toml
 
        .. code-block:: toml
