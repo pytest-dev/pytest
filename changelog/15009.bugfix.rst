@@ -1,0 +1,1 @@
+:func:`pytest.approx` now shows its failure details for dicts and object numpy arrays whose values are not numbers, as it already did for lists, instead of an internal error.
