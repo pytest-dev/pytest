@@ -1713,8 +1713,7 @@ class Config:
         self.issue_config_time_warning(PytestConfigWarning(message), stacklevel=3)
 
     def _get_unknown_ini_keys(self) -> set[str]:
-        known_keys = self._parser._inidict.keys() | self._parser._ini_aliases.keys()
-        return self._inicfg.keys() - known_keys
+        return self._inicfg.keys() - self._parser._ini_names.keys()
 
     def parse(self, args: list[str], addopts: bool = True) -> None:
         # Parse given cmdline arguments into this config object.
@@ -1927,7 +1926,7 @@ class Config:
         If the value read from the configuration file does not match the
         registered ``type``, a :class:`~pytest.UsageError` is raised.
         """
-        canonical_name = self._parser._ini_aliases.get(name, name)
+        canonical_name = self._parser._ini_names.get(name, name)
         try:
             return self._inicache[canonical_name]
         except KeyError:
@@ -1957,7 +1956,7 @@ class Config:
 
     def _getini(self, name: str):
         # If this is an alias, resolve to canonical name.
-        canonical_name = self._parser._ini_aliases.get(name, name)
+        canonical_name = self._parser._ini_names.get(name, name)
 
         try:
             _description, type, default = self._parser._inidict[canonical_name]
@@ -1966,12 +1965,11 @@ class Config:
 
         # Collect all possible values (canonical name + aliases) from _inicfg.
         # Each candidate is (ConfigValue, is_canonical).
-        candidates = []
-        if canonical_name in self._inicfg:
-            candidates.append((self._inicfg[canonical_name], True))
-        for alias, target in self._parser._ini_aliases.items():
-            if target == canonical_name and alias in self._inicfg:
-                candidates.append((self._inicfg[alias], False))
+        candidates = [
+            (self._inicfg[key], key == canonical_name)
+            for key, target in self._parser._ini_names.items()
+            if target == canonical_name and key in self._inicfg
+        ]
 
         if not candidates:
             return default

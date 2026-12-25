@@ -1651,7 +1651,7 @@ class TestConfigAPI:
                 try:
                     parser.addini("new_option", "second option", aliases=["existing"])
                 except ValueError as e:
-                    assert "alias 'existing' conflicts with existing configuration option" in str(e)
+                    assert "'existing' is already a name of ini option 'existing'" in str(e)
                 else:
                     assert False, "Should have raised ValueError"
             """
@@ -1668,7 +1668,7 @@ class TestConfigAPI:
                     parser.addini("option2", "second option", aliases=["shared_alias"])
                     raise AssertionError("Should have raised ValueError")
                 except ValueError as e:
-                    assert "'shared_alias' is already an alias of 'option1'" in str(e)
+                    assert "'shared_alias' is already a name of ini option 'option1'" in str(e)
             """
         )
         pytester.parseconfig()
@@ -1687,6 +1687,21 @@ class TestConfigAPI:
     )
     def test_get_ini_default_for_type(self, type: Any, expected: Any) -> None:
         assert get_ini_default_for_type(type) == expected
+
+    def test_addini_name_conflicts_with_alias_error(self, pytester: Pytester) -> None:
+        """An option cannot use a name that is already an alias (#15748)."""
+        pytester.makeconftest(
+            """
+            import pytest
+
+            def pytest_addoption(parser):
+                parser.addini("option1", "first option", default="first", aliases=["shared"])
+                with pytest.raises(ValueError, match="'shared' is already a name of ini option 'option1'"):
+                    parser.addini("shared", "second option", default="second")
+            """
+        )
+        config = pytester.parseconfig()
+        assert config.getini("shared") == "first"
 
     def test_confcutdir_check_isdir(self, pytester: Pytester) -> None:
         """Give an error if --confcutdir is not a valid directory (#2078)"""
