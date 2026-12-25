@@ -13,6 +13,13 @@ def test_ordering() -> None:
     assert Scope.Class > Scope.Function
 
 
+def test_ordering_incompatible_type() -> None:
+    with pytest.raises(TypeError):
+        _ = Scope.Function < "module"  # type: ignore[operator]
+    with pytest.raises(TypeError):
+        _ = Scope.Function > None  # type: ignore[operator]
+
+
 def test_next_lower() -> None:
     assert Scope.Session.next_lower() is Scope.Package
     assert Scope.Package.next_lower() is Scope.Module
