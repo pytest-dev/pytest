@@ -458,8 +458,8 @@ def pytest_ignore_collect(collection_path: Path, config: Config) -> bool | None:
             if (
                 not ignore_path.is_absolute()
                 and ignore_path.parts
-                and collection_path.parts[-len(ignore_path.parts) :]
-                == ignore_path.parts
+                and Path(*collection_path.parts[-len(ignore_path.parts) :])
+                == ignore_path
             ):
                 return True
 

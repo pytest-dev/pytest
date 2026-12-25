@@ -1904,6 +1904,27 @@ def test_pyargs_ignore_relative_path(
     result.assert_outcomes(passed=1)
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows is case-insensitive")
+def test_pyargs_ignore_relative_path_case_insensitive(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    site_packages = pytester.path / "site-packages"
+    monkeypatch.syspath_prepend(site_packages)
+    pytester.makepyfile(
+        **{
+            "site-packages/pkg/__init__.py": "",
+            "site-packages/pkg/test_keep.py": "def test_keep(): pass",
+            "site-packages/pkg/test_ignored.py": (
+                "def test_ignored(): raise AssertionError"
+            ),
+        }
+    )
+
+    result = pytester.runpytest("--pyargs", "pkg", "--ignore=TEST_IGNORED.PY")
+    assert result.ret == 0
+    result.assert_outcomes(passed=1)
+
+
 def test_do_not_collect_symlink_siblings(
     pytester: Pytester, tmp_path: Path, request: pytest.FixtureRequest
 ) -> None:
