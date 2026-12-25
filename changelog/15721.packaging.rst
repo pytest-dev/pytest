@@ -1,0 +1,3 @@
+``pluggy`` 2 is now allowed. The requirement is ``pluggy>=1.6,<3``.
+
+With pluggy 2, ``--traceconfig`` no longer lists blocked plugins among the active plugins.
