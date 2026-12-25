@@ -1,6 +1,7 @@
 # mypy: allow-untyped-defs
 from __future__ import annotations
 
+import ast
 import fnmatch
 import importlib
 import io
@@ -18,6 +19,7 @@ import _pytest._code
 from _pytest._code.code import ExceptionChainRepr
 from _pytest._code.code import ExceptionInfo
 from _pytest._code.code import ExceptionInfoFormatter
+from _pytest._code.code import fold_decorator_literals
 from _pytest._io import TerminalWriter
 from _pytest.monkeypatch import MonkeyPatch
 from _pytest.pathlib import bestrelpath
@@ -2736,6 +2738,42 @@ class TestCollapseDecoratorLiterals:
             ],
             consecutive=True,
         )
+
+    def test_empty_lines_are_unchanged(self) -> None:
+        assert fold_decorator_literals([]) == ([], 0)
+
+    def test_invalid_source_is_unchanged(self) -> None:
+        lines = ["@"]
+        assert fold_decorator_literals(lines) == (lines, 0)
+
+    def test_class_decorator_is_unchanged(self) -> None:
+        lines = [
+            "@deco(",
+            "    [",
+            "        1,",
+            "    ]",
+            ")",
+            "class Test:",
+            "    pass",
+        ]
+        assert fold_decorator_literals(lines) == (lines, 0)
+
+    def test_literal_after_before_lineno_is_unchanged(self) -> None:
+        lines = [
+            "@deco(",
+            "    [",
+            "        1,",
+            "    ]",
+            ")",
+            "def test_it():",
+            "    pass",
+        ]
+        assert fold_decorator_literals(lines, before_lineno=2) == (lines, 0)
+
+    def test_literal_outside_lines_is_unchanged(self) -> None:
+        tree = ast.parse("@deco([\n    1,\n])\ndef test_it():\n    pass\n")
+        lines = ["@deco(["]
+        assert fold_decorator_literals(lines, tree) == (lines, 0)
 
     def test_full_source_when_very_verbose(self, pytester: Pytester) -> None:
         pytester.makepyfile(self.SOURCE)

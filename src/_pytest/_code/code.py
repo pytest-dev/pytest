@@ -14,7 +14,6 @@ import os
 from pathlib import Path
 import re
 import sys
-import textwrap
 from traceback import extract_tb
 from traceback import format_exception
 from traceback import format_exception_only
@@ -920,17 +919,16 @@ def fold_decorator_literals(
     original_lines = [line.rstrip("\r\n") for line in lines]
     if not original_lines or not original_lines[0].lstrip().startswith("@"):
         return original_lines, 0
-    margin = ""
+    work_lines = list(original_lines)
     if tree is None:
-        text = textwrap.dedent("\n".join(original_lines))
-        work_lines = text.split("\n")
-        margin = original_lines[0][: len(original_lines[0]) - len(work_lines[0])]
+        source = "\n".join(work_lines)
+        if source[0].isspace():
+            source = "if True:\n" + source
+            firstlineno = 1
         try:
-            tree = ast.parse(text)
+            tree = ast.parse(source)
         except SyntaxError:
             return original_lines, 0
-    else:
-        work_lines = list(original_lines)
     function = next(
         (
             node
@@ -944,9 +942,8 @@ def fold_decorator_literals(
     values: list[ast.List | ast.Tuple | ast.Set | ast.Dict] = []
     for decorator in function.decorator_list if function else []:
         for value in _iter_multiline_literals(decorator):
-            if value.end_lineno is not None and (
-                before_lineno is None or value.end_lineno < before_lineno
-            ):
+            assert value.end_lineno is not None
+            if before_lineno is None or value.end_lineno < before_lineno:
                 values.append(value)
     removed = 0
     for value in sorted(values, key=lambda value: value.lineno, reverse=True):
@@ -974,8 +971,6 @@ def fold_decorator_literals(
         removed += end - start
     if not removed:
         return original_lines, 0
-    if margin:
-        work_lines = [margin + line if line else line for line in work_lines]
     return work_lines, removed
 
 

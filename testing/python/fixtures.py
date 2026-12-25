@@ -818,6 +818,48 @@ class TestFillFixtures:
             consecutive=True,
         )
 
+    def test_funcarg_lookup_error_collapses_decorator_literals_in_multiline_string(
+        self, pytester: Pytester
+    ) -> None:
+        source = textwrap.dedent(
+            """
+            import pytest
+
+            pm = pytest.mark
+
+            class TestClass:
+                @pm.parametrize(
+                    "value",
+                    [
+                        "a",
+                    ],
+                    ids=[
+                        "id",
+                    ],
+                )
+                def test_it(self, value, broken):
+                    message = MESSAGE
+                    pass
+            """
+        ).replace("MESSAGE", '"""\nunindented\n"""')
+        pytester.makepyfile(source)
+
+        result = pytester.runpytest()
+
+        result.stdout.fnmatch_lines(
+            [
+                "file*test_funcarg_lookup_error_collapses_decorator_literals_in_multiline_string.py, line *",
+                "      @pm.parametrize(",
+                '          "value",',
+                "          [...],",
+                "          ids=[...],",
+                "      )",
+                "      def test_it(self, value, broken):",
+                "E       fixture 'broken' not found",
+            ],
+            consecutive=True,
+        )
+
     def test_funcarg_lookup_error_full_source_when_very_verbose(
         self, pytester: Pytester
     ) -> None:
