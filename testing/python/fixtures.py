@@ -1577,7 +1577,7 @@ class TestFixtureUsages:
                 def __eq__(self, _):
                     class NoBool:
                         def __bool__(self):
-                            raise RuntimeError
+                            raise TypeError
                     return NoBool()
 
             import pytest
@@ -1594,6 +1594,32 @@ class TestFixtureUsages:
         )
         result = pytester.runpytest()
         result.stdout.fnmatch_lines(["*4 passed*"])
+
+    @pytest.mark.parametrize(
+        "params", ["[float('nan'), 1]", "[Decimal('sNaN'), Decimal(1)]"]
+    )
+    def test_parameterized_fixture_reuses_identical_parameter(
+        self, pytester: Pytester, params: str
+    ) -> None:
+        pytester.makepyfile(
+            f"""
+            from decimal import Decimal
+            import pytest
+
+            @pytest.fixture(scope="module", params={params})
+            def data(request):
+                return [request.param]
+
+            def test_first(data):
+                assert len(data) == 1
+                data.append("cached")
+
+            def test_second(data):
+                assert len(data) == 2
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=4)
 
     def test_funcarg_parametrized_and_used_twice(self, pytester: Pytester) -> None:
         pytester.makepyfile(
