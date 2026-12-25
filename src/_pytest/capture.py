@@ -12,6 +12,7 @@ from collections.abc import Iterator
 import contextlib
 import io
 from io import UnsupportedOperation
+import logging
 import os
 import sys
 from tempfile import TemporaryFile
@@ -42,6 +43,7 @@ from _pytest.nodes import Collector
 from _pytest.nodes import File
 from _pytest.nodes import Item
 from _pytest.reports import CollectReport
+from _pytest.warning_types import PytestWarning
 
 
 # typing.AnyStr is deprecated from Python 3.16 on.
@@ -157,11 +159,78 @@ def _windowsconsoleio_workaround(stream: TextIO) -> None:
     sys.stderr = _reopen_stdio(sys.stderr, "wb")
 
 
+def _find_stale_logging_stream_handlers(
+    old_stdout: TextIO,
+    old_stderr: TextIO,
+) -> list[str]:
+    loggers = [logging.getLogger()]
+    loggers.extend(
+        logger
+        for logger in logging.Logger.manager.loggerDict.values()
+        if isinstance(logger, logging.Logger)
+    )
+
+    stale_handlers = []
+    for logger in loggers:
+        for handler in logger.handlers:
+            if not isinstance(handler, logging.StreamHandler):
+                continue
+
+            if handler.stream is old_stdout and sys.stdout is not old_stdout:
+                stream_name = "sys.stdout"
+            elif handler.stream is old_stderr and sys.stderr is not old_stderr:
+                stream_name = "sys.stderr"
+            else:
+                continue
+
+            handler_type = f"{type(handler).__module__}.{type(handler).__qualname__}"
+            stale_handlers.append(
+                f"logger {logger.name!r}, handler {handler_type} "
+                f"(name={handler.name!r}), stream {stream_name}"
+            )
+
+    return stale_handlers
+
+
+def _warn_if_stale_logging_streams(
+    config: Config,
+    old_stdout: TextIO,
+    old_stderr: TextIO,
+) -> None:
+    stale_handlers = _find_stale_logging_stream_handlers(old_stdout, old_stderr)
+    if not stale_handlers:
+        return
+
+    config.issue_config_time_warning(
+        PytestWarning(
+            "Logging handlers still reference standard streams that pytest "
+            "replaced while setting up fd capture on Windows: "
+            + "; ".join(stale_handlers)
+            + ". Logging through these handlers may fail with an invalid "
+            "handle error. Configure logging after pytest has started, "
+            "update each affected handler with handler.setStream(sys.stdout) "
+            "or handler.setStream(sys.stderr), as appropriate, "
+            "or run pytest with --capture=sys."
+        ),
+        stacklevel=2,
+    )
+
+
 @hookimpl(wrapper=True)
 def pytest_load_initial_conftests(early_config: Config) -> Generator[None]:
     ns = early_config.known_args_namespace
     if ns.capture == "fd":
+        old_stdout = sys.stdout
+        old_stderr = sys.stderr
+
         _windowsconsoleio_workaround(sys.stdout)
+
+        _warn_if_stale_logging_streams(
+            early_config,
+            old_stdout,
+            old_stderr,
+        )
+
     _colorama_workaround()
     _readline_workaround()
     pluginmanager = early_config.pluginmanager
