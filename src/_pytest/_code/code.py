@@ -977,12 +977,16 @@ class ExceptionInfoFormatter:
         spans = self._get_highlight_spans(
             source, line_index, end_line_index, colno, end_colno
         )
+        anchors = self._get_highlight_anchors(source, line_index, end_line_index, spans)
         if short:
             line = source.lines[line_index].strip()
             lines.append(space_prefix + line)
             lines.extend(
                 self._get_highlight_arrows(
-                    source.raw_lines[line_index], line, spans.get(line_index)
+                    source.raw_lines[line_index],
+                    line,
+                    spans.get(line_index),
+                    anchors,
                 )
             )
         else:
@@ -999,7 +1003,10 @@ class ExceptionInfoFormatter:
                     lines.append(space_prefix + line)
                 lines.extend(
                     self._get_highlight_arrows(
-                        source.raw_lines[index], line, spans.get(index)
+                        source.raw_lines[index],
+                        line,
+                        spans.get(index),
+                        anchors if index == line_index else None,
                     )
                 )
         if excinfo is not None:
@@ -1061,17 +1068,43 @@ class ExceptionInfoFormatter:
         return spans
 
     @staticmethod
+    def _get_highlight_anchors(
+        source: Source,
+        line_index: int,
+        end_line_index: int | None,
+        spans: Mapping[int, tuple[int, int]],
+    ) -> tuple[int, int] | None:
+        """Return the character span of the failing operation within the
+        failing expression, when the expression is on a single line.
+
+        See :func:`_get_anchors`.
+        """
+        if end_line_index != line_index or line_index not in spans:
+            return None
+        start, end = spans[line_index]
+        anchors = _get_anchors(source.raw_lines[line_index][start:end])
+        if anchors is None:
+            return None
+        return start + anchors[0], start + anchors[1]
+
+    @staticmethod
     def _get_highlight_arrows(
-        raw_line: str, line: str, span: tuple[int, int] | None
+        raw_line: str,
+        line: str,
+        span: tuple[int, int] | None,
+        anchors: tuple[int, int] | None = None,
     ) -> list[str]:
         """Return the line of carets marking ``span`` under ``line``.
 
         ``line`` is ``raw_line`` as displayed, with some of its leading
-        whitespace removed.
+        whitespace removed. When ``anchors`` is given, only that part of
+        ``span`` gets carets and the rest of it gets tildes, as in CPython.
 
         Example with a span pointing to the bar expression:
                    "foo() + bar()"
         returns    "        ^^^^^"
+        and, with anchors pointing to the call's parentheses:
+        returns    "        ~~~^^"
         """
         if span is None:
             return []
@@ -1082,8 +1115,16 @@ class ExceptionInfoFormatter:
         # Count terminal columns, not characters: wide characters such as
         # CJK ones take two columns.
         padding = _display_width(line[: start - removed_indent])
-        num_carets = _display_width(raw_line[start:end])
-        return ["    " + " " * padding + "^" * num_carets]
+        if anchors is None:
+            markers = "^" * _display_width(raw_line[start:end])
+        else:
+            anchor_start, anchor_end = anchors
+            markers = (
+                "~" * _display_width(raw_line[start:anchor_start])
+                + "^" * _display_width(raw_line[anchor_start:anchor_end])
+                + "~" * _display_width(raw_line[anchor_end:end])
+            )
+        return ["    " + " " * padding + markers]
 
     def get_exconly(
         self,
@@ -1661,10 +1702,55 @@ def _display_width(text: str) -> int:
     return width
 
 
-def _byte_offset_to_character_offset(str, offset):
+def _byte_offset_to_character_offset(line: str, offset: int) -> int:
     """Converts a byte based offset in a string to a code-point."""
-    as_utf8 = str.encode("utf-8")
+    as_utf8 = line.encode("utf-8")
     return len(as_utf8[:offset].decode("utf-8", errors="replace"))
+
+
+def _get_anchors(segment: str) -> tuple[int, int] | None:
+    """Return where the failing operation is within ``segment``, the source
+    of a failing expression that fits on one line.
+
+    Like CPython's tracebacks, point at the operator of a binary operation,
+    the ``[...]`` of a subscript and the ``(...)`` of a call, so that in
+    ``d["a"]["b"]`` or ``f(x)(y)`` the part that failed can be told apart.
+
+    Returns the ``(start, end)`` character offsets of that part within
+    ``segment``, or None for any other kind of expression.
+    """
+    try:
+        expr = ast.parse(segment, mode="eval").body
+    except SyntaxError:
+        return None
+
+    def offset(byte_offset: int | None) -> int:
+        # ast offsets count UTF-8 bytes.
+        assert byte_offset is not None
+        return _byte_offset_to_character_offset(segment, byte_offset)
+
+    match expr:
+        case ast.BinOp():
+            # Between the operands there is only the operator, whitespace and
+            # the parentheses closing the left operand or opening the right one.
+            start = offset(expr.left.end_col_offset)
+            limit = offset(expr.right.col_offset)
+            while start < limit and segment[start] in " \t()":
+                start += 1
+            end = start
+            while end < limit and segment[end] not in " \t()":
+                end += 1
+        case ast.Subscript():
+            start = segment.find("[", offset(expr.value.end_col_offset))
+            end = segment.find("]", offset(expr.slice.end_col_offset)) + 1
+        case ast.Call():
+            start = segment.find("(", offset(expr.func.end_col_offset))
+            end = offset(expr.end_col_offset)
+        case _:
+            return None
+    if not 0 <= start < end:
+        return None
+    return start, end
 
 
 # Relative paths that we use to filter traceback entries from appearing to the user;

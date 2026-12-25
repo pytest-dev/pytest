@@ -15,6 +15,7 @@ from typing import cast
 from typing import TYPE_CHECKING
 
 import _pytest._code
+from _pytest._code.code import _get_anchors
 from _pytest._code.code import ExceptionChainRepr
 from _pytest._code.code import ExceptionInfo
 from _pytest._code.code import ExceptionInfoFormatter
@@ -1000,12 +1001,12 @@ raise ValueError()
         reprtb = p.repr_traceback_entry(excinfo.traceback[-2])
         assert len(reprtb.lines) == 2
         assert reprtb.lines[0] == "    return 42 + div_by_zero()"
-        assert reprtb.lines[1] == "                ^^^^^^^^^^^^^"
+        assert reprtb.lines[1] == "                ~~~~~~~~~~~^^"
 
         reprtb = p.repr_traceback_entry(excinfo.traceback[-1])
         assert len(reprtb.lines) == 2
         assert reprtb.lines[0] == "    return 1 / 0"
-        assert reprtb.lines[1] == "           ^^^^^"
+        assert reprtb.lines[1] == "           ~~^~~"
 
     @pytest.mark.skipif(
         "sys.version_info < (3,11)",
@@ -1146,7 +1147,7 @@ raise ValueError()
         reprtb = p.repr_traceback_entry(excinfo.traceback[-2])
         # `r = "日本語" + ` is 12 characters but 15 columns wide.
         indent = {"short": 4, "long": 8}[style]
-        assert reprtb.lines[-1] == " " * (indent + 15) + "^^^^^^"
+        assert reprtb.lines[-1] == " " * (indent + 15) + "~~~^^^"
 
     def test_display_width(self) -> None:
         from _pytest._code.code import _display_width
@@ -1208,7 +1209,7 @@ raise ValueError()
         p = ExceptionInfoFormatter(style=style)
         reprtb = p.repr_traceback_entry(excinfo.traceback[-1])
         indent = {"short": 11, "long": 15}[style]
-        assert reprtb.lines[-1] == " " * indent + "^^^^^"
+        assert reprtb.lines[-1] == " " * indent + "~~^~~"
 
     @pytest.mark.skipif(
         "sys.version_info < (3,11)",
@@ -1240,6 +1241,93 @@ raise ValueError()
             source, line_index=1, end_line_index=0, colno=0, end_colno=1
         )
         assert spans == {}
+
+    @pytest.mark.parametrize(
+        ("segment", "expected"),
+        [
+            # Binary operations: the operator.
+            ("x / y", "  ^  "),
+            ("a // b", "  ^^  "),
+            ("a**-b", " ^^  "),
+            ("(a) + (b)", "    ^    "),
+            ("a+b", " ^ "),
+            # Subscripts: the outermost [...].
+            ('d["key"]["inner"]', "        ^^^^^^^^^"),
+            ("x[ 1 : 2 ]", " ^^^^^^^^^"),
+            ("(x)[(i)]", "   ^^^^^"),
+            # Calls: the outermost (...).
+            ("f(x)", " ^^^"),
+            ("f(x)(y)", "    ^^^"),
+            ("(f)(x)", "   ^^^"),
+            ("f(a)[0]", "    ^^^"),
+            # Offsets count characters, not UTF-8 bytes.
+            ('"日本" + f("語")', "     ^          "),
+        ],
+    )
+    def test_get_anchors(self, segment: str, expected: str) -> None:
+        """``expected`` has a ``^`` under each character of the anchors."""
+        start = expected.index("^")
+        end = expected.rindex("^") + 1
+        assert _get_anchors(segment) == (start, end)
+
+    @pytest.mark.parametrize(
+        "segment",
+        ["x.attr", "a and b", "not x", "a < b", "x", "", "x = 1", "f(x"],
+    )
+    def test_get_anchors_none(self, segment: str) -> None:
+        """Other expressions, and source that doesn't parse as one, get no
+        anchors."""
+        assert _get_anchors(segment) is None
+
+    @pytest.mark.skipif(
+        "sys.version_info < (3,11)",
+        reason="Column level traceback info added in python 3.11",
+    )
+    @pytest.mark.parametrize("style", ["short", "long"])
+    def test_repr_traceback_entry_anchors(
+        self, importasmod, style: TracebackStyle
+    ) -> None:
+        """The part of the expression that failed is marked with ``^`` and the
+        rest with ``~``, so it shows which of two lookups failed."""
+        mod = importasmod(
+            """
+            def entry():
+                d = {"key": {}}
+                return d["key"]["inner"] + 1
+        """
+        )
+        with pytest.raises(KeyError) as excinfo:
+            mod.entry()
+        p = ExceptionInfoFormatter(style=style)
+        reprtb = p.repr_traceback_entry(excinfo.traceback[-1])
+        *_, code, markers = reprtb.lines
+        assert code.endswith('return d["key"]["inner"] + 1')
+        assert markers == " " * code.index("d[") + "~~~~~~~~^^^^^^^^^"
+
+    @pytest.mark.skipif(
+        "sys.version_info < (3,11)",
+        reason="Column level traceback info added in python 3.11",
+    )
+    def test_repr_traceback_entry_no_anchors_multiline(self, importasmod) -> None:
+        """An expression spanning several lines keeps plain carets."""
+        mod = importasmod(
+            """
+            def entry():
+                d = {"key": {}}
+                return (d["key"]
+                        ["inner"]) + 1
+        """
+        )
+        with pytest.raises(KeyError) as excinfo:
+            mod.entry()
+        p = ExceptionInfoFormatter(style="long")
+        reprtb = p.repr_traceback_entry(excinfo.traceback[-1])
+        assert reprtb.lines[-4:] == [
+            '>       return (d["key"]',
+            "                ^^^^^^^^",
+            '                ["inner"]) + 1',
+            "                ^^^^^^^^^",
+        ]
 
     def test_repr_tracebackentry_no(self, importasmod):
         mod = importasmod(
@@ -2057,7 +2145,7 @@ raise ValueError()
                     fail()
                 :5: in fail
                     return 0 / 0
-                           ^^^^^
+                           ~~^~~
                 E   ZeroDivisionError: division by zero"""
             )
         else:
