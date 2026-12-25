@@ -7,23 +7,31 @@ from collections.abc import Generator
 from collections.abc import Mapping
 from collections.abc import MutableMapping
 from contextlib import contextmanager
+import dataclasses
 import importlib
 import os
 from pathlib import Path
 import re
 import sys
+import types
 from typing import Any
+from typing import cast
 from typing import final
 from typing import Literal
 from typing import overload
 from typing import TypeVar
 import warnings
 
+from _pytest._io.saferepr import saferepr
 from _pytest.compat import NOTSET
 from _pytest.compat import NotSetType
 from _pytest.deprecated import MONKEYPATCH_LEGACY_NAMESPACE_PACKAGES
 from _pytest.fixtures import fixture
 from _pytest.warning_types import PytestWarning
+
+
+if sys.version_info < (3, 11):
+    from exceptiongroup import ExceptionGroup
 
 
 RE_IMPORT_ERROR_NAME = re.compile(r"^No module named (.*)$")
@@ -111,44 +119,208 @@ def derive_importpath(import_path: str, raising: bool) -> tuple[str, object]:
     return attr, target
 
 
-def _is_data_descriptor(cls: type, name: str) -> bool:
-    """Return True if looking up ``name`` on ``cls`` finds a data descriptor.
+#: The attribute write implementations whose storage is fully known: a data
+#: descriptor on the type wins, otherwise the value goes into the target's own
+#: ``__dict__``. Anything else is a black box to us.
+_STOCK_SETATTR = (
+    object.__setattr__,
+    type.__setattr__,
+    types.ModuleType.__setattr__,
+)
+
+
+#: Checked up front, because tests like to patch ``sys.version_info``.
+_HAS_LAZY_ANNOTATIONS = sys.version_info >= (3, 14)
+
+
+def _is_class(target: object) -> bool:
+    # Unlike isinstance(), not fooled by objects faking __class__, like mocks.
+    return issubclass(type(target), type)
+
+
+def _find_on_type(cls: type, name: str) -> object:
+    """Return the raw attribute ``name`` from the MRO of ``cls``, or NOTSET."""
+    for klass in cls.__mro__:
+        if name in klass.__dict__:
+            return klass.__dict__[name]
+    return NOTSET
+
+
+def _is_data_descriptor(value: object) -> bool:
+    """Return True if ``value``, found on a type, is a data descriptor.
 
     Data descriptors take precedence over the instance ``__dict__``, so
     ``setattr()`` on an instance is routed through the descriptor instead of
     writing an entry into the instance ``__dict__``.
     """
-    for klass in cls.__mro__:
-        if name in klass.__dict__:
-            descr_type = type(klass.__dict__[name])
-            return hasattr(descr_type, "__set__") or hasattr(descr_type, "__delete__")
-    return False
+    descr_type = type(value)
+    return hasattr(descr_type, "__set__") or hasattr(descr_type, "__delete__")
 
 
-def _lookup_for_undo(target: object, name: str, raising: bool) -> object:
-    """Return the value ``undo()`` needs to restore ``name`` on ``target``.
+def _stock_dict(target: object) -> Mapping[str, object] | None:
+    """Return the ``__dict__`` that attribute writes to ``target`` end up in.
 
-    With ``raising=False`` there is no existence check to satisfy, so the
-    attribute is looked up statically where that is enough, without running
-    descriptor ``__get__`` methods and their side effects (#10646). Data
-    descriptors on the type (properties, slots, ``type.__bases__``) are still
-    read normally, since ``undo()`` writes their value back through them.
-    Attributes provided by ``__getattr__`` are not visible statically and fall
-    back to a normal lookup as well.
+    Returns None if that is not known: the type (or metaclass) customizes
+    ``__setattr__``, or there is no regular ``__dict__``.
     """
-    if raising or _is_data_descriptor(type(target), name):
-        return getattr(target, name, NOTSET)
-    import inspect
+    cls = type(target)
+    if not any(cls.__setattr__ is stock for stock in _STOCK_SETATTR):
+        return None
+    # Read through the builtin descriptor, so that a custom __getattribute__
+    # or a ``__dict__`` property cannot hand us some other mapping.
+    descriptor = _find_on_type(cls, "__dict__")
+    if not isinstance(
+        descriptor, types.GetSetDescriptorType | types.MemberDescriptorType
+    ):
+        return None
+    target_dict: Mapping[str, object] = descriptor.__get__(target, cls)
+    return target_dict
 
-    value = inspect.getattr_static(target, name, NOTSET)
-    if value is NOTSET:
-        value = getattr(target, name, NOTSET)
-    return value
+
+@dataclasses.dataclass(frozen=True)
+class _AttributeUndo:
+    """How to undo a single attribute patch."""
+
+    target: object
+    name: str
+    action: Literal["write", "delete", "remove-entry"]
+    value: object = NOTSET
+
+    @classmethod
+    def restoring(cls, target: object, name: str, oldval: object) -> _AttributeUndo:
+        """Write ``oldval`` back, or delete the attribute if it was missing."""
+        if oldval is NOTSET:
+            return cls(target, name, "delete")
+        return cls(target, name, "write", oldval)
+
+    def undo(self) -> None:
+        if self.action == "write":
+            setattr(self.target, self.name, self.value)
+        elif self.action == "delete":
+            delattr(self.target, self.name)
+        else:
+            # Remove exactly the entry which the stock __setattr__ created,
+            # a custom __delattr__ might do something else.
+            try:
+                if _is_class(self.target):
+                    type.__delattr__(cast(type, self.target), self.name)
+                elif isinstance(self.target, types.ModuleType):
+                    types.ModuleType.__delattr__(self.target, self.name)
+                else:
+                    object.__delattr__(self.target, self.name)
+            except AttributeError:
+                pass  # Was already deleted, so we have the desired state.
 
 
-def _instance_dict(target: object) -> Mapping[str, object] | None:
-    target_dict = getattr(target, "__dict__", None)
-    return target_dict if isinstance(target_dict, Mapping) else None
+def _lazy_annotations_undo(
+    target: object, name: str, descriptor: object
+) -> _AttributeUndo | None:
+    """Return the undo for patching lazy ``__annotations__`` (Python 3.14+).
+
+    Writing ``__annotations__`` drops the ``__annotate__`` function, so that is
+    what has to be restored. Reading the annotations instead would evaluate
+    them, which fails for names that cannot be resolved (#15286).
+    """
+    if (
+        _HAS_LAZY_ANNOTATIONS
+        and name == "__annotations__"
+        and isinstance(descriptor, types.GetSetDescriptorType)
+    ):
+        annotate = getattr(target, "__annotate__", None)
+        if annotate is not None:
+            return _AttributeUndo(target, "__annotate__", "write", annotate)
+    return None
+
+
+def _patch_attribute(
+    target: object, name: str, value: object, raising: bool
+) -> _AttributeUndo:
+    """Set the attribute and return how to undo that.
+
+    We only reason about where the value is stored if the write goes through a
+    stock ``__setattr__``. For anything else (proxies, mocks, metaclasses, ...)
+    the old value is written back the same way the new one was.
+    """
+
+    def lookup() -> object:
+        oldval = getattr(target, name, NOTSET)
+        if raising and oldval is NOTSET:
+            raise AttributeError(f"{target!r} has no attribute {name!r}")
+        return oldval
+
+    is_class = _is_class(target)
+    descriptor = _find_on_type(type(target), name)
+    target_dict = _stock_dict(target)
+
+    if target_dict is not None and not _is_data_descriptor(descriptor):
+        # The value is going to be stored in target_dict.
+        if raising:
+            lookup()
+        # The raw entry, not the looked-up value, so class descriptors like
+        # staticmethod/classmethod survive (#156).
+        oldval = target_dict.get(name, NOTSET)
+        setattr(target, name, value)
+        if oldval is NOTSET:
+            # Writing an inherited or dynamic value back would leave an entry
+            # shadowing it, which freezes dynamic descriptors (#10644).
+            return _AttributeUndo(target, name, "remove-entry")
+        return _AttributeUndo(target, name, "write", oldval)
+
+    if target_dict is not None:
+        lazy_undo = _lazy_annotations_undo(target, name, descriptor)
+        if lazy_undo is not None:
+            setattr(target, name, value)
+            return lazy_undo
+
+    oldval = lookup()
+    if not is_class:
+        setattr(target, name, value)
+        return _AttributeUndo.restoring(target, name, oldval)
+
+    # For classes we can at least observe whether the write changed the class
+    # ``__dict__`` (``__doc__``, most metaclasses) or not (``__bases__``, #1938).
+    class_dict = cast(type, target).__dict__
+    raw = class_dict.get(name, NOTSET)
+    setattr(target, name, value)
+    if class_dict.get(name, NOTSET) is not raw:
+        oldval = raw
+    return _AttributeUndo.restoring(target, name, oldval)
+
+
+def _delete_attribute(
+    target: object, name: str, raising: bool
+) -> _AttributeUndo | None:
+    """Delete the attribute and return how to undo that.
+
+    Returns None if there was nothing to delete.
+    """
+    descriptor = _find_on_type(type(target), name)
+    target_dict = _stock_dict(target)
+    if (
+        not raising
+        and target_dict is not None
+        and name in target_dict
+        and not _is_data_descriptor(descriptor)
+    ):
+        # No need to run a descriptor's ``__get__`` (#10646).
+        oldval = target_dict[name]
+    else:
+        oldval = getattr(target, name, NOTSET)
+        if oldval is NOTSET:
+            if raising:
+                raise AttributeError(name)
+            return None
+
+    undo = None
+    if target_dict is not None:
+        undo = _lazy_annotations_undo(target, name, descriptor)
+    if undo is None:
+        # Avoid class descriptors like staticmethod/classmethod.
+        if _is_class(target):
+            oldval = cast(type, target).__dict__.get(name, oldval)
+        undo = _AttributeUndo(target, name, "write", oldval)
+    delattr(target, name)
+    return undo
 
 
 @final
@@ -166,7 +338,7 @@ class MonkeyPatch:
     """
 
     def __init__(self) -> None:
-        self._setattr: list[tuple[object, str, object]] = []
+        self._setattr: list[_AttributeUndo] = []
         self._setitem: list[tuple[Mapping[Any, Any], object, object]] = []
         self._cwd: str | None = None
         self._savesyspath: list[str] | None = None
@@ -277,31 +449,7 @@ class MonkeyPatch:
                     "import string"
                 )
 
-        oldval = _lookup_for_undo(target, name, raising)
-        if raising and oldval is NOTSET:
-            raise AttributeError(f"{target!r} has no attribute {name!r}")
-
-        # Decide what undo() restores from where the write actually lands,
-        # instead of guessing from the target's type: a custom __setattr__,
-        # a metaclass or a type-level data descriptor such as __bases__ can
-        # all store the value somewhere other than __dict__ (#1938, #15099).
-        target_dict = None
-        if not _is_data_descriptor(type(target), name):
-            target_dict = _instance_dict(target)
-        had_entry = False
-        if target_dict is not None and name in target_dict:
-            # Restore the raw entry, not the looked-up value, so class
-            # descriptors like staticmethod/classmethod survive (#156).
-            had_entry = True
-            oldval = target_dict[name]
-        setattr(target, name, value)
-        if not had_entry and target_dict is not None and name in target_dict:
-            # The write created a new __dict__ entry shadowing an inherited
-            # or dynamic attribute: undo() has to remove it again. Assigning
-            # the inherited value back would leave a shadowing entry behind,
-            # freezing descriptors that resolve dynamically (#10644).
-            oldval = NOTSET
-        self._setattr.append((target, name, oldval))
+        self._setattr.append(_patch_attribute(target, name, value, raising))
 
     def delattr(
         self,
@@ -319,7 +467,6 @@ class MonkeyPatch:
         ``raising`` is set to False.
         """
         __tracebackhide__ = True
-        import inspect
 
         if name is NOTSET:
             if not isinstance(target, str):
@@ -330,16 +477,9 @@ class MonkeyPatch:
                 )
             name, target = derive_importpath(target, raising)
 
-        oldval = _lookup_for_undo(target, name, raising)
-        if oldval is NOTSET:
-            if raising:
-                raise AttributeError(name)
-        else:
-            # Avoid class descriptors like staticmethod/classmethod.
-            if inspect.isclass(target):
-                oldval = target.__dict__.get(name, NOTSET)
-            delattr(target, name)
-            self._setattr.append((target, name, oldval))
+        undo = _delete_attribute(target, name, raising)
+        if undo is not None:
+            self._setattr.append(undo)
 
     def setitem(self, dic: Mapping[K, V], name: K, value: V) -> None:
         """Set dictionary entry ``name`` to value."""
@@ -494,28 +634,52 @@ class MonkeyPatch:
             both functions.
 
             Prefer to use :meth:`context() <pytest.MonkeyPatch.context>` instead.
+
+        If a change cannot be undone, the remaining ones are still undone before
+        the error is raised. Several errors are raised as an exception group.
         """
-        for obj, name, value in reversed(self._setattr):
-            if value is not NOTSET:
-                setattr(obj, name, value)
-            else:
-                delattr(obj, name)
+        # A failing entry must not keep the other patches applied, so the errors
+        # are only raised at the end. Until then anything might still be patched,
+        # including the stdlib, so do as little as possible here.
+        errors: list[tuple[Exception, str, object]] = []
+        for entry in reversed(self._setattr):
+            try:
+                entry.undo()
+            except Exception as e:
+                errors.append((e, f"attribute {entry.name!r} of", entry.target))
         self._setattr[:] = []
         for dictionary, key, value in reversed(self._setitem):
-            if value is NOTSET:
-                try:
+            try:
+                if value is NOTSET:
+                    try:
+                        # Not all Mapping types support indexing, but MutableMapping doesn't support TypedDict
+                        del dictionary[key]
+                    except KeyError:
+                        pass  # Was already deleted, so we have the desired state.
+                else:
                     # Not all Mapping types support indexing, but MutableMapping doesn't support TypedDict
-                    del dictionary[key]
-                except KeyError:
-                    pass  # Was already deleted, so we have the desired state.
-            else:
-                # Not all Mapping types support indexing, but MutableMapping doesn't support TypedDict
-                dictionary[key] = value
+                    dictionary[key] = value
+            except Exception as e:
+                errors.append((e, "item", key))
         self._setitem[:] = []
         if self._savesyspath is not None:
             sys.path[:] = self._savesyspath
             self._savesyspath = None
 
         if self._cwd is not None:
-            os.chdir(self._cwd)
-            self._cwd = None
+            cwd, self._cwd = self._cwd, None
+            try:
+                os.chdir(cwd)
+            except Exception as e:
+                errors.append((e, "working directory", cwd))
+
+        if not errors:
+            return
+        if sys.version_info >= (3, 11):
+            for error, kind, obj in errors:
+                error.add_note(f"while undoing monkeypatch of {kind} {saferepr(obj)}")
+        if len(errors) == 1:
+            raise errors[0][0]
+        raise ExceptionGroup(
+            "errors while undoing monkeypatches", [error for error, *_ in errors]
+        )
