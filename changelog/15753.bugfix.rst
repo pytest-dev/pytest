@@ -1,0 +1,1 @@
+Fixed :meth:`LineMatcher.re_match_lines <pytest.LineMatcher.re_match_lines>` and :meth:`LineMatcher.re_match_lines_random <pytest.LineMatcher.re_match_lines_random>` accepting lines that are equal to the pattern string even when ``re.match`` does not match.
