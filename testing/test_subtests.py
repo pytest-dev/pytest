@@ -456,6 +456,112 @@ def test_subtests_last_failed_step_wise(pytester: pytest.Pytester, flag: str) ->
     )
 
 
+def test_subtest_parent_finalized_before_reporting(pytester: pytest.Pytester) -> None:
+    pytester.makeconftest("""
+        import pytest
+        @pytest.hookimpl(tryfirst=True)
+        def pytest_runtest_logreport(report):
+            if type(report).__name__ == 'TestReport' and report.when == 'call':
+                print("PARENT", report.outcome)
+    """)
+    pytester.makepyfile("""
+        def test_parent(subtests):
+            with subtests.test():
+                assert False
+            with subtests.test():
+                assert True
+    """)
+    result = pytester.runpytest("-s")
+    result.stdout.fnmatch_lines(["*PARENT failed*"])
+
+
+def test_subtest_failure_count_cleared_between_runs(pytester: pytest.Pytester) -> None:
+    pytester.makeconftest("""
+        def pytest_runtestloop(session):
+            [item] = session.items
+            for _ in range(2):
+                item.ihook.pytest_runtest_protocol(item=item, nextitem=None)
+            return True
+    """)
+    reprec = pytester.inline_runsource("""
+        from itertools import count
+
+        runs = count()
+
+        def test_parent(subtests):
+            with subtests.test():
+                assert next(runs) > 0
+    """)
+    outcomes = [
+        report.outcome
+        for report in reprec.getreports("pytest_runtest_logreport")
+        if report.when == "call" and not isinstance(report, SubtestReport)
+    ]
+    assert outcomes == ["failed", "passed"]
+
+
+def test_teardown_subtest_failure_count_cleared_between_runs(
+    pytester: pytest.Pytester,
+) -> None:
+    pytester.makeconftest("""
+        def pytest_runtestloop(session):
+            [item] = session.items
+            for _ in range(2):
+                item.ihook.pytest_runtest_protocol(item=item, nextitem=None)
+            return True
+    """)
+    reprec = pytester.inline_runsource("""
+        from itertools import count
+        import pytest
+
+        runs = count()
+
+        @pytest.fixture
+        def check_after_test(subtests):
+            yield
+            with subtests.test():
+                assert next(runs) > 0
+
+        def test_parent(check_after_test):
+            pass
+    """)
+    reports = reprec.getreports("pytest_runtest_logreport")
+    assert [
+        report.outcome for report in reports if isinstance(report, SubtestReport)
+    ] == ["failed", "passed"]
+    assert [
+        report.outcome
+        for report in reports
+        if report.when == "call" and not isinstance(report, SubtestReport)
+    ] == ["passed", "passed"]
+
+
+def test_unittest_passing_subtest_after_failed_subtest(
+    pytester: pytest.Pytester,
+) -> None:
+    reprec = pytester.inline_runsource("""
+        from unittest import TestCase
+
+        class TestSubtests(TestCase):
+            def test_parent(self):
+                with self.subTest("a"):
+                    self.fail("first subtest")
+                with self.subTest("b"):
+                    pass
+    """)
+    reports = reprec.getreports("pytest_runtest_logreport")
+    assert [
+        report.outcome for report in reports if isinstance(report, SubtestReport)
+    ] == ["failed", "passed"]
+    [parent] = [
+        report
+        for report in reports
+        if report.when == "call" and not isinstance(report, SubtestReport)
+    ]
+    assert parent.failed
+    assert parent.longrepr == "contains 1 failed subtest"
+
+
 class TestUnittestSubTest:
     """Test unittest.TestCase.subTest functionality."""
 
