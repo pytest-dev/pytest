@@ -6510,3 +6510,28 @@ def test_classmethod_above_fixture_warning_inherited(pytester: Pytester) -> None
     )
     result.stdout.fnmatch_lines(["*fixture 'fixt' not found*"])
     result.assert_outcomes(errors=1)
+
+
+def test_endless_wrapped_chain_not_walked_during_collection(
+    pytester: Pytester,
+) -> None:
+    """Collecting a module with an object whose ``__wrapped__`` chain never ends
+    (like ``mock.call``'s) must only walk a bounded part of that chain, whatever
+    the recursion limit (#15281)."""
+    pytester.makepyfile(
+        """
+        class Endless:
+            lookups = 0
+
+            @property
+            def __wrapped__(self):
+                Endless.lookups += 1
+                return Endless()
+
+        endless = Endless()
+
+        def test_chain_not_walked():
+            assert Endless.lookups < 500
+        """
+    )
+    pytester.runpytest().assert_outcomes(passed=1)

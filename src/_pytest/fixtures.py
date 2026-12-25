@@ -16,6 +16,7 @@ from collections.abc import Set as AbstractSet
 import dataclasses
 import functools
 import inspect
+import itertools
 import os
 from pathlib import Path
 import sys
@@ -1811,6 +1812,11 @@ def deduplicate_names(*seqs: Iterable[str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(name for seq in seqs for name in seq))
 
 
+# Upper bound for following ``__wrapped__`` chains when looking for fixtures
+# hidden behind decorators; real decorator stacks are far shallower.
+_MAX_UNWRAP_DEPTH: Final = 100
+
+
 class FixtureManager:
     """pytest fixture definitions and information is stored and managed
     from this class.
@@ -2253,14 +2259,12 @@ class FixtureManager:
         not continue past :class:`FixtureFunctionDefinition` (which itself sets
         ``__wrapped__`` via :func:`functools.update_wrapper`).
 
-        Returns the definition if found, else ``None``. Loops, excessive depth,
-        and objects that raise on attribute access are treated as not found.
+        Returns the definition if found, else ``None``. Loops, chains longer
+        than ``_MAX_UNWRAP_DEPTH`` (such as ``unittest.mock.call``'s endless
+        one), and objects that raise on attribute access are treated as not
+        found.
         """
-        # Skip mock objects to avoid false positives when traversing
-        # their wrapper chains (they have a _mock_name attribute).
-        if safe_getattr(obj, "_mock_name", None) is not None:
-            return None
-
+        steps = itertools.count()
         try:
             # unwrap is typed for callables, but we also pass descriptors
             # (classmethod/staticmethod) that expose __wrapped__/__func__.
@@ -2268,7 +2272,13 @@ class FixtureManager:
             # isinstance via a broken __class__ (see pytest#4266).
             unwrapped = inspect.unwrap(
                 cast(Callable[..., Any], obj),
-                stop=lambda o: type(o) is FixtureFunctionDefinition,
+                # Cap the walk: objects such as unittest.mock.call return a
+                # fresh __wrapped__ on every access, and inspect.unwrap would
+                # otherwise follow them up to sys.getrecursionlimit() (#15281).
+                stop=lambda o: (
+                    type(o) is FixtureFunctionDefinition
+                    or next(steps) >= _MAX_UNWRAP_DEPTH
+                ),
             )
         except Exception:
             # ValueError for wrapper loops / depth; also "evil objects"
