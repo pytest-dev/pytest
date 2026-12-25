@@ -1068,15 +1068,22 @@ class TerminalReporter:
             not self.config.option.fulltrace
             and self.config.option.tbstyle != "no"
             and self.config.pluginmanager.getplugin("dsession") is None
-            and _filter_keyboard_interrupt_traceback(excinfo)
         ):
-            self._keyboardinterrupt_memo = excinfo.getrepr(
-                funcargs=True,
-                style="short",
-                tbfilter=_filter_keyboard_interrupt_traceback,
-            )
-        else:
-            self._keyboardinterrupt_memo = excinfo.getrepr(funcargs=True)
+            filtered_traceback = _filter_keyboard_interrupt_traceback(excinfo)
+            if filtered_traceback:
+
+                def tbfilter(tb_excinfo: ExceptionInfo[BaseException]) -> Traceback:
+                    if tb_excinfo is excinfo:
+                        return filtered_traceback
+                    return _filter_keyboard_interrupt_traceback(tb_excinfo)
+
+                self._keyboardinterrupt_memo = excinfo.getrepr(
+                    funcargs=True,
+                    style="short",
+                    tbfilter=tbfilter,
+                )
+                return
+        self._keyboardinterrupt_memo = excinfo.getrepr(funcargs=True)
 
     def pytest_unconfigure(self) -> None:
         if self._keyboardinterrupt_memo is not None:
