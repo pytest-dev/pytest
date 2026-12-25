@@ -10,6 +10,10 @@ from _pytest.pytester import Pytester
 import pytest
 
 
+if sys.version_info < (3, 11):
+    from exceptiongroup import BaseExceptionGroup
+
+
 @pytest.fixture(autouse=True)
 def pdb_env(request):
     if "pytester" in request.fixturenames:
@@ -111,7 +115,7 @@ class TestPDB:
         monkeypatch = request.getfixturevalue("monkeypatch")
         pdblist = []
 
-        def mypdb(*args):
+        def mypdb(*args, **kwargs):
             pdblist.append(args)
 
         plugin = request.config.pluginmanager.getplugin("debugging")
@@ -146,6 +150,221 @@ class TestPDB:
         )
         assert "xfail" in rep.keywords
         assert not pdblist
+
+    @pytest.mark.parametrize("nested", [False, True])
+    def test_pdb_on_exception_group(self, pytester: Pytester, pdblist, nested) -> None:
+        rep = runpdb_and_get_report(
+            pytester,
+            f"""
+            import sys
+            if sys.version_info < (3, 11):
+                from exceptiongroup import ExceptionGroup
+
+            def first_failure():
+                local_value = "first-leaf"
+                raise ValueError(local_value)
+
+            def second_failure():
+                raise TypeError("second-leaf")
+
+            def test_func():
+                try:
+                    first_failure()
+                except ValueError as exc:
+                    first = exc
+                if {nested!r}:
+                    first = ExceptionGroup("nested", [first])
+                try:
+                    second_failure()
+                except TypeError as exc:
+                    second = exc
+                raise ExceptionGroup("failures", [RuntimeError("no traceback"), first, second])
+            """,
+        )
+        assert rep.failed
+        assert len(pdblist) == 1
+        exc_or_tb = pdblist[0][0]
+        tb = exc_or_tb if sys.version_info < (3, 13) else exc_or_tb.__traceback__
+        assert _pytest._code.Traceback(tb)[-1].name == "first_failure"
+
+    def test_pdb_on_exception_group_without_leaf_tracebacks(
+        self, pytester: Pytester, pdblist
+    ) -> None:
+        rep = runpdb_and_get_report(
+            pytester,
+            """
+            import sys
+            if sys.version_info < (3, 11):
+                from exceptiongroup import ExceptionGroup
+
+            def test_func():
+                raise ExceptionGroup("failures", [ValueError("no traceback")])
+            """,
+        )
+        assert rep.failed
+        assert len(pdblist) == 1
+        exc_or_tb = pdblist[0][0]
+        tb = exc_or_tb if sys.version_info < (3, 13) else exc_or_tb.__traceback__
+        assert _pytest._code.Traceback(tb)[-1].name == "test_func"
+
+    def test_pdb_exception_group_can_inspect_leaf_locals(
+        self, pytester: Pytester
+    ) -> None:
+        path = pytester.makepyfile(
+            """
+            import sys
+            if sys.version_info < (3, 11):
+                from exceptiongroup import ExceptionGroup
+
+            def failing_call():
+                local_value = "leaf frame reached"
+                raise ValueError("failure")
+
+            def test_func():
+                try:
+                    failing_call()
+                except ValueError as exc:
+                    raise ExceptionGroup("failures", [exc]) from None
+            """
+        )
+        child = pytester.spawn_pytest(f"--pdb {path}")
+        child.expect("Pdb")
+        child.sendline("p local_value")
+        child.expect_exact("'leaf frame reached'")
+        child.sendline("continue")
+        child.expect_exact("1 failed")
+        self.flush(child)
+
+    def test_pdbcls_receives_complete_exception_group(
+        self, pytester: Pytester, pdblist
+    ) -> None:
+        path = pytester.makepyfile(
+            """
+            import sys
+            if sys.version_info < (3, 11):
+                from exceptiongroup import ExceptionGroup
+
+            def failing_call():
+                raise ValueError("failure")
+
+            def test_func():
+                try:
+                    failing_call()
+                except ValueError as exc:
+                    raise ExceptionGroup("failures", [exc]) from None
+            """
+        )
+        result = pytester.runpytest_inprocess("--pdb", "--pdbcls=pdb:Pdb", path)
+        result.assert_outcomes(failed=1)
+        assert len(pdblist) == 1
+        exc_or_tb = pdblist[0][0]
+        tb = exc_or_tb if sys.version_info < (3, 13) else exc_or_tb.__traceback__
+        assert _pytest._code.Traceback(tb)[-1].name == "test_func"
+        if sys.version_info >= (3, 13):
+            assert isinstance(exc_or_tb, BaseExceptionGroup)
+
+    EXCEPTION_GROUP_FROM_CAUSE = """
+        import sys
+        if sys.version_info < (3, 11):
+            from exceptiongroup import ExceptionGroup
+
+        def failing_call(value):
+            local_value = value
+            raise ValueError(value)
+
+        def test_func():
+            errors = []
+            for value in ("first", "second"):
+                try:
+                    failing_call(value)
+                except ValueError as exc:
+                    errors.append(exc)
+            raise ExceptionGroup("failures", [RuntimeError("no traceback"), *errors]) from KeyError("cause")
+    """
+
+    def test_pdb_exception_group_names_selected_member(
+        self, pytester: Pytester
+    ) -> None:
+        path = pytester.makepyfile(self.EXCEPTION_GROUP_FROM_CAUSE)
+        child = pytester.spawn_pytest(f"--pdb {path}")
+        child.expect_exact(
+            "exception group: starting at member 2 of 3, ValueError: first"
+        )
+        child.expect("Pdb")
+        child.sendline("p local_value")
+        child.expect_exact("'first'")
+        child.sendline("continue")
+        child.expect_exact("1 failed")
+        self.flush(child)
+
+    @pytest.mark.skipif(
+        sys.version_info < (3, 13), reason="pdb lists exceptions since 3.13"
+    )
+    def test_pdb_exception_group_keeps_group_and_cause(
+        self, pytester: Pytester
+    ) -> None:
+        path = pytester.makepyfile(self.EXCEPTION_GROUP_FROM_CAUSE)
+        child = pytester.spawn_pytest(f"--pdb {path}")
+        child.expect("Pdb")
+        child.sendline("exceptions")
+        # The cause and the group come first, then the other members; the
+        # selected member is last and current.
+        child.expect(r"    - KeyError\('cause'\)")
+        child.expect(r"    1 ExceptionGroup\('failures'")
+        child.expect(r"    - RuntimeError\('no traceback'\)")
+        child.expect(r"    3 ValueError\('second'\)")
+        child.expect(r">   4 ValueError\('first'\)")
+        # The group's traceback leads back to the test function.
+        child.sendline("exceptions 1")
+        child.sendline("p value")
+        child.expect_exact("'second'")
+        child.sendline("continue")
+        child.expect_exact("1 failed")
+        self.flush(child)
+
+    @pytest.mark.skipif(
+        sys.version_info < (3, 13), reason="pdb lists exceptions since 3.13"
+    )
+    def test_pdb_exception_group_select_second_member(self, pytester: Pytester) -> None:
+        path = pytester.makepyfile(self.EXCEPTION_GROUP_FROM_CAUSE)
+        child = pytester.spawn_pytest(f"--pdb {path}")
+        child.expect("Pdb")
+        child.sendline("exceptions 3")
+        child.sendline("p local_value")
+        child.expect_exact("'second'")
+        child.sendline("continue")
+        child.expect_exact("1 failed")
+        self.flush(child)
+
+    @pytest.mark.skipif(
+        sys.version_info < (3, 13), reason="pdb lists exceptions since 3.13"
+    )
+    def test_pdb_exception_group_lists_each_exception_once(
+        self, pytester: Pytester
+    ) -> None:
+        # "outer" is raised while handling "inner", and the group while
+        # handling "outer": both members are also in the group's chain.
+        path = pytester.makepyfile(
+            """
+            def test_func():
+                try:
+                    raise ValueError("inner")
+                except ValueError as inner:
+                    try:
+                        raise TypeError("outer")
+                    except TypeError as outer:
+                        raise ExceptionGroup("failures", [outer, inner])
+            """
+        )
+        child = pytester.spawn_pytest(f"--pdb {path}")
+        child.expect("Pdb")
+        child.sendline("exceptions")
+        child.expect(r"    0 ValueError\('inner'\)")
+        child.expect(r"    1 ExceptionGroup\('failures'")
+        child.expect(r">   2 TypeError\('outer'\)")
+        child.sendline("continue")
+        child.expect_exact("1 failed")
+        self.flush(child)
 
     def test_pdb_on_skip(self, pytester, pdblist) -> None:
         rep = runpdb_and_get_report(

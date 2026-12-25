@@ -1,0 +1,6 @@
+With ``--pdb``, start the default post-mortem debugger at the first exception-group member
+with a traceback, including in nested groups, and say which member it picked and out of how many.
+This makes the failing frame and its local variables accessible instead of stopping only where the group was raised.
+On Python 3.13+, the ``exceptions`` command still lists the group, its causes and the other members,
+so ``exceptions <number>`` switches to any of them.
+Custom debuggers selected with ``--pdbcls`` retain the original input.
