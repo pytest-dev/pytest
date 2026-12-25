@@ -1,0 +1,3 @@
+Passing several files from one directory as separate arguments no longer re-collects that directory once per file, which made collection quadratic, also with :option:`--keep-duplicates`.
+
+With :option:`--keep-duplicates`, a repeated file still runs as a separate module, and pytest now warns when a directory is given more than once, because its directory and package fixtures are not repeated.

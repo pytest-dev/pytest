@@ -84,6 +84,11 @@ Example:
     collected 2 items
     ...
 
+A file given more than once runs as a separate module each time. A directory is
+collected only once, so giving it twice (or inside another directory argument)
+repeats its tests but not its directory or package fixtures; pytest warns about
+this.
+
 
 Changing directory recursion
 -----------------------------------------------------

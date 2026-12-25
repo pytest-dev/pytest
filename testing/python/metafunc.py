@@ -1811,7 +1811,16 @@ class TestMetafuncFunctional:
         sub2.joinpath("test_in_sub2.py").write_text(
             "def test_2(): pass", encoding="utf-8"
         )
-        result = pytester.runpytest("--keep-duplicates", "-v", "-s", sub1, sub2, sub1)
+        result = pytester.runpytest(
+            "--keep-duplicates",
+            "-W",
+            "ignore::pytest.PytestWarning",
+            "-v",
+            "-s",
+            sub1,
+            sub2,
+            sub1,
+        )
         result.assert_outcomes(passed=3)
 
     def test_generate_same_function_names_issue403(self, pytester: Pytester) -> None:

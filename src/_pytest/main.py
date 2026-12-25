@@ -930,6 +930,14 @@ class Session(nodes.Collector):
         path_cache: dict[Path, Sequence[nodes.Collector]] = {}
 
         pm = self.config.pluginmanager
+        keepduplicates = self.config.option.keepduplicates
+        # Files matched by an argument so far. With --keep-duplicates, a file
+        # given again gets a fresh node so it runs as a separate module.
+        matched_file_args: set[nodes.File] = set()
+        if keepduplicates:
+            warn_about_duplicated_directories(
+                self._initial_parts, self.config.invocation_params.dir
+            )
 
         for collection_argument in self._initial_parts:
             self.trace("processing argument", collection_argument)
@@ -990,14 +998,9 @@ class Session(nodes.Collector):
                     assert isinstance(matchparts[0], Path)
                     subnodes = matchnode._collect_path(matchparts[0], path_cache)
                 else:
-                    # For backward compat, files given directly multiple
-                    # times on the command line should not be deduplicated.
-                    handle_dupes = not (
-                        len(matchparts) == 1
-                        and isinstance(matchparts[0], Path)
-                        and matchparts[0].is_file()
-                    )
-                    rep, duplicate = self._collect_one_node(matchnode, handle_dupes)
+                    # Collectors are collected once and reused, also when
+                    # several file arguments share a parent (#15187).
+                    rep, duplicate = self._collect_one_node(matchnode, True)
                     if not duplicate and not rep.passed:
                         # Report collection failures here to avoid failing to
                         # run some test specified in the command line because
@@ -1035,6 +1038,21 @@ class Session(nodes.Collector):
                         else:
                             is_match = node.name == matchparts[0]
                     if is_match:
+                        if isinstance(node, nodes.File) and not isinstance(
+                            matchnode, Session
+                        ):
+                            if (
+                                keepduplicates
+                                and len(matchparts) == 1
+                                and node in matched_file_args
+                            ):
+                                for fresh in matchnode.ihook.pytest_collect_file(
+                                    file_path=node.path, parent=matchnode
+                                ):
+                                    work.append((fresh, []))
+                                any_matched_in_collector = True
+                                continue
+                            matched_file_args.add(node)
                         work.append((node, matchparts[1:]))
                         any_matched_in_collector = True
 
@@ -1212,6 +1230,38 @@ def is_collection_argument_subsumed_by(
     if by.parametrization is not None and by.parametrization != arg.parametrization:
         return False
     return True
+
+
+def warn_about_duplicated_directories(
+    collection_args: Sequence[CollectionArgument], invocation_dir: Path
+) -> None:
+    """Warn when --keep-duplicates is given a directory more than once.
+
+    Directories are collected once and reused, so a directory given twice, or
+    inside another directory argument, shares its collector and fixtures
+    between the occurrences (#15187).
+    """
+    # Sorted, a directory inside another directory argument (or equal to it)
+    # follows that argument before any unrelated directory.
+    duplicated: set[Path] = set()
+    root: Path | None = None
+    for path in sorted(arg.path for arg in collection_args if arg.path.is_dir()):
+        if root is not None and path.is_relative_to(root):
+            duplicated.add(path)
+        else:
+            root = path
+    if duplicated:
+        warnings.warn(
+            PytestWarning(
+                "--keep-duplicates: directories given more than once share one "
+                "collector, so their directory and package fixtures are not "
+                "repeated: "
+                + ", ".join(
+                    sorted({bestrelpath(invocation_dir, p) for p in duplicated})
+                )
+            ),
+            stacklevel=2,
+        )
 
 
 def normalize_collection_arguments(
