@@ -1157,6 +1157,7 @@ contain glob patterns.
 Can be declared at the **global** level in *test modules* and *conftest.py files* to register additional plugins.
 Can be either a ``str`` or ``Sequence[str]``.
 Each entry can be the name of an importable module or the entry point name of an installed plugin.
+Inside a package, an entry starting with ``.`` is resolved relative to the declaring module's package.
 
 .. code-block:: python
 
@@ -1169,6 +1170,10 @@ Each entry can be the name of an importable module or the entry point name of an
 .. versionchanged:: 9.2
    Entry point names of installed plugins are now also accepted, in addition
    to importable module names.
+
+.. versionchanged:: 10.0
+   Entries starting with ``.`` are resolved relative to the package of the
+   declaring module.
 
 
 .. globalvar:: pytestmark

@@ -577,3 +577,52 @@ class TestPytestPluginManagerBootstrapping:
         assert pytestpm.has_plugin("abc")
         assert not pytestpm.is_blocked("abc")
         assert not pytestpm.is_blocked("pytest_abc")
+
+
+class TestRelativePytestPlugins:
+    """Relative names in pytest_plugins (#2601)."""
+
+    @pytest.mark.parametrize("mode", ["prepend", "append", "importlib"])
+    def test_rootdir_conftest_in_package(self, pytester: Pytester, mode: str) -> None:
+        pytester.makepyfile(
+            **{
+                "__init__.py": "",
+                "conftest.py": "pytest_plugins = ['.myfix']",
+                "myfix.py": "import pytest\n@pytest.fixture\ndef fx(): return 42",
+                "test_a.py": "def test_x(fx): assert fx == 42",
+            }
+        )
+        result = pytester.runpytest(f"--import-mode={mode}")
+        result.assert_outcomes(passed=1)
+
+    def test_plugin_package(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            **{
+                "pkg/__init__.py": "",
+                "pkg/plugin.py": "pytest_plugins = ['.fixtures']",
+                "pkg/fixtures.py": "import pytest\n@pytest.fixture\ndef fx(): return 1",
+                "tests/test_a.py": "def test_x(fx): assert fx == 1",
+            }
+        )
+        pytester.syspathinsert()
+        result = pytester.runpytest("-p", "pkg.plugin", "tests")
+        result.assert_outcomes(passed=1)
+
+    def test_test_module_in_package(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            **{
+                "tests/__init__.py": "",
+                "tests/myfix.py": "import pytest\n@pytest.fixture\ndef fx(): return 2",
+                "tests/test_a.py": "pytest_plugins = ['.myfix']\n"
+                "def test_x(fx): assert fx == 2",
+            }
+        )
+        result = pytester.runpytest("tests")
+        result.assert_outcomes(passed=1)
+
+    def test_outside_package_is_usage_error(self, pytester: Pytester) -> None:
+        pytester.makeconftest("pytest_plugins = ['.myfix']")
+        pytester.makepyfile(test_a="def test_x(): pass")
+        result = pytester.runpytest()
+        result.stderr.fnmatch_lines(["*Relative pytest_plugins*inside a package*"])
+        assert result.ret == pytest.ExitCode.USAGE_ERROR
