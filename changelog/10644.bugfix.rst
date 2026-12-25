@@ -1,0 +1,1 @@
+:meth:`MonkeyPatch.setattr <pytest.MonkeyPatch.setattr>` no longer leaves a new entry in an object's ``__dict__`` after undo when the original value was inherited or provided dynamically. For objects with a custom ``__setattr__``, such as proxies and mocks, the old value is still written back.

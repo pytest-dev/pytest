@@ -2,13 +2,18 @@
 from __future__ import annotations
 
 from collections.abc import Generator
+import enum
 import os
 from pathlib import Path
 import re
 import sys
 import textwrap
+import types
 from types import MappingProxyType
+from typing import Any
 from typing import Literal
+from unittest.mock import create_autospec
+from unittest.mock import MagicMock
 import warnings
 
 from _pytest.monkeypatch import MonkeyPatch
@@ -654,6 +659,500 @@ def test_undo_slot_attribute_on_instance() -> None:
 
     monkeypatch.undo()
     assert obj.x == 1
+
+
+class _StoreProxy:
+    """Keeps attributes in a private mapping instead of ``__dict__``."""
+
+    _data: dict[str, object]
+
+    def __init__(self) -> None:
+        object.__setattr__(self, "_data", {"debug": False})
+
+    def __getattr__(self, name: str) -> object:
+        try:
+            return self._data[name]
+        except KeyError:
+            raise AttributeError(name) from None
+
+    def __setattr__(self, name: str, value: object) -> None:
+        self._data[name] = value
+
+
+def test_undo_attribute_stored_outside_instance_dict() -> None:
+    """Undo restores an attribute that a custom ``__setattr__`` stores elsewhere (#15099)."""
+    config = _StoreProxy()
+    with pytest.raises(AttributeError):
+        config.missing  # noqa: B018
+    monkeypatch = MonkeyPatch()
+    monkeypatch.setattr(config, "debug", True)
+    assert config.debug is True
+    assert "debug" not in vars(config)
+    monkeypatch.undo()
+    assert config.debug is False
+
+
+def test_undo_custom_setattr_writes_old_value_back() -> None:
+    """We cannot know what a custom ``__setattr__`` does with the value, so undo
+    writes the old one back through it, even if that leaves an instance entry."""
+
+    class Mirrored:
+        def __init__(self) -> None:
+            object.__setattr__(self, "seen", {})
+
+        def meth(self) -> str:
+            return "orig"
+
+        def __setattr__(self, name: str, value: object) -> None:
+            self.seen[name] = value  # type: ignore[attr-defined]
+            super().__setattr__(name, value)
+
+    obj = Mirrored()
+    original = obj.meth
+    with MonkeyPatch.context() as mp:
+        mp.setattr(obj, "meth", lambda: "patched")
+        assert obj.meth() == "patched"
+    assert obj.meth() == "orig"
+    assert vars(obj)["seen"] == {"meth": original}
+    assert vars(obj)["meth"] == original
+
+
+@pytest.mark.parametrize("raising", [True, False])
+def test_undo_dynamic_module_setting(raising: bool) -> None:
+    settings: dict[str, object] = {"enabled": True}
+
+    class BackendModule(types.ModuleType):
+        inherited = "inherited"
+
+        def __getattr__(self, name: str) -> object:
+            return settings[name]
+
+        def __setattr__(self, name: str, value: object) -> None:
+            if name in settings:
+                settings[name] = value
+            else:
+                super().__setattr__(name, value)
+
+    backend = BackendModule("backend")
+    with MonkeyPatch.context() as mp:
+        mp.setattr(backend, "enabled", False, raising=raising)
+        mp.setattr(backend, "inherited", "patched", raising=raising)
+        assert backend.enabled is False
+        assert backend.inherited == "patched"
+    assert settings == {"enabled": True}
+    assert "enabled" not in vars(backend)
+    assert backend.inherited == "inherited"
+
+
+@pytest.mark.parametrize("raising", [True, False])
+@pytest.mark.parametrize("replacement", [object(), MagicMock()], ids=["object", "mock"])
+def test_undo_mock_child(raising: bool, replacement: object) -> None:
+    """The children of a mock are not stored in its ``__dict__`` (#15287)."""
+    target = MagicMock()
+    original = target.connect
+    with MonkeyPatch.context() as mp:
+        mp.setattr(target, "connect", object(), raising=raising)
+        mp.setattr(target, "connect", replacement, raising=raising)
+        assert target.connect is replacement
+    assert target.connect is original
+
+
+def test_undo_autospec_method() -> None:
+    class Service:
+        def get(self) -> int:
+            raise NotImplementedError
+
+    mock = create_autospec(Service, instance=True)
+    original = mock.get
+    with MonkeyPatch.context() as mp:
+        mp.setattr(mock, "get", lambda: 2)
+        assert mock.get() == 2
+    assert mock.get is original
+
+
+def test_undo_getattr_with_stock_setattr_is_not_frozen() -> None:
+    class Defaults:
+        def __getattr__(self, name: str) -> object:
+            return object()
+
+    obj = Defaults()
+    with MonkeyPatch.context() as mp:
+        mp.setattr(obj, "x", 2)
+        assert obj.x == 2
+    assert vars(obj) == {}
+    assert obj.x is not obj.x
+
+
+def test_undo_stock_setattr_with_unreliable_dict() -> None:
+    """``__dict__`` might be overridden, and not be what ``setattr`` writes to."""
+
+    class Lying:
+        x = 1
+
+        @property
+        def __dict__(self):  # type: ignore[override]
+            return {}
+
+    obj = Lying()
+    obj.x = 2
+    assert vars(obj) == {}
+    with MonkeyPatch.context() as mp:
+        mp.setattr(obj, "x", 3)
+        assert obj.x == 3
+    assert obj.x == 2
+
+
+def test_undo_module_getattr_attribute() -> None:
+    """A PEP 562 module ``__getattr__`` attribute must not get frozen into the
+    module ``__dict__``."""
+    mod = types.ModuleType("dynamic_mod")
+
+    def module_getattr(name: str) -> int:
+        if name == "dyn":
+            return 5
+        raise AttributeError(name)
+
+    mod.__getattr__ = module_getattr  # type: ignore[method-assign]
+    with pytest.raises(AttributeError):
+        mod.missing  # noqa: B018
+    monkeypatch = MonkeyPatch()
+    monkeypatch.setattr(mod, "dyn", 7)
+    assert mod.dyn == 7
+    monkeypatch.undo()
+    assert "dyn" not in vars(mod)
+    assert mod.dyn == 5
+
+
+@pytest.mark.parametrize("kind", ["class", "instance", "module"])
+def test_undo_target_already_deleted(kind: str) -> None:
+    """Code under test may delete the attribute which we added (#15402)."""
+
+    class Parent:
+        foo = "real"
+
+    class Child(Parent):
+        pass
+
+    target: Any
+    if kind == "class":
+        target = Child
+    elif kind == "instance":
+        target = Child()
+    else:
+        target = types.ModuleType("dynamic_mod")
+        target.__getattr__ = lambda name: "real"
+
+    with MonkeyPatch.context() as mp:
+        mp.setattr(target, "foo", "patched")
+        del target.foo
+    assert target.foo == "real"
+    assert "foo" not in vars(target)
+
+
+@pytest.mark.parametrize("raising", [True, False])
+def test_issue1938_patch_class_bases(raising: bool) -> None:
+    class Loud:
+        def thing(self) -> str:
+            return "!!!!"
+
+    class Quiet:
+        def thing(self) -> str:
+            return "sssh..."
+
+    class ThingToTest(Loud):
+        pass
+
+    monkeypatch = MonkeyPatch()
+    monkeypatch.setattr(ThingToTest, "__bases__", (Quiet,), raising=raising)
+    assert ThingToTest().thing() == "sssh..."
+    monkeypatch.undo()
+    assert ThingToTest.__bases__ == (Loud,)
+    assert ThingToTest().thing() == "!!!!"
+
+
+def test_undo_class_attribute_with_metaclass_setattr() -> None:
+    store: dict[str, object] = {"opt": 1}
+
+    class Meta(type):
+        def __setattr__(cls, name: str, value: object) -> None:
+            store[name] = value
+
+        def __getattr__(cls, name: str) -> object:
+            try:
+                return store[name]
+            except KeyError:
+                raise AttributeError(name) from None
+
+    class Configured(metaclass=Meta):
+        pass
+
+    with pytest.raises(AttributeError):
+        Configured.missing  # noqa: B018
+    monkeypatch = MonkeyPatch()
+    monkeypatch.setattr(Configured, "opt", 2)
+    assert store == {"opt": 2}
+    monkeypatch.undo()
+    assert store == {"opt": 1}
+
+
+def test_undo_enum_method() -> None:
+    """Enum classes have a metaclass with a custom ``__setattr__``."""
+
+    class Color(enum.Enum):
+        RED = 1
+
+        @staticmethod
+        def describe() -> str:
+            return "red"
+
+    raw = vars(Color)["describe"]
+    assert Color.describe() == "red"
+    with MonkeyPatch.context() as mp:
+        mp.setattr(Color, "describe", lambda: "patched")
+        mp.setattr(Color, "extra", 1, raising=False)
+        assert Color.describe() == "patched"
+    assert vars(Color)["describe"] is raw
+    assert "extra" not in vars(Color)
+
+
+def test_undo_class_metadata() -> None:
+    class Doc:
+        def __get__(self, instance: object, owner: type | None = None) -> str:
+            return "dynamic"
+
+    class Sample:
+        __doc__ = Doc()
+
+    raw = vars(Sample)["__doc__"]
+    module = Sample.__module__
+    with MonkeyPatch.context() as mp:
+        mp.setattr(Sample, "__name__", "Renamed")
+        mp.setattr(Sample, "__module__", "elsewhere")
+        mp.setattr(Sample, "__doc__", "patched")
+        assert Sample.__name__ == "Renamed"
+        assert Sample.__doc__ == "patched"
+    assert Sample.__name__ == "Sample"
+    assert Sample.__module__ == module
+    assert vars(Sample)["__doc__"] is raw
+
+
+def test_undo_eager_class_annotations() -> None:
+    class Sample:
+        pass
+
+    Sample.__annotations__ = {"a": int}
+    with MonkeyPatch.context() as mp:
+        mp.setattr(Sample, "__annotations__", {"b": str})
+        assert Sample.__annotations__ == {"b": str}
+    assert Sample.__annotations__ == {"a": int}
+
+
+@pytest.mark.skipif(sys.version_info < (3, 14), reason="needs PEP 649 annotations")
+@pytest.mark.parametrize("kind", ["class", "function", "module"])
+@pytest.mark.parametrize("raising", [True, False])
+def test_undo_lazy_annotations(kind: str, raising: bool) -> None:
+    """Lazy annotations stay lazy, and are not evaluated (#15286)."""
+    namespace = types.ModuleType("lazy")
+    source = {
+        "class": "class target:\n    x: Undefined",
+        "function": "def target(x: Undefined): ...",
+        "module": "x: Undefined",
+    }[kind]
+    # compile() would inherit our own ``from __future__ import annotations``.
+    exec(compile(source, "lazy", "exec", dont_inherit=True), vars(namespace))
+    target: Any = namespace if kind == "module" else namespace.target
+    annotate = target.__annotate__
+    assert annotate is not None
+
+    with MonkeyPatch.context() as mp:
+        mp.setattr(target, "__annotations__", {"x": 1}, raising=raising)
+        mp.setattr(target, "__annotations__", {"x": 2}, raising=raising)
+        assert target.__annotations__ == {"x": 2}
+    assert target.__annotate__ is annotate
+    with pytest.raises(NameError):
+        target.__annotations__  # noqa: B018
+    vars(namespace)["Undefined"] = int
+    assert target.__annotations__ == {"x": int}
+    with MonkeyPatch.context() as mp:
+        mp.delattr(target, "__annotations__", raising=raising)
+    assert target.__annotations__ == {"x": int}
+
+
+@pytest.mark.parametrize("operation", ["setattr", "delattr"])
+@pytest.mark.parametrize("raises", [False, True])
+def test_non_raising_class_descriptor_not_bound(operation: str, raises: bool) -> None:
+    """With ``raising=False`` descriptors are not bound just to look them up (#10646)."""
+    calls = []
+
+    class Descriptor:
+        def __get__(self, instance: object, owner: type | None = None) -> int:
+            calls.append(True)
+            if raises:
+                raise RuntimeError("descriptor should not execute")
+            return 42
+
+    descriptor = Descriptor()
+
+    class Target:
+        value = descriptor
+
+    if raises:
+        with pytest.raises(RuntimeError, match="descriptor should not execute"):
+            Target.value  # noqa: B018
+    else:
+        assert Target.value == 42
+    calls.clear()
+
+    with MonkeyPatch.context() as mp:
+        if operation == "setattr":
+            mp.setattr(Target, "value", 99, raising=False)
+            assert vars(Target)["value"] == 99
+        else:
+            mp.delattr(Target, "value", raising=False)
+            assert "value" not in vars(Target)
+    assert vars(Target)["value"] is descriptor
+    assert calls == []
+
+
+def test_non_raising_inherited_descriptor_not_bound() -> None:
+    class Descriptor:
+        def __get__(self, instance: object, owner: type | None = None) -> int:
+            raise RuntimeError("descriptor should not execute")
+
+    class Parent:
+        value = Descriptor()
+
+    class Child(Parent):
+        pass
+
+    obj = Child()
+    with MonkeyPatch.context() as mp:
+        mp.setattr(Child, "value", 99, raising=False)
+        mp.setattr(obj, "value", 100, raising=False)
+        assert Child.value == 99
+        assert obj.value == 100
+    assert "value" not in vars(Child)
+    assert "value" not in vars(obj)
+
+    with MonkeyPatch.context() as mp:
+        with pytest.raises(RuntimeError, match="descriptor should not execute"):
+            mp.setattr(Child, "value", 99)
+
+
+@pytest.mark.parametrize("operation", ["setattr", "delattr"])
+def test_non_raising_data_descriptor_undo(operation: str) -> None:
+    """Data descriptors are still read, because undo writes back through them."""
+
+    class Target:
+        def __init__(self) -> None:
+            self._value = 42
+
+        @property
+        def value(self) -> int:
+            return self._value
+
+        @value.setter
+        def value(self, value: int) -> None:
+            self._value = value
+
+        @value.deleter
+        def value(self) -> None:
+            del self._value
+
+    obj = Target()
+    with MonkeyPatch.context() as mp:
+        if operation == "setattr":
+            mp.setattr(obj, "value", 99, raising=False)
+            assert obj.value == 99
+        else:
+            mp.delattr(obj, "value", raising=False)
+            assert not hasattr(obj, "_value")
+    assert obj.value == 42
+
+
+@pytest.mark.parametrize("operation", ["setattr", "delattr"])
+def test_non_raising_slot_undo(operation: str) -> None:
+    class Target:
+        __slots__ = ("value",)
+        value: int
+
+    obj = Target()
+    obj.value = 42
+    with MonkeyPatch.context() as mp:
+        if operation == "setattr":
+            mp.setattr(obj, "value", 99, raising=False)
+            assert obj.value == 99
+        else:
+            mp.delattr(obj, "value", raising=False)
+            assert not hasattr(obj, "value")
+    assert obj.value == 42
+
+
+def test_non_raising_dynamic_attribute() -> None:
+    class Target:
+        def __getattr__(self, name: str) -> int:
+            if name == "value":
+                return 42
+            raise AttributeError(name)
+
+    obj = Target()
+    with MonkeyPatch.context() as mp:
+        mp.setattr(obj, "value", 99, raising=False)
+        assert obj.value == 99
+    assert "value" not in vars(obj)
+    assert obj.value == 42
+    with pytest.raises(AttributeError):
+        obj.missing  # noqa: B018
+
+
+def test_undo_finishes_after_error(mp: MonkeyPatch, tmp_path: Path) -> None:
+    """A patch which cannot be undone must not leak all the other ones."""
+
+    class Sample:
+        x = 1
+
+    data = {"key": "old"}
+    cwd = os.getcwd()
+    sys_path = list(sys.path)
+
+    mp.setattr(Sample, "x", 2)
+    # This proxy offers no way to remove the new attribute again.
+    mp.setattr(_StoreProxy(), "new", 1, raising=False)
+    mp.setitem(data, "key", "new")
+    mp.syspath_prepend(tmp_path)
+    mp.chdir(tmp_path)
+
+    with pytest.raises(AttributeError) as excinfo:
+        mp.undo()
+    if sys.version_info >= (3, 11):
+        [note] = excinfo.value.__notes__
+        assert note.startswith("while undoing monkeypatch of attribute 'new' of <")
+    assert Sample.x == 1
+    assert data == {"key": "old"}
+    assert sys.path == sys_path
+    assert os.getcwd() == cwd
+    mp.undo()  # The stack has been consumed.
+
+
+def test_undo_raises_group_for_multiple_errors(mp: MonkeyPatch, tmp_path: Path) -> None:
+    class ReadOnlyLater(dict[str, int]):
+        frozen = False
+
+        def __setitem__(self, key: str, value: int) -> None:
+            if self.frozen:
+                raise TypeError("frozen")
+            super().__setitem__(key, value)
+
+    data = ReadOnlyLater(key=1)
+    mp.setattr(_StoreProxy(), "new", 1, raising=False)
+    mp.setitem(data, "key", 2)
+    data.frozen = True
+    mp._cwd = str(tmp_path / "missing")
+
+    with pytest.RaisesGroup(
+        AttributeError, pytest.RaisesExc(TypeError, match="frozen"), FileNotFoundError
+    ):
+        mp.undo()
 
 
 def test_issue1338_name_resolving() -> None:

@@ -1,0 +1,1 @@
+On Python 3.14, undoing a :meth:`MonkeyPatch.setattr <pytest.MonkeyPatch.setattr>` of ``__annotations__`` now restores the original lazy annotations.
