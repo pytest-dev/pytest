@@ -1,0 +1,1 @@
+Error headings in the terminal summary now include the test's location (file and node ID), making errors from tests with the same name distinguishable.
