@@ -529,38 +529,25 @@ class DoctestModule(Module):
                 or (py_ver_info_minor == (3, 11) and sys.version_info.micro < 9)
                 or (py_ver_info_minor == (3, 12) and sys.version_info.micro < 3)
             )
-            if is_find_lineno_broken:
 
-                def _find_lineno(self, obj, source_lines):
-                    """On older Pythons, doctest code does not take into account
-                    `@property`. https://github.com/python/cpython/issues/61648
-
-                    Moreover, wrapped Doctests need to be unwrapped so the correct
-                    line number is returned. #8796
-                    """
+            def _find_lineno(self, obj, source_lines):
+                # doctest unwraps decorated functions only from 3.13.7 and
+                # 3.14.1 (python/cpython#136914); unwrap fixtures ourselves.
+                if isinstance(obj, FixtureFunctionDefinition):
+                    obj = inspect.unwrap(obj)
+                elif self.is_find_lineno_broken:
+                    # Older Pythons ignore `@property` (python/cpython#61648)
+                    # and wrapped functions (#8796).
                     if isinstance(obj, property):
                         obj = getattr(obj, "fget", obj)
-
                     if hasattr(obj, "__wrapped__"):
-                        # Get the main obj in case of it being wrapped
                         obj = inspect.unwrap(obj)
 
-                    # Type ignored because this is a private function.
-                    return super()._find_lineno(  # type:ignore[misc]
-                        obj,
-                        source_lines,
-                    )
-            elif py_ver_info_minor == (3, 12):
-
-                def _find_lineno(self, obj, source_lines):
-                    if isinstance(obj, FixtureFunctionDefinition):
-                        obj = inspect.unwrap(obj)
-
-                    # Type ignored because this is a private function.
-                    return super()._find_lineno(  # type:ignore[misc]
-                        obj,
-                        source_lines,
-                    )
+                # Type ignored because this is a private function.
+                return super()._find_lineno(  # type:ignore[misc]
+                    obj,
+                    source_lines,
+                )
 
             if sys.version_info < (3, 13):
 
