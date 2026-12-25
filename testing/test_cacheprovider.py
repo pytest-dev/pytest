@@ -259,18 +259,64 @@ class TestNewAPI:
 
 
 @pytest.mark.parametrize("env", ((), ("TOX_ENV_DIR", "mydir/tox-env")))
+@pytest.mark.parametrize("verbose", (False, True))
 def test_cache_reportheader(
-    env: Sequence[str], pytester: Pytester, monkeypatch: MonkeyPatch
+    env: Sequence[str], verbose: bool, pytester: Pytester, monkeypatch: MonkeyPatch
 ) -> None:
     pytester.makepyfile("""def test_foo(): pass""")
     if env:
         monkeypatch.setenv(*env)
-        expected = os.path.join(env[1], ".pytest_cache")
+        expected = str(Path(env[1]) / ".pytest_cache") + " (from TOX_ENV_DIR)"
     else:
         monkeypatch.delenv("TOX_ENV_DIR", raising=False)
         expected = ".pytest_cache"
-    result = pytester.runpytest("-v")
-    result.stdout.fnmatch_lines([f"cachedir: {expected}"])
+    result = pytester.runpytest(*(["-v"] if verbose else []))
+    result.assert_outcomes(passed=1)
+    if env or verbose:
+        assert f"cachedir: {expected}" in result.stdout.lines
+    else:
+        result.stdout.no_fnmatch_line("cachedir:*")
+
+
+def test_cache_reportheader_external_tox_env(
+    pytester: Pytester, monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory
+) -> None:
+    tox_env = tmp_path_factory.mktemp("external-tox-env")
+    monkeypatch.setenv("TOX_ENV_DIR", str(tox_env))
+    pytester.makepyfile("def test_foo(): pass")
+
+    result = pytester.runpytest()
+
+    result.assert_outcomes(passed=1)
+    expected = tox_env / ".pytest_cache"
+    assert f"cachedir: {expected} (from TOX_ENV_DIR)" in result.stdout.lines
+    assert expected.is_dir()
+
+
+@pytest.mark.parametrize("source", ("ini", "toml", "override", "addopts"))
+@pytest.mark.parametrize("same_as_tox", (False, True))
+def test_cache_reportheader_explicit_dir_with_tox(
+    source: str, same_as_tox: bool, pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TOX_ENV_DIR", "tox-env")
+    cache_dir = os.path.join("tox-env", ".pytest_cache") if same_as_tox else "custom"
+    args = ["-v"]
+    if source == "ini":
+        pytester.makeini(f"[pytest]\ncache_dir = {cache_dir}")
+    elif source == "toml":
+        pytester.makefile(".toml", pytest=f"[pytest]\ncache_dir = {cache_dir!r}")
+    elif source == "override":
+        args += ["-o", f"cache_dir={cache_dir}"]
+    else:
+        pytester.makeini(f"[pytest]\naddopts = -o cache_dir={cache_dir}")
+    pytester.makepyfile("def test_foo(): pass")
+
+    result = pytester.runpytest(*args)
+
+    result.assert_outcomes(passed=1)
+    assert f"cachedir: {cache_dir}" in result.stdout.lines
+    result.stdout.no_fnmatch_line("*from TOX_ENV_DIR*")
+    assert (pytester.path / cache_dir).is_dir()
 
 
 def test_cache_reportheader_external_abspath(

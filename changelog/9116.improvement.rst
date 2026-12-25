@@ -1,0 +1,1 @@
+The session header identifies cache directories selected automatically through ``TOX_ENV_DIR``, making tox's cache location easier to distinguish from an explicit ``cache_dir`` setting.

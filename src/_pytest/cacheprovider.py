@@ -625,6 +625,9 @@ def pytest_report_header(config: Config) -> str | None:
             displaypath = cachedir.relative_to(config.rootpath.resolve())
         except ValueError:
             displaypath = cachedir
+        # Explicit cache_dir values (including -o) take precedence over tox's default.
+        if "TOX_ENV_DIR" in os.environ and "cache_dir" not in config._inicfg:
+            return f"cachedir: {displaypath} (from TOX_ENV_DIR)"
         return f"cachedir: {displaypath}"
     return None
 
