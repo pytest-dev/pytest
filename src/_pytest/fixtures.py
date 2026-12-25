@@ -29,7 +29,6 @@ from typing import Literal
 from typing import NoReturn
 from typing import overload
 from typing import TYPE_CHECKING
-from typing import TypeVar
 import warnings
 
 import _pytest
@@ -85,14 +84,23 @@ if sys.version_info < (3, 11):
 
 
 if TYPE_CHECKING:
+    from typing_extensions import TypeVar
+
     from _pytest.python import CallSpec
     from _pytest.python import Function
     from _pytest.python import Metafunc
     from _pytest.reports import CollectReport
+else:
+    from typing import TypeVar
 
 
 # The value of the fixture -- return/yield of the fixture function (type variable).
 FixtureValue = TypeVar("FixtureValue", covariant=True)
+if TYPE_CHECKING:
+    FixtureParam = TypeVar("FixtureParam", default=Any)
+else:
+    # typing.TypeVar only supports defaults from Python 3.13 on.
+    FixtureParam = TypeVar("FixtureParam")
 # The type of the fixture function (type alias).
 FixtureFunction = Callable[..., object]
 # The type of a fixture function (type alias generic in fixture value).
@@ -532,11 +540,13 @@ class FuncFixtureInfo:
         self.names_closure[:] = (name for name in self.names_closure if name in closure)
 
 
-class FixtureRequest(abc.ABC):
+class FixtureRequest(abc.ABC, Generic[FixtureParam]):
     """The type of the ``request`` fixture.
 
     A request object gives access to the requesting test context and has a
     ``param`` attribute in case the fixture is parametrized.
+
+    The type argument is the type of ``param``.
     """
 
     def __init__(
@@ -565,9 +575,7 @@ class FixtureRequest(abc.ABC):
         #   this cannot be reflected in the type.
         # - Technically `param` is only (possibly) defined on SubRequest, not
         #   FixtureRequest, but the typing of that is still in flux so this cheats.
-        # - In the future we might consider using a generic for the param type, but
-        #   for now just using Any.
-        self.param: Any
+        self.param: FixtureParam
 
     @property
     def _fixturemanager(self) -> FixtureManager:
