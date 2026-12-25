@@ -1,0 +1,2 @@
+:meth:`Parser.addini <pytest.Parser.addini>` now raises :class:`ValueError` when an option is registered under a name that is already an alias of another option.
+Previously the registration was accepted, and :meth:`config.getini() <pytest.Config.getini>` returned the value of the other option.
