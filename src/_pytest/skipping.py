@@ -124,7 +124,7 @@ def evaluate_condition(item: Item, mark: Mark, condition: object) -> tuple[bool,
             msglines = [
                 f"Error evaluating {mark.name!r} condition",
                 "    " + condition,
-                "    " + " " * (exc.offset or 0) + "^",
+                "    " + " " * max((exc.offset or 1) - 1, 0) + "^",
                 "SyntaxError: invalid syntax",
             ]
             fail("\n".join(msglines), pytrace=False)

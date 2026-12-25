@@ -1341,7 +1341,7 @@ def test_errors_in_xfail_skip_expressions(pytester: Pytester) -> None:
         "*ERROR*test_syntax*",
         "*evaluating*xfail*condition*",
         "    syntax error",
-        "            ^",
+        "           ^",
         "SyntaxError: invalid syntax",
         "*1 pass*2 errors*",
     ]
