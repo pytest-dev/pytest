@@ -312,6 +312,42 @@ def make_numbered_dir(root: Path, prefix: str, mode: int = 0o700) -> Path:
         )
 
 
+def make_locked_numbered_dir(
+    root: Path, prefix: str, mode: int = 0o700
+) -> tuple[Path, Path]:
+    """Create a numbered directory that is locked from the moment it has its
+    number, and return it with its lock.
+
+    The directory is created and locked under a temporary name first, then
+    renamed to the next free number. A cleanup by another process therefore
+    never sees it numbered but unlocked (#4246). The temporary name has no
+    number, so a cleanup treats a stale one, left by a crash, like an old
+    numbered directory.
+    """
+    staging = root.joinpath(f"{prefix}tmp-{uuid.uuid4()}")
+    staging.mkdir(mode=mode)
+    try:
+        create_cleanup_lock(staging)
+        for i in range(10):
+            # Renaming onto a directory that exists and is not empty fails, and
+            # each numbered directory holds at least its lock.
+            max_existing = max(map(parse_num, find_suffixes(root, prefix)), default=-1)
+            new_path = root.joinpath(f"{prefix}{max_existing + 1}")
+            try:
+                staging.rename(new_path)
+            except OSError:
+                continue
+            _force_symlink(root, prefix + "current", new_path)
+            return new_path, get_lock_path(new_path)
+        raise OSError(
+            "could not create numbered dir with prefix "
+            f"{prefix} in {root} after 10 tries"
+        )
+    except BaseException:
+        rm_rf(staging)
+        raise
+
+
 def create_cleanup_lock(p: Path) -> Path:
     """Create a lock to prevent premature directory cleanup."""
     lock_path = get_lock_path(p)
@@ -526,27 +562,30 @@ def make_numbered_dir_with_cleanup(
     """
     e = None
     for i in range(10):
+        # Another process's cleanup can take the directory over before it is
+        # locked; try again with a new one.
         try:
-            p = make_numbered_dir(root, prefix, mode)
-            # Only lock the current dir when keep is not 0
-            if keep != 0:
-                lock_path = create_cleanup_lock(p)
-                register_cleanup_lock_removal(lock_path, register)
-        except Exception as exc:
+            p, lock_path = make_locked_numbered_dir(root, prefix, mode)
+        except OSError as exc:
             e = exc
         else:
-            consider_lock_dead_if_created_before = p.stat().st_mtime - lock_timeout
-            # Register a cleanup for program exit
-            register(
-                cleanup_numbered_dir,
-                root,
-                prefix,
-                keep,
-                consider_lock_dead_if_created_before,
-            )
-            return p
-    assert e is not None
-    raise e
+            break
+    else:
+        assert e is not None
+        raise e
+    consider_lock_dead_if_created_before = p.stat().st_mtime - lock_timeout
+    # Register a cleanup for program exit. The callbacks run in reverse
+    # order, so the lock is removed first and the cleanup can remove this
+    # directory too when it is not among the ones to keep.
+    register(
+        cleanup_numbered_dir,
+        root,
+        prefix,
+        keep,
+        consider_lock_dead_if_created_before,
+    )
+    register_cleanup_lock_removal(lock_path, register)
+    return p
 
 
 def resolve_from_str(input: str, rootpath: Path) -> Path:
