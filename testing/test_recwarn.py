@@ -289,6 +289,13 @@ class TestWarns:
                 with pytest.warns((RuntimeWarning, SyntaxWarning)):
                     warnings.warn("w3", UserWarning)
 
+    def test_warning_tuple_non_class(self) -> None:
+        with pytest.raises(
+            TypeError,
+            match=r"exceptions must be derived from Warning, not <class 'int'>",
+        ):
+            pytest.warns((123,))  # type: ignore[arg-type]
+
     def test_as_contextmanager(self) -> None:
         with pytest.warns(RuntimeWarning):
             warnings.warn("runtime", RuntimeWarning)

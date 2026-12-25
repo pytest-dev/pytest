@@ -276,7 +276,7 @@ class WarningsChecker(WarningsRecorder):
         msg = "exceptions must be derived from Warning, not %s"
         if isinstance(expected_warning, tuple):
             for exc in expected_warning:
-                if not issubclass(exc, Warning):
+                if not (isinstance(exc, type) and issubclass(exc, Warning)):
                     raise TypeError(msg % type(exc))
             expected_warning_tup = expected_warning
         elif isinstance(expected_warning, type) and issubclass(
