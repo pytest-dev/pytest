@@ -38,6 +38,7 @@ from _pytest._code import ExceptionInfo
 from _pytest._code import filter_traceback
 from _pytest._code import Traceback
 from _pytest._code import TracebackEntry
+from _pytest._code.code import _is_pluggy_entry
 from _pytest._code.code import ExceptionRepr
 from _pytest._io import TerminalWriter
 from _pytest._io.wcwidth import wcswidth
@@ -1065,6 +1066,7 @@ class TerminalReporter:
     def pytest_keyboard_interrupt(self, excinfo: ExceptionInfo[BaseException]) -> None:
         if (
             not self.config.option.fulltrace
+            and self.config.option.tbstyle != "no"
             and self.config.pluginmanager.getplugin("dsession") is None
             and _filter_keyboard_interrupt_traceback(excinfo)
         ):
@@ -1599,7 +1601,12 @@ def _filter_keyboard_interrupt_entry(entry: TracebackEntry) -> bool:
 def _filter_keyboard_interrupt_traceback(
     excinfo: ExceptionInfo[BaseException],
 ) -> Traceback:
-    return excinfo.traceback.filter(_filter_keyboard_interrupt_entry).filter(excinfo)
+    tb = excinfo.traceback
+    for index in range(len(tb) - 1, -1, -1):
+        if _is_pluggy_entry(tb[index]):
+            tb = tb[index + 1 :]
+            break
+    return tb.filter(_filter_keyboard_interrupt_entry).filter(excinfo)
 
 
 def _get_node_id_with_markup(

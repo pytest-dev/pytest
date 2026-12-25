@@ -556,6 +556,80 @@ class TestTerminal:
         )
         result.stdout.no_fnmatch_line("*_pytest*")
 
+    def test_keyboard_interrupt_tb_no(self, pytester: Pytester) -> None:
+        p = pytester.makepyfile(
+            """
+            def test_interrupt_me():
+                raise KeyboardInterrupt
+            """
+        )
+
+        result = pytester.runpytest("--tb=no", no_reraise_ctrlc=True)
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                f"*{p.name}:2: KeyboardInterrupt",
+                "(to show a full traceback on KeyboardInterrupt use --full-trace)",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*in test_interrupt_me*")
+
+    def test_keyboard_interrupt_hook_wrapper(self, pytester: Pytester) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.hookimpl(wrapper=True)
+            def pytest_runtest_call(item):
+                return (yield)
+        """
+        )
+        p = pytester.makepyfile(
+            """
+            def test_interrupt_me():
+                raise KeyboardInterrupt
+            """
+        )
+
+        result = pytester.runpytest(no_reraise_ctrlc=True)
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                f"{p.name}:2: in test_interrupt_me",
+                "    raise KeyboardInterrupt",
+                "E   KeyboardInterrupt",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*in pytest_runtest_call*")
+
+    def test_keyboard_interrupt_runtestloop_wrapper(self, pytester: Pytester) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.hookimpl(wrapper=True)
+            def pytest_runtestloop(session):
+                return (yield)
+
+            @pytest.hookimpl(tryfirst=True)
+            def pytest_runtest_call(item):
+                __tracebackhide__ = True
+                raise KeyboardInterrupt
+        """
+        )
+        pytester.makepyfile("def test_foobar(): pass")
+
+        result = pytester.runpytest(no_reraise_ctrlc=True)
+        assert result.ret == 2
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                "(to show a full traceback on KeyboardInterrupt use --full-trace)",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*in pytest_runtestloop*")
+        result.stdout.no_fnmatch_line("*in pytest_runtest_call*")
+
     def test_keyboard_in_sessionstart(self, pytester: Pytester) -> None:
         pytester.makeconftest(
             """

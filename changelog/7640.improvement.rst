@@ -1,1 +1,0 @@
-pytest now shows a short traceback by default when a test is interrupted.
