@@ -35,6 +35,10 @@ from _pytest import compat
 from _pytest import nodes
 from _pytest import timing
 from _pytest._code import ExceptionInfo
+from _pytest._code import filter_traceback
+from _pytest._code import Traceback
+from _pytest._code import TracebackEntry
+from _pytest._code.code import _is_pluggy_entry
 from _pytest._code.code import ExceptionRepr
 from _pytest._io import TerminalWriter
 from _pytest._io.wcwidth import wcswidth
@@ -1060,6 +1064,25 @@ class TerminalReporter:
                 self.summary_warnings()
 
     def pytest_keyboard_interrupt(self, excinfo: ExceptionInfo[BaseException]) -> None:
+        if (
+            not self.config.option.fulltrace
+            and self.config.option.tbstyle != "no"
+            and self.config.pluginmanager.getplugin("dsession") is None
+        ):
+            filtered_traceback = _filter_keyboard_interrupt_traceback(excinfo)
+            if filtered_traceback:
+
+                def tbfilter(tb_excinfo: ExceptionInfo[BaseException]) -> Traceback:
+                    if tb_excinfo is excinfo:
+                        return filtered_traceback
+                    return _filter_keyboard_interrupt_traceback(tb_excinfo)
+
+                self._keyboardinterrupt_memo = excinfo.getrepr(
+                    funcargs=True,
+                    style="short",
+                    tbfilter=tbfilter,
+                )
+                return
         self._keyboardinterrupt_memo = excinfo.getrepr(funcargs=True)
 
     def pytest_unconfigure(self) -> None:
@@ -1076,6 +1099,8 @@ class TerminalReporter:
             if self.config.option.fulltrace:
                 excrepr.toterminal(self._tw)
             else:
+                if excrepr.reprtraceback.style == "short":
+                    excrepr.toterminal(self._tw)
                 excrepr.reprcrash.toterminal(self._tw)
                 self._tw.line(
                     "(to show a full traceback on KeyboardInterrupt use --full-trace)",
@@ -1572,6 +1597,23 @@ class TerminalReporter:
             parts += [("%d %s" % pluralize(errors, "error"), {main_color: True})]  # noqa: UP031
 
         return parts, main_color
+
+
+def _filter_keyboard_interrupt_entry(entry: TracebackEntry) -> bool:
+    if entry.frame.code.raw.co_filename.startswith("<doctest "):
+        return True
+    return filter_traceback(entry)
+
+
+def _filter_keyboard_interrupt_traceback(
+    excinfo: ExceptionInfo[BaseException],
+) -> Traceback:
+    tb = excinfo.traceback
+    for index in range(len(tb) - 1, -1, -1):
+        if _is_pluggy_entry(tb[index]):
+            tb = tb[index + 1 :]
+            break
+    return tb.filter(_filter_keyboard_interrupt_entry).filter(excinfo)
 
 
 def _get_node_id_with_markup(
