@@ -38,8 +38,12 @@ then you can just invoke ``pytest`` directly:
 
     ============================ 1 passed in 0.12s =============================
 
-By default, pytest will collect ``test*.txt`` files looking for doctest directives, but you
-can pass additional globs using the :option:`--doctest-glob` option (multi-allowed).
+Passing :option:`--doctest-glob` replaces the default ``test*.txt`` pattern.
+To collect both ``test*.txt`` and ``*.rst`` files, pass both patterns explicitly:
+
+.. code-block:: bash
+
+    pytest --doctest-glob="test*.txt" --doctest-glob="*.rst"
 
 In addition to text files, you can also execute doctests directly from docstrings of your classes
 and functions, including from test modules, using the :option:`--doctest-modules` option:
