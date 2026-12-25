@@ -966,6 +966,7 @@ class Session(nodes.Collector):
             # and discarding all nodes which don't match the level's part.
             any_matched_in_initial_part = False
             notfound_collectors = []
+            unmatched_path: Path | None = None
             work: list[tuple[nodes.Collector | nodes.Item, list[Path | str]]] = [
                 (self, [*paths, *names])
             ]
@@ -1040,9 +1041,13 @@ class Session(nodes.Collector):
 
                 if not any_matched_in_collector:
                     notfound_collectors.append(matchnode)
+                    if isinstance(matchparts[0], Path):
+                        unmatched_path = matchparts[0]
 
             if not any_matched_in_initial_part:
                 report_arg = "::".join((str(argpath), *names))
+                if unmatched_path is not None:
+                    report_arg += _path_case_hint(unmatched_path)
                 self._notfound.append((report_arg, notfound_collectors))
 
             self.trace.root.indent -= 1
@@ -1062,6 +1067,24 @@ class Session(nodes.Collector):
                     yield from self.genitems(subnode)
             if not duplicate:
                 node.ihook.pytest_collectreport(report=rep)
+
+
+def _path_case_hint(path: Path) -> str:
+    """Suggest the on-disk spelling of an existing, unmatched path component."""
+    try:
+        names = os.listdir(path.parent)
+        if path.name in names:
+            return ""
+        folded = path.name.casefold()
+        for name in names:
+            if name.casefold() == folded and samefile_nofollow(
+                path, path.with_name(name)
+            ):
+                return f" (use {name!r} instead of {path.name!r})"
+    except OSError:
+        # A file may disappear or its directory may not be readable.
+        pass
+    return ""
 
 
 def search_pypath(

@@ -1,0 +1,1 @@
+When collection fails because a path argument uses different capitalization from the name on disk, pytest now suggests the on-disk spelling in the error message.
