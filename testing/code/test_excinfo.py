@@ -1,6 +1,7 @@
 # mypy: allow-untyped-defs
 from __future__ import annotations
 
+import ast
 import fnmatch
 import importlib
 import io
@@ -18,6 +19,7 @@ import _pytest._code
 from _pytest._code.code import ExceptionChainRepr
 from _pytest._code.code import ExceptionInfo
 from _pytest._code.code import ExceptionInfoFormatter
+from _pytest._code.code import fold_decorator_literals
 from _pytest._io import TerminalWriter
 from _pytest.monkeypatch import MonkeyPatch
 from _pytest.pathlib import bestrelpath
@@ -2627,3 +2629,170 @@ def test_check_error_notes_failure(
     with pytest.raises(AssertionError):
         with pytest.raises(type(error), match=match):
             raise error
+
+
+class TestCollapseDecoratorLiterals:
+    """Multiline literals in decorators don't flood tracebacks (#8484)."""
+
+    SOURCE = """
+        import pytest
+
+        pm = pytest.mark
+
+        def identity(*args, **kwargs):
+            return lambda function: function
+
+        @identity(
+            {
+                "a",
+            },
+            (
+                1,
+            ),
+        )
+        @pm.parametrize(
+            "number",
+            [
+                1,
+                2,
+            ],
+            ids=[
+                "one",
+                "two",
+            ],
+        )
+        @pytest.mark.skipif(
+            {
+                "a": 1,
+            }
+            == {},
+            reason="never",
+        )
+        @pytest.mark.parametrize("letter", ("a",))
+        def test_number(number, letter):
+            assert number == 1
+    """
+
+    def test_multiline_literals_in_decorators_are_collapsed(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(self.SOURCE)
+
+        result = pytester.runpytest()
+
+        result.stdout.fnmatch_lines(
+            [
+                "    @identity(",
+                "        {...},",
+                "        (...),",
+                "    )",
+                "    @pm.parametrize(",
+                '        "number",',
+                "        [...],",
+                "        ids=[...],",
+                "    )",
+                "    @pytest.mark.skipif(",
+                "        {...}",
+                "        == {},",
+                '        reason="never",',
+                "    )",
+                '    @pytest.mark.parametrize("letter", ("a",))',
+                "    def test_number(number, letter):",
+                ">       assert number == 1",
+                "E       assert 2 == 1",
+                "",
+                "test_multiline_literals_in_decorators_are_collapsed.py:36: AssertionError",
+            ],
+            consecutive=True,
+        )
+
+    def test_non_literal_decorator_arguments_are_kept(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.mark.parametrize(
+                "a",
+                list(
+                    range(2)
+                ),
+            )
+            def test_it(a):
+                assert a == 0
+            """
+        )
+
+        result = pytester.runpytest()
+
+        result.stdout.fnmatch_lines(
+            [
+                "    @pytest.mark.parametrize(",
+                '        "a",',
+                "        list(",
+                "            range(2)",
+                "        ),",
+                "    )",
+                "    def test_it(a):",
+                ">       assert a == 0",
+                "E       assert 1 == 0",
+            ],
+            consecutive=True,
+        )
+
+    def test_empty_lines_are_unchanged(self) -> None:
+        assert fold_decorator_literals([]) == ([], 0)
+
+    def test_invalid_source_is_unchanged(self) -> None:
+        lines = ["@"]
+        assert fold_decorator_literals(lines) == (lines, 0)
+
+    def test_class_decorator_is_unchanged(self) -> None:
+        lines = [
+            "@deco(",
+            "    [",
+            "        1,",
+            "    ]",
+            ")",
+            "class Test:",
+            "    pass",
+        ]
+        assert fold_decorator_literals(lines) == (lines, 0)
+
+    def test_literal_after_before_lineno_is_unchanged(self) -> None:
+        lines = [
+            "@deco(",
+            "    [",
+            "        1,",
+            "    ]",
+            ")",
+            "def test_it():",
+            "    pass",
+        ]
+        assert fold_decorator_literals(lines, before_lineno=2) == (lines, 0)
+
+    def test_literal_outside_lines_is_unchanged(self) -> None:
+        tree = ast.parse("@deco([\n    1,\n])\ndef test_it():\n    pass\n")
+        lines = ["@deco(["]
+        assert fold_decorator_literals(lines, tree) == (lines, 0)
+
+    def test_full_source_when_very_verbose(self, pytester: Pytester) -> None:
+        pytester.makepyfile(self.SOURCE)
+
+        result = pytester.runpytest("-vvv")
+
+        result.stdout.fnmatch_lines(
+            [
+                "    @pm.parametrize(",
+                '        "number",',
+                "        [",
+                "            1,",
+                "            2,",
+                "        ],",
+                "        ids=[",
+                '            "one",',
+                '            "two",',
+                "        ],",
+                "    )",
+            ],
+            consecutive=True,
+        )

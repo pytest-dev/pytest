@@ -1,0 +1,1 @@
+Tracebacks and fixture lookup errors show multiline list, tuple, set and dict literals in decorators as ``[...]``, ``(...)`` or ``{...}``. Use ``-vvv`` to show the full source.
