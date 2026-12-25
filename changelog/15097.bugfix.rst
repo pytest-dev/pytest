@@ -1,0 +1,1 @@
+Fixed :meth:`pytest.WarningsRecorder.pop` returning the last matching warning instead of the first when recorded warning categories are unrelated.
