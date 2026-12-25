@@ -748,18 +748,26 @@ def test_patched_compile() -> None:
         Source(patched_compile2).getstatement(1)
 
 
-def test_statement_linenos_are_memoized_per_content() -> None:
-    """The statement index of a module is reused across traceback entries (#10745)."""
-    from _pytest._code.source import _statement_linenos
+def test_file_source_is_shared_until_the_file_changes(tmp_path: Path) -> None:
+    """The statements of a file are reused across traceback entries (#10745)
+    and failures (#13360)."""
+    from _pytest._code.source import findsource
     from _pytest._code.source import get_statement_startend2
 
-    content = "x = 1\nif x:\n    y = 2\n"
-    values = _statement_linenos(content)
-    assert values == (0, 1, 2)
-    # An equal text reuses the very same result instead of parsing it again.
-    assert _statement_linenos("".join(content.splitlines(True))) is values
-    assert get_statement_startend2(1, content) == (1, 2)
+    path = tmp_path / "mod.py"
+    path.write_text("x = 1\nif x:\n    y = 2\n", encoding="utf-8")
+    code = compile(path.read_text(encoding="utf-8"), str(path), "exec")
+    source, _ = findsource(code)
+    assert source is not None
+    assert source.statement_linenos == (0, 1, 2)
+    assert get_statement_startend2(1, source) == (1, 2)
+    assert findsource(code)[0] is source
+    # An equal list of lines finds the same source.
+    linecache.clearcache()
+    assert findsource(code)[0] is source
 
-    # Changing the text can't return the line numbers of the old one.
-    assert _statement_linenos("\n" + content) == (1, 2, 3)
-    assert _statement_linenos(content) is values
+    # A changed file can't get the line numbers of its old content.
+    path.write_text("x = 1\ny = (\n    2)\n", encoding="utf-8")
+    changed, _ = findsource(code)
+    assert changed is not None
+    assert changed.statement_linenos == (0, 1)

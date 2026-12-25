@@ -5,6 +5,7 @@ import ast
 from bisect import bisect_right
 from collections.abc import Iterable
 from collections.abc import Iterator
+from functools import cached_property
 from functools import lru_cache
 import inspect
 import linecache
@@ -96,6 +97,11 @@ class Source:
         newsource.lines = [(indent + line) for line in self.lines]
         return newsource
 
+    @cached_property
+    def statement_linenos(self) -> tuple[int, ...]:
+        """Sorted 0-based line numbers of all statements in this source."""
+        return _statement_linenos(str(self))
+
     def getstatement(self, lineno: int) -> Source:
         """Return Source statement which contains the given linenumber
         (counted from 0)."""
@@ -143,10 +149,42 @@ def findsource(obj) -> tuple[Source | None, int]:
         if not sourcelines:
             return None, -1
         lineno = code.co_firstlineno - 1
+    return _file_source(_FileLines(sourcelines)), lineno
+
+
+class _FileLines:
+    """The lines of a file, as a cache key which is cheap to look up.
+
+    linecache returns the same list until it reads the file again, so a look-up
+    rarely needs to compare the text, and never hashes it.
+    """
+
+    def __init__(self, lines: list[str]) -> None:
+        self.lines = lines
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, _FileLines):
+            return NotImplemented
+        return self.lines is other.lines or self.lines == other.lines
+
+    def __hash__(self) -> int:
+        return len(self.lines)
+
+
+@lru_cache(maxsize=128)
+def _file_source(file_lines: _FileLines) -> Source:
+    """The source of a file, shared by the failures which show it.
+
+    Finding the statements of a file needs a parse of all of it, while a test run
+    asks for the same few files once per traceback entry, for every failure. So
+    this keeps the 128 files used last, and evicts older ones: their lines, as read
+    and stripped, and the line numbers of their statements, but not the parsed
+    tree, which is far bigger.
+    """
     source = Source()
-    source.lines = [line.rstrip() for line in sourcelines]
-    source.raw_lines = sourcelines
-    return source, lineno
+    source.lines = [line.rstrip() for line in file_lines.lines]
+    source.raw_lines = file_lines.lines
+    return source
 
 
 def getrawcode(obj: object, trycall: bool = True) -> types.CodeType:
@@ -166,19 +204,8 @@ def deindent(lines: Iterable[str]) -> list[str]:
     return textwrap.dedent("\n".join(lines)).splitlines()
 
 
-@lru_cache(maxsize=128)
 def _statement_linenos(content: str) -> tuple[int, ...]:
-    """Sorted 0-based line numbers of all statements in the given module source.
-
-    Parsing a module and walking its tree is proportional to the size of the
-    whole module, while a test run asks for many line numbers of the same few
-    modules: once per traceback entry, for every failure. So the result is shared
-    for the whole run.
-
-    The cache is keyed by the source text instead of the path, so that a file
-    which changes during the run can't get the line numbers of its old content.
-    It only holds on to the line numbers, because the tree is far bigger.
-    """
+    """Sorted 0-based line numbers of all statements in the given module source."""
     # See #4260:
     # Don't produce duplicate warnings when compiling source to find AST.
     with warnings.catch_warnings():
@@ -210,8 +237,8 @@ def _statement_linenos(content: str) -> tuple[int, ...]:
     return tuple(sorted(values))
 
 
-def get_statement_startend2(lineno: int, content: str) -> tuple[int, int | None]:
-    values = _statement_linenos(content)
+def get_statement_startend2(lineno: int, source: Source) -> tuple[int, int | None]:
+    values = source.statement_linenos
     insert_index = bisect_right(values, lineno)
     if insert_index == 0:
         return 0, None
@@ -228,7 +255,7 @@ def getstatementrange_ast(
     source: Source,
     assertion: bool = False,
 ) -> tuple[int, int]:
-    start, end = get_statement_startend2(lineno, str(source))
+    start, end = get_statement_startend2(lineno, source)
     # We need to correct the end:
     # - ast-parsing strips comments
     # - there might be empty lines

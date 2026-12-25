@@ -1,1 +1,1 @@
-Improved the speed of test runs with many failing or xfailed tests: the statements of a source file shown in tracebacks are now looked up once per run, instead of parsing the file again for every failure.
+Improved the speed of test runs with many failing or xfailed tests: the statements of a source file shown in tracebacks are now shared between failures, instead of parsing the file again for every failure.
