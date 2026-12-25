@@ -4756,11 +4756,14 @@ def test_fixture_post_finalizer_hook_exception(pytester: Pytester) -> None:
 
 
 def test_dict_cache_keys() -> None:
-    nan = float("nan")
-    # Reuse the same object even when it compares unequal to itself.
-    assert _cache_key_equal({"a": [nan], "b": 2}, {"b": 2, "a": [nan]})
-    assert not _cache_key_equal({"a": [nan]}, {"a": [nan], "b": 2})
-    assert not _cache_key_equal({"a": [nan]}, {"a": [float("nan")]})
+    class NeverEqual:
+        def __eq__(self, other: object) -> bool:
+            return False
+
+    value = NeverEqual()
+    assert _cache_key_equal({"a": [value], "b": 2}, {"b": 2, "a": [value]})
+    assert not _cache_key_equal({"a": [value]}, {"a": [value], "b": 2})
+    assert not _cache_key_equal({"a": [value]}, {"a": [NeverEqual()]})
 
 
 class TestParamValueKey:
