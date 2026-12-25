@@ -181,6 +181,120 @@ class TestClass:
             ]
         )
 
+    @pytest.mark.parametrize("constructor", ["__init__", "__new__"])
+    def test_class_with_constructor_collects_static_and_class_methods(
+        self, pytester: Pytester, constructor: str
+    ) -> None:
+        """Static and class methods of a class with a constructor run without
+        instantiating it (#2904)."""
+        pytester.makepyfile(
+            f"""
+            import pytest
+
+            class TestStack:
+                def {constructor}(self):
+                    raise AssertionError("must not be instantiated")
+
+                @classmethod
+                def setup_class(cls):
+                    cls.ready = True
+
+                @classmethod
+                def test_classmethod(cls, request):
+                    assert cls is TestStack
+                    assert cls.ready
+                    assert request.instance is None
+                    assert request.cls is TestStack
+
+                @staticmethod
+                @pytest.mark.parametrize("x", [1, 2])
+                def test_staticmethod(x, tmp_path):
+                    assert tmp_path.exists()
+
+                def test_method(self):
+                    pass
+            """
+        )
+        result = pytester.runpytest(
+            "-v", "-W", "default::pytest.PytestCollectionWarning"
+        )
+        result.stdout.fnmatch_lines(
+            [
+                "*::TestStack::test_classmethod PASSED*",
+                "*::TestStack::test_staticmethod[[]1[]] PASSED*",
+                "*::TestStack::test_staticmethod[[]2[]] PASSED*",
+                "*cannot collect test methods test_method of test class 'TestStack' "
+                f"because it has a {constructor} constructor, only static and "
+                "class methods are collected*",
+            ]
+        )
+        result.assert_outcomes(passed=3, warnings=1)
+
+    def test_class_with_init_ignores_instance_hooks(self, pytester: Pytester) -> None:
+        """An instance method pytest_generate_tests of a class with __init__
+        is not called, and a parametrized instance method is named once in
+        the warning (#2904)."""
+        pytester.makepyfile(
+            """
+            import pytest
+
+            class TestStack:
+                def __init__(self):
+                    pass
+
+                def pytest_generate_tests(self, metafunc):
+                    raise AssertionError("must not be called")
+
+                @staticmethod
+                def test_static():
+                    pass
+
+                @pytest.mark.parametrize("x", [1, 2])
+                def test_method(self, x):
+                    pass
+            """
+        )
+        result = pytester.runpytest("-W", "default::pytest.PytestCollectionWarning")
+        result.stdout.fnmatch_lines(
+            [
+                "*cannot collect test methods test_method of test class "
+                "'TestStack' because it has a __init__ constructor*",
+            ]
+        )
+        result.assert_outcomes(passed=1, warnings=1)
+
+    def test_class_with_init_select_classmethod(self, pytester: Pytester) -> None:
+        """A class method of a class with __init__ can be selected by node id,
+        and class-level pytest_generate_tests works (#2904)."""
+        pytester.makepyfile(
+            """
+            class Stack:
+                def __init__(self):
+                    self.items = []
+
+                @classmethod
+                def pytest_generate_tests(cls, metafunc):
+                    if "n" in metafunc.fixturenames:
+                        metafunc.parametrize("n", [1, 2])
+
+                @classmethod
+                def test(cls, n):
+                    stack = cls()
+                    stack.items.append(n)
+                    assert stack.items == [n]
+
+                @classmethod
+                def test_other(cls):
+                    assert False
+            """
+        )
+        result = pytester.runpytest(
+            "test_class_with_init_select_classmethod.py::Stack::test",
+            "-o",
+            "python_classes=Stack",
+        )
+        result.assert_outcomes(passed=2)
+
     def test_class_subclassobject(self, pytester: Pytester) -> None:
         pytester.getmodulecol(
             """
