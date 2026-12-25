@@ -391,6 +391,52 @@ the fixture, rather than having to run those setup steps at collection time.
 
 .. regendoc:wipe
 
+Sharing a ZIP archive between collection and fixtures
+-----------------------------------------------------
+
+Suppose a shop exports one JSON file per product in a ZIP archive.
+We want a separate test for each file to check that its name matches the
+product ID. We need the archive during collection to discover the file names,
+but we can wait until each test runs to open its file.
+
+Save these four files in the same directory:
+
+.. literalinclude:: ../../../testing/example_scripts/parametrize_zip/pen.json
+    :caption: pen.json
+    :language: json
+
+.. literalinclude:: ../../../testing/example_scripts/parametrize_zip/book.json
+    :caption: book.json
+    :language: json
+
+.. literalinclude:: ../../../testing/example_scripts/parametrize_zip/conftest.py
+    :caption: conftest.py
+
+.. literalinclude:: ../../../testing/example_scripts/parametrize_zip/test_products.py
+    :caption: test_products.py
+
+Create the archive and run the tests from that directory:
+
+.. code-block:: console
+
+    $ python -m zipfile -c shop.zip pen.json book.json
+    $ pytest -v --archive=shop.zip
+
+The two test IDs end in ``test_product_id[pen.json]`` and
+``test_product_id[book.json]``. Try changing the ID in ``pen.json`` and
+rebuilding the archive. Only the test for ``pen.json`` should fail.
+
+:hook:`pytest_configure` registers a plugin instance so that the hook and
+fixture can share ``self.archive``. :hook:`pytest_generate_tests` opens the
+archive the first time it sees a test that requests ``product_file``.
+This avoids opening it for ``--help`` or in the pytest-xdist controller,
+where no tests are collected. :meth:`pytest.Config.add_cleanup` closes the
+archive when pytest finishes, even with ``--collect-only``.
+
+With ``indirect=True``, each file name reaches the fixture as ``request.param``.
+The fixture opens a fresh stream for that file. After the test, the fixture
+leaves the ``with`` block and closes the stream, even if the assertion failed.
+
 Apply indirect on particular arguments
 ---------------------------------------------------
 
