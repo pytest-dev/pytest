@@ -9,6 +9,7 @@ import textwrap
 
 from _pytest.compat import getfuncargnames
 from _pytest.config import ExitCode
+from _pytest.fixtures import _cache_key_equal
 from _pytest.fixtures import deduplicate_names
 from _pytest.fixtures import ParamValueKey
 from _pytest.fixtures import TopRequest
@@ -1857,6 +1858,33 @@ class TestFixtureUsages:
         )
         result = pytester.runpytest()
         result.stdout.no_fnmatch_line("* ERROR at teardown *")
+
+    def test_equal_but_distinct_parameters(self, pytester: Pytester) -> None:
+        """Equal parameters can have different types or signs, even when nested."""
+        pytester.makepyfile(
+            """
+            import pytest
+
+            values = [
+                1, True, 1.0,
+                (1,), (True,),
+                ([1],), ([True],),
+                {"x": [1]}, {"x": [True]},
+                {1: "x"}, {True: "x"},
+                0.0, -0.0,
+            ]
+
+            @pytest.mark.parametrize(
+                "value, expected",
+                [(v, repr(v)) for v in values],
+                scope="module",
+            )
+            def test_value(value, expected):
+                assert repr(value) == expected
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=13)
 
     def test_unwrapping_pytest_fixture(self, pytester: Pytester) -> None:
         """Ensure the unwrap method on `FixtureFunctionDefinition` correctly wraps and unwraps methods and functions"""
@@ -4727,6 +4755,17 @@ def test_fixture_post_finalizer_hook_exception(pytester: Pytester) -> None:
     )
 
 
+def test_dict_cache_keys() -> None:
+    class NeverEqual:
+        def __eq__(self, other: object) -> bool:
+            return False
+
+    value = NeverEqual()
+    assert _cache_key_equal({"a": [value], "b": 2}, {"b": 2, "a": [value]})
+    assert not _cache_key_equal({"a": [value]}, {"a": [value], "b": 2})
+    assert not _cache_key_equal({"a": [value]}, {"a": [NeverEqual()]})
+
+
 class TestParamValueKey:
     """Unit tests for the equivalence key used by `reorder_items` (#8914)."""
 
@@ -4752,6 +4791,10 @@ class TestParamValueKey:
         # them apart.
         assert ParamValueKey(1, 0) != ParamValueKey(True, 0)
         assert ParamValueKey(1, 0) != ParamValueKey(1.0, 0)
+        assert ParamValueKey((1,), 0) != ParamValueKey((True,), 0)
+
+    def test_signed_zero(self) -> None:
+        assert ParamValueKey(0.0, 0) != ParamValueKey(-0.0, 0)
 
     def test_value_key_never_equals_index_key(self) -> None:
         # hash(0) == hash(ParamValueKey({}, 0)._key) here, so these could
@@ -4763,10 +4806,11 @@ class TestParamValueKey:
         assert ParamValueKey({"a": 1}, 0) == ParamValueKey({"b": 2}, 0)
         assert ParamValueKey({"a": 1}, 0) != ParamValueKey({"a": 1}, 1)
 
-    def test_exotic_eq(self) -> None:
+    @pytest.mark.parametrize("exc", [TypeError, ValueError, RuntimeError])
+    def test_exotic_eq(self, exc: type[Exception]) -> None:
         class Exotic:
             def __eq__(self, other: object) -> bool:
-                raise ValueError("cannot compare")
+                raise exc("cannot compare")
 
             def __hash__(self) -> int:
                 return 0
