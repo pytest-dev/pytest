@@ -686,6 +686,10 @@ class Session(nodes.Collector):
         """
         return self.config.invocation_params.dir
 
+    @functools.cached_property
+    def _resolved_rootpath(self) -> Path:
+        return self.config.rootpath.resolve()
+
     def _node_location_to_relpath(self, node_path: Path) -> str:
         # bestrelpath is a quite slow function.
         return self._bestrelpathcache[node_path]
