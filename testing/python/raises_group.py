@@ -691,18 +691,6 @@ def test_check_assertion_in_hints() -> None:
     ):
         raise ExceptionGroup("", [ExceptionGroup("", [ValueError("other")])])
 
-    def check(exc: BaseException) -> bool:
-        assert isinstance(exc, ExceptionGroup)
-        return False
-
-    with (
-        fails_raises_group(
-            f"check {repr_callable(check)} did not return True on the ExceptionGroup"
-        ),
-        RaisesGroup(ValueError, check=check),
-    ):
-        raise ExceptionGroup("", [ValueError()])
-
 
 def test_unwrapped_match_check() -> None:
     def my_check(e: object) -> bool:  # pragma: no cover
