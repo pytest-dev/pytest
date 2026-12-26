@@ -16,6 +16,7 @@ from collections.abc import Set as AbstractSet
 import dataclasses
 import functools
 import inspect
+import math
 import os
 from pathlib import Path
 import sys
@@ -117,10 +118,35 @@ _FixtureCachedResult = (
 
 
 def _cache_key_equal(left: object, right: object) -> bool:
+    """Compare fixture parameters without losing type or signed-zero distinctions."""
+    if left is right:
+        return True
+    if type(left) is not type(right):
+        return False
+    if type(left) is float and type(right) is float and left == right == 0.0:
+        return math.copysign(1.0, left) == math.copysign(1.0, right)
     try:
+        if type(left) is list or type(left) is tuple:
+            other = cast(Sequence[object], right)
+            return len(left) == len(other) and all(
+                _cache_key_equal(a, b) for a, b in zip(left, other, strict=True)
+            )
+        if type(left) is dict and type(right) is dict:
+            if len(left) != len(right):
+                return False
+            # Look up the actual keys regardless of insertion order. A plain
+            # membership check would conflate e.g. 1 and True.
+            right_keys = {key: key for key in right}
+            return all(
+                key in right_keys
+                and _cache_key_equal(key, right_keys[key])
+                and _cache_key_equal(value, right[key])
+                for key, value in left.items()
+            )
         return bool(left == right)
     except (ValueError, RuntimeError):
-        return left is right
+        # Some comparisons (e.g. numpy arrays) have no truth value.
+        return False
 
 
 def _used_fixturedefs(
@@ -225,10 +251,8 @@ class ParamValueKey:
     decide whether a cached fixture value can be reused (see
     `FixtureDef.cache_key`), while always being safe to use as a dict key:
 
-    - A hashable value uses its own hash, and compares with ``==``, guarded
-      against exotic ``__eq__`` implementations which raise or return
-      non-booleans (e.g. numpy arrays -- #6497), and restricted to values of
-      the same type so that e.g. ``1``, ``1.0`` and ``True`` are not grouped.
+    - A hashable value uses its own hash and the same comparison as the
+      fixture cache, so e.g. ``(1,)`` and ``(True,)`` are not grouped.
     - An unhashable value falls back to comparing by the value's index within
       its ``parametrize()`` call, which is how *all* values were compared
       before #8914 was fixed. This may group items whose values are actually
@@ -263,13 +287,9 @@ class ParamValueKey:
         if not self._by_value:
             # Both unhashable: compare by parametrize() index.
             return self._key == other._key
-        if self._key is other._key:
-            return True
-        if type(self._key) is not type(other._key):
-            return False
         try:
-            return bool(self._key == other._key)
-        except (TypeError, ValueError, RuntimeError):
+            return _cache_key_equal(self._key, other._key)
+        except TypeError:
             return False
 
     def __repr__(self) -> str:
@@ -1340,6 +1360,17 @@ class FixtureDef(Generic[FixtureValue]):
             result: FixtureValue = ihook.pytest_fixture_setup(
                 fixturedef=self, request=request
             )
+        except TEST_OUTCOME as e:
+            if self.cached_result is None:
+                # Another hook can fail before the default setup hook caches
+                # its result. Cache that failure too, so finalization and
+                # parameter changes follow the normal fixture lifecycle.
+                self.cached_result = (
+                    None,
+                    self.cache_key(request),
+                    (e, e.__traceback__),
+                )
+            raise
         finally:
             # Schedule our finalizer, even if the setup failed.
             request.node.addfinalizer(finalizer)

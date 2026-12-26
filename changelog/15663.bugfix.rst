@@ -1,0 +1,1 @@
+Fixed fixture caching so that parametrized tests distinguish equal values of different types (such as ``1`` and ``True``) and ``0.0`` from ``-0.0``, including inside lists, tuples and dictionaries.
