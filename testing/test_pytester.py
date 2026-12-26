@@ -531,6 +531,21 @@ def test_linematcher_match_failure() -> None:
     ]
 
 
+def test_linematcher_re_match_does_not_accept_non_matching_identical_string() -> None:
+    pattern = "^ready$"
+    lm = LineMatcher([pattern])
+    with pytest.raises(pytest.fail.Exception):
+        lm.re_match_lines([pattern])
+    with pytest.raises(pytest.fail.Exception):
+        lm.re_match_lines_random([pattern])
+    lm.no_re_match_line(pattern)
+
+    # fnmatch_lines still allows exact string matches (e.g. literal brackets).
+    lm_brackets = LineMatcher(["[100%]"])
+    lm_brackets.fnmatch_lines(["[100%]"])
+    lm_brackets.fnmatch_lines_random(["[100%]"])
+
+
 def test_linematcher_consecutive() -> None:
     lm = LineMatcher(["1", "", "2"])
     with pytest.raises(pytest.fail.Exception) as excinfo:
