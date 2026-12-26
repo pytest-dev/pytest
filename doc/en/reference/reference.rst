@@ -1010,6 +1010,13 @@ FixtureDef
     :members:
     :show-inheritance:
 
+FixtureFunctionDefinition
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. autoclass:: pytest.FixtureFunctionDefinition()
+    :members:
+    :show-inheritance:
+
 MarkDecorator
 ~~~~~~~~~~~~~
 
