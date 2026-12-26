@@ -799,6 +799,8 @@ class AssertionRewriter(ast.NodeVisitor):
             if isinstance(node, ast.ClassDef):
                 in_class = True
             elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if self.is_rewrite_disabled(ast.get_docstring(node, clean=False) or ""):
+                    continue
                 in_class = False
             for name, field in ast.iter_fields(node):
                 if isinstance(field, list):
