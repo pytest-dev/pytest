@@ -1578,6 +1578,10 @@ class Pytester:
         cmd = f"{invoke} --basetemp={basetemp} {string}"
         return self.spawn(cmd, expect_timeout=expect_timeout)
 
+    def _expect_pdb_prompt(self, child: pexpect.spawn) -> None:
+        """Wait for a standard PDB prompt at the beginning of a line."""
+        child.expect(r"(?m)^\(Pdb\) ")
+
     def spawn(self, cmd: str, expect_timeout: float = 10.0) -> pexpect.spawn:
         """Run a command using pexpect.
 

@@ -200,6 +200,19 @@ class TestPDB:
             child.wait()
         assert not child.isalive()
 
+    @pytest.mark.parametrize(
+        "output", ["INTERNALERROR: Pdb failed", "INTERNALERROR: could not start (Pdb) "]
+    )
+    def test_expect_pdb_prompt_rejects_error_message(
+        self, pytester: Pytester, output: str
+    ) -> None:
+        pexpect = pytest.importorskip("pexpect")
+        script = pytester.makepyfile(f"print({output!r})")
+        child = pytester.spawn(f'"{sys.executable}" "{script}"')
+
+        with pytest.raises(pexpect.EOF):
+            pytester._expect_pdb_prompt(child)
+
     def test_pdb_unittest_postmortem(self, pytester: Pytester) -> None:
         p1 = pytester.makepyfile(
             """
@@ -213,7 +226,7 @@ class TestPDB:
         """
         )
         child = pytester.spawn_pytest(f"--pdb {p1}")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendline("p self.filename")
         child.sendeof()
         rest = child.read().decode("utf8")
@@ -257,7 +270,7 @@ class TestPDB:
         child.expect("get rekt")
         child.expect("traceback")
         child.expect("def test_1")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendeof()
         rest = child.read().decode("utf8")
         assert "Exit: Quitting debugger" in rest
@@ -276,7 +289,7 @@ class TestPDB:
         """
         )
         child = pytester.spawn_pytest(f"--pdb {p1}")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         output = child.before.decode("utf8")
         child.sendeof()
         assert "captured stdout" not in output
@@ -297,7 +310,7 @@ class TestPDB:
         if showcapture in ("all", "log"):
             child.expect("captured log")
             child.expect("get rekt")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendeof()
         rest = child.read().decode("utf8")
         assert "1 failed" in rest
@@ -316,7 +329,7 @@ class TestPDB:
         child.expect("get rekt")
         output = child.before.decode("utf8")
         assert "captured log" not in output
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendeof()
         rest = child.read().decode("utf8")
         assert "1 failed" in rest
@@ -336,7 +349,7 @@ class TestPDB:
         child = pytester.spawn_pytest(f"--pdb {p1}")
         child.expect(".*def test_1")
         child.expect(r"with pytest.raises\(ValueError\)")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendline("globalfunc")
         child.expect(".*function")
         child.sendeof()
@@ -352,7 +365,7 @@ class TestPDB:
         )
         child = pytester.spawn_pytest(f"--pdb {p1}")
         # child.expect(".*import pytest.*")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendline("c")
         child.expect("1 error")
         self.flush(child)
@@ -366,7 +379,7 @@ class TestPDB:
         )
         p1 = pytester.makepyfile("def test_func(): pass")
         child = pytester.spawn_pytest(f"--pdb {p1}")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
 
         # INTERNALERROR is only displayed once via terminal reporter.
         assert (
@@ -415,7 +428,7 @@ class TestPDB:
         child = pytester.spawn_pytest(str(p1))
         child.expect(r"test_1\(\)")
         child.expect("i == 1")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendline("c")
         rest = child.read().decode("utf-8")
         assert "AssertionError" in rest
@@ -439,7 +452,7 @@ class TestPDB:
         child = pytester.spawn_pytest(str(p1))
         child.expect("== my_header ==")
         assert "PDB set_trace" not in child.before.decode()
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendline("c")
         rest = child.read().decode("utf-8")
         assert "1 failed" in rest
@@ -457,7 +470,7 @@ class TestPDB:
         )
         child = pytester.spawn_pytest(str(p1))
         child.expect("test_1")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendline("q")
         rest = child.read().decode("utf8")
         assert "no tests ran" in rest
@@ -476,11 +489,12 @@ class TestPDB:
         )
         child = pytester.spawn_pytest(str(p1))
         child.expect("test_1")
+        pytester._expect_pdb_prompt(child)
         child.send("capsys.readouterr()\n")
         child.expect("hello1")
         # Wait for the next prompt: an EOF sent while pdb is still busy can
         # get lost, leaving the child waiting for input.
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendeof()
         child.read()
         self.flush(child)
@@ -535,12 +549,12 @@ class TestPDB:
         """
         )
         child = pytester.spawn_pytest(f"--doctest-modules --pdb {p1}")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
 
         assert "UNEXPECTED EXCEPTION: AssertionError()" in child.before.decode("utf8")
 
         child.sendline("'i=%i.' % i")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         assert "\r\n'i=0.'\r\n" in child.before.decode("utf8")
 
         child.sendeof()
@@ -562,7 +576,7 @@ class TestPDB:
         # NOTE: does not use pytest.set_trace, but Python's patched pdb,
         #       therefore "-s" is required.
         child = pytester.spawn_pytest(f"--doctest-modules --pdb -s {p1}")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendline("q")
         rest = child.read().decode("utf8")
 
@@ -591,12 +605,12 @@ class TestPDB:
         child.expect(r"PDB set_trace \(IO-capturing turned off\)")
         child.expect("test_1")
         child.expect("x = 3")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendline("c")
         child.expect(r"PDB continue \(IO-capturing resumed\)")
         child.expect(r"PDB set_trace \(IO-capturing turned off\)")
         child.expect("x = 4")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendline("c")
         child.expect("_ test_1 _")
         child.expect("def test_1")
@@ -693,7 +707,7 @@ class TestPDB:
         )
         child = pytester.spawn_pytest(f"-s {p1}")
         child.expect(r">>> PDB set_trace >>>")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendline("c")
         child.expect(r">>> PDB continue >>>")
         child.expect("1 passed")
@@ -805,7 +819,7 @@ class TestPDB:
             break_line = "x = 5"
         child = pytester.spawn(f"{sys.executable} {p1}")
         child.expect_exact(break_line)
-        child.expect_exact("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendeof()
         self.flush(child)
 
@@ -826,7 +840,7 @@ class TestPDB:
             break_line = "x = 5"
         child = pytester.spawn_pytest(str(p1))
         child.expect_exact(break_line)
-        child.expect_exact("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendeof()
         self.flush(child)
 
@@ -984,12 +998,15 @@ class TestPDB:
         """
         )
         child = pytester.spawn_pytest(f"--pdb {p1}")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendline("is_inner")
         child.expect_exact("False")
+        pytester._expect_pdb_prompt(child)
         child.sendline("exceptions 0")
+        pytester._expect_pdb_prompt(child)
         child.sendline("is_inner")
         child.expect_exact("True")
+        pytester._expect_pdb_prompt(child)
         child.sendeof()
         self.flush(child)
 
@@ -1002,7 +1019,7 @@ class TestPDB:
         )
 
         child = pytester.spawn_pytest(f"--pdb {p1}")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
 
         # Verify no undocumented commands
         child.sendline("help")
@@ -1011,11 +1028,11 @@ class TestPDB:
 
         child.sendline("help continue")
         child.expect("Continue execution")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
 
         child.sendline("help debug")
         child.expect("Enter a recursive debugger")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
 
         child.sendline("c")
         child.sendeof()
@@ -1115,7 +1132,7 @@ class TestDebuggingBreakpoints:
         )
         child = pytester.spawn_pytest(str(p1))
         child.expect("test_1")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendline("quit")
         rest = child.read().decode("utf8")
         assert "Quitting debugger" in rest
@@ -1134,7 +1151,7 @@ class TestDebuggingBreakpoints:
         )
         child = pytester.spawn_pytest(str(p1))
         child.expect("test_1")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendline("c")
         rest = child.read().decode("utf8")
         assert "1 failed" in rest
@@ -1158,13 +1175,13 @@ class TestTraceOption:
         )
         child = pytester.spawn_pytest("--trace " + str(p1))
         child.expect("test_1")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendline("c")
         child.expect("test_2")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendline("c")
         child.expect("test_3")
-        child.expect("Pdb")
+        pytester._expect_pdb_prompt(child)
         child.sendline("q")
         child.expect_exact("Exit: Quitting debugger")
         rest = child.read().decode("utf8")
@@ -1203,15 +1220,15 @@ class TestTraceOption:
         ]:
             child.expect_exact("> PDB runcall (IO-capturing turned off) >")
             child.expect_exact(func)
-            child.expect_exact("Pdb")
+            pytester._expect_pdb_prompt(child)
             child.sendline("args")
             child.expect_exact(f"{argname} = 1\r\n")
-            child.expect_exact("Pdb")
+            pytester._expect_pdb_prompt(child)
             child.sendline("c")
-            child.expect_exact("Pdb")
+            pytester._expect_pdb_prompt(child)
             child.sendline("args")
             child.expect_exact(f"{argname} = 2\r\n")
-            child.expect_exact("Pdb")
+            pytester._expect_pdb_prompt(child)
             child.sendline("c")
             child.expect_exact("> PDB continue (IO-capturing resumed) >")
         rest = child.read().decode("utf8")
@@ -1273,7 +1290,7 @@ def test_quit_with_swallowed_SystemExit(pytester: Pytester) -> None:
     """
     )
     child = pytester.spawn_pytest(str(p1))
-    child.expect("Pdb")
+    pytester._expect_pdb_prompt(child)
     child.sendline("q")
     child.expect_exact("Exit: Quitting debugger")
     rest = child.read().decode("utf8")
@@ -1306,7 +1323,7 @@ def test_pdb_suspends_fixture_capturing(pytester: Pytester, fixture: str) -> Non
 
     child = pytester.spawn_pytest(str(p1) + " -s")
 
-    child.expect("Pdb")
+    pytester._expect_pdb_prompt(child)
     before = child.before.decode("utf8")
     assert (
         f"> PDB set_trace (IO-capturing turned off for fixture {fixture}) >" in before
@@ -1314,7 +1331,7 @@ def test_pdb_suspends_fixture_capturing(pytester: Pytester, fixture: str) -> Non
 
     # Test that capturing is really suspended.
     child.sendline("p 40 + 2")
-    child.expect("Pdb")
+    pytester._expect_pdb_prompt(child)
     assert "\r\n42\r\n" in child.before.decode("utf8")
 
     child.sendline("c")
