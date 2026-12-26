@@ -590,7 +590,12 @@ hook to write new ``pyc`` files. Most of the time this works transparently.
 However, if you are working with the import machinery yourself, the import hook may
 interfere.
 
-If this is the case you have two options:
+You can control which assertions pytest rewrites.
+
+* To leave assertions in a single function unchanged, add
+  ``PYTEST_DONT_REWRITE`` to its docstring. This also applies to functions
+  nested inside it. Other functions in the module still get detailed
+  assertion explanations.
 
 * Disable rewriting for a specific module by adding the string
   ``PYTEST_DONT_REWRITE`` to its docstring.
