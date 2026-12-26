@@ -1950,9 +1950,7 @@ class TestFixtureUsages:
 
         from pytest import FixtureFunctionDefinition
 
-        @pytest.fixture
-        def my_fixture() -> int:
-            return 1
+        my_fixture = pytest.fixture(lambda: 1)
 
         assert "FixtureFunctionDefinition" in pytest.__all__
         assert FixtureFunctionDefinition is pytest.FixtureFunctionDefinition

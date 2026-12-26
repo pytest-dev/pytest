@@ -1608,7 +1608,7 @@ class FixtureFunctionDefinition(Generic[R]):
             _ispytest=True,
         )
 
-    if not TYPE_CHECKING:
+    if not TYPE_CHECKING:  # pragma: no branch
 
         def __call__(self, *args: Any, **kwds: Any) -> Any:
             message = (

@@ -111,6 +111,8 @@ nitpick_ignore = [
     ("py:class", "P.args"),
     ("py:class", "P.kwargs"),
     ("py:class", "_pytest.fixtures.FixtureFunction"),
+    ("py:class", "_pytest.fixtures.R"),
+    ("py:obj", "_pytest.fixtures.R"),
     ("py:class", "_pytest.nodes._NodeType"),
     ("py:class", "_NodeType"),  # due to delayed annotation
     ("py:class", "_pytest.python_api.E"),
