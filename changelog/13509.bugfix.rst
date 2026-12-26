@@ -1,1 +1,1 @@
-Fixed a regression where :func:`pytest.raises` left ``excinfo`` unfilled when it failed, including an unexpected exception type and ``match=`` or ``check=`` mismatches. The raised exception is available from ``excinfo.value`` again.
+Fixed a regression in pytest 8.4 where :func:`pytest.raises` left ``excinfo`` unfilled when the raised exception had the expected type but failed ``match=`` or ``check=``. The exception is available from ``excinfo.value`` again. ``excinfo`` is also filled when an unexpected exception type is raised.
