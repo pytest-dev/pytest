@@ -1943,6 +1943,23 @@ class TestFixtureUsages:
         result = pytester.runpytest()
         result.assert_outcomes(passed=1)
 
+    def test_fixture_function_definition_public_api(self) -> None:
+        """`FixtureFunctionDefinition` is exported and generic at runtime."""
+        from typing import get_args
+        from typing import get_origin
+
+        from pytest import FixtureFunctionDefinition
+
+        @pytest.fixture
+        def my_fixture() -> int:
+            return 1
+
+        assert "FixtureFunctionDefinition" in pytest.__all__
+        assert FixtureFunctionDefinition is pytest.FixtureFunctionDefinition
+        assert isinstance(my_fixture, FixtureFunctionDefinition)
+        assert get_origin(FixtureFunctionDefinition[int]) is FixtureFunctionDefinition
+        assert get_args(FixtureFunctionDefinition[int]) == (int,)
+
 
 class TestFixtureManagerParseFactories:
     @pytest.fixture
@@ -4195,7 +4212,7 @@ class TestShowFixtures:
         """Test that applying @pytest.fixture twice generates an error (#2334)."""
         with pytest.raises(ValueError):
 
-            @pytest.fixture
+            @pytest.fixture  # type: ignore[call-overload]
             @pytest.fixture
             def foo():
                 raise NotImplementedError()
@@ -5369,7 +5386,7 @@ def test_call_fixture_function_error():
         raise NotImplementedError()
 
     with pytest.raises(pytest.fail.Exception):
-        assert fix() == 1
+        assert fix() == 1  # type: ignore[operator]
 
 
 def test_fixture_double_decorator(pytester: Pytester) -> None:

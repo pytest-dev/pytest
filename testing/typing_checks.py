@@ -7,8 +7,13 @@ none of the code triggers any mypy errors.
 
 from __future__ import annotations
 
+from collections.abc import AsyncGenerator
+from collections.abc import AsyncIterator
+from collections.abc import Generator
+from collections.abc import Iterator
 import contextlib
 from pathlib import Path
+from typing import Any
 from typing import Literal
 
 from typing_extensions import assert_type
@@ -84,3 +89,66 @@ def check_mypy_bug_with_argvalues(x) -> None:
 
 def check_local_path_join(tmpdir: LocalPath) -> None:
     tmpdir.join("subdir", Path("example.txt"))
+
+
+# Issue #14853.
+def check_fixture_function_definition() -> None:
+
+    @pytest.fixture
+    def plain_fixture() -> int:
+        return 1
+
+    assert_type(plain_fixture, pytest.FixtureFunctionDefinition[int])
+
+    @pytest.fixture
+    def yield_fixture() -> Generator[int, None, None]:
+        yield 1
+
+    assert_type(yield_fixture, pytest.FixtureFunctionDefinition[int])
+
+    @pytest.fixture
+    def iterator_fixture() -> Iterator[str]:
+        yield "value"
+
+    assert_type(iterator_fixture, pytest.FixtureFunctionDefinition[str])
+
+    @pytest.fixture
+    async def async_generator_fixture() -> AsyncGenerator[int, None]:
+        yield 1
+
+    assert_type(async_generator_fixture, pytest.FixtureFunctionDefinition[int])
+
+    @pytest.fixture
+    async def async_iterator_fixture() -> AsyncIterator[str]:
+        yield "value"
+
+    assert_type(async_iterator_fixture, pytest.FixtureFunctionDefinition[str])
+
+    @pytest.fixture(scope="module")
+    def configured_fixture() -> str:
+        return "value"
+
+    assert_type(configured_fixture, pytest.FixtureFunctionDefinition[str])
+
+    @pytest.fixture(scope="module")
+    def configured_yield_fixture() -> Generator[bytes, None, None]:
+        yield b"value"
+
+    assert_type(configured_yield_fixture, pytest.FixtureFunctionDefinition[bytes])
+
+    def make_fixture(value: str) -> pytest.FixtureFunctionDefinition[str]:
+        @pytest.fixture
+        def fixture() -> str:
+            return value
+
+        assert_type(fixture, pytest.FixtureFunctionDefinition[str])
+        return fixture
+
+    assert_type(make_fixture("value"), pytest.FixtureFunctionDefinition[str])
+
+    # The type parameter defaults to Any.
+    bare_fixture: pytest.FixtureFunctionDefinition = plain_fixture
+    assert_type(bare_fixture, pytest.FixtureFunctionDefinition[Any])
+
+    # Direct calls are rejected by type checkers.
+    plain_fixture()  # type: ignore[operator]

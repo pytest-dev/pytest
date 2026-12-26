@@ -1,0 +1,1 @@
+The :class:`pytest.FixtureFunctionDefinition` type is now part of the public API, allowing fixture factories to be annotated. It is generic over the fixture value type, including the yielded value for generator and async-generator fixtures.
