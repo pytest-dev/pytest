@@ -435,6 +435,33 @@ def test_check() -> None:
     ):
         raise ExceptionGroup("", (ValueError(),))
 
+    # Do not crash when probing the contained exception with a check expecting an ExceptionGroup (#14324).
+    def check_multiple_exceptions(e: ExceptionGroup[ValueError]) -> bool:
+        return len(e.exceptions) > 1
+
+    check_multiple_repr = repr_callable(check_multiple_exceptions)
+    with (
+        fails_raises_group(
+            f"check {check_multiple_repr} did not return True on the ExceptionGroup"
+        ),
+        RaisesGroup(ValueError, check=check_multiple_exceptions),
+    ):
+        raise ExceptionGroup("Main message", [ValueError("foo")])
+
+    def check_raises_typeerror_on_inner(e: BaseException) -> bool:
+        if isinstance(e, BaseExceptionGroup):
+            return False
+        raise TypeError("unexpected non-group exception")
+
+    typeerror_check_repr = repr_callable(check_raises_typeerror_on_inner)
+    with (
+        fails_raises_group(
+            f"check {typeerror_check_repr} did not return True on the ExceptionGroup"
+        ),
+        RaisesGroup(ValueError, check=check_raises_typeerror_on_inner),
+    ):
+        raise ExceptionGroup("", (ValueError(),))
+
 
 def test_unwrapped_match_check() -> None:
     def my_check(e: object) -> bool:  # pragma: no cover
