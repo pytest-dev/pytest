@@ -6,8 +6,10 @@ from __future__ import annotations
 from contextlib import AbstractContextManager
 import re
 import sys
+from textwrap import indent
 
 from _pytest._code import ExceptionInfo
+from _pytest._io.saferepr import saferepr
 from _pytest.outcomes import Failed
 from _pytest.pytester import Pytester
 from _pytest.raises import RaisesExc
@@ -434,6 +436,260 @@ def test_check() -> None:
         RaisesGroup(ValueError, check=is_value_error),
     ):
         raise ExceptionGroup("", (ValueError(),))
+
+
+def _check_message(exc: ValueError) -> bool:
+    assert str(exc) == "expected"
+    return True
+
+
+@pytest.mark.parametrize("step", [1, -1])
+def test_check_assertion_order(step: int) -> None:
+    def check_other(exc: ValueError) -> bool:
+        assert str(exc) == "other"
+        return True
+
+    expected = RaisesGroup(
+        RaisesExc(ValueError, check=_check_message),
+        RaisesExc(ValueError, check=check_other),
+    )
+    group = ExceptionGroup("", [ValueError("expected"), ValueError("other")][::step])
+    with expected:
+        raise group
+    with RaisesGroup(expected):
+        raise ExceptionGroup("", [group])
+
+
+@pytest.mark.parametrize("step", [1, -1])
+def test_check_assertion_in_nested_group(step: int) -> None:
+    def check(exc: ValueError) -> bool:
+        if str(exc) != "expected":
+            raise AssertionError("wrong message\n")
+        return True
+
+    leaf = RaisesExc(ValueError, check=check)
+    nested = RaisesGroup(leaf)
+    expected = RaisesGroup(nested, RaisesGroup(ValueError, match="other"))
+    matching = ExceptionGroup("", [ValueError("expected")])
+    wrong = ExceptionGroup("", [ValueError("wrong")])
+    other = ExceptionGroup("other", [ValueError("other")])
+    with expected:
+        raise ExceptionGroup("", [matching, other][::step])
+
+    with (
+        fails_raises_group(
+            f"1 matched exception. {nested!r}: {leaf!r}: "
+            "check raised AssertionError: wrong message"
+        ),
+        expected,
+    ):
+        raise ExceptionGroup("", [wrong, other][::step])
+
+
+@pytest.mark.parametrize("step", [1, -1])
+def test_check_assertion_on_nested_group(step: int) -> None:
+    def check(eg: ExceptionGroup[ValueError]) -> bool:
+        assert eg.message == "expected", "wrong group"
+        return True
+
+    nested = RaisesGroup(ValueError, check=check)
+    expected = RaisesGroup(nested, RaisesGroup(ValueError, match="other"))
+    matching = ExceptionGroup("expected", [ValueError()])
+    wrong = ExceptionGroup("wrong", [ValueError()])
+    other = ExceptionGroup("other", [ValueError()])
+    with expected:
+        raise ExceptionGroup("", [matching, other][::step])
+
+    with pytest.raises(Failed) as excinfo, expected:
+        raise ExceptionGroup("", [wrong, other][::step])
+    assert "check raised AssertionError on the ExceptionGroup:" in str(excinfo.value)
+    assert "wrong group" in str(excinfo.value)
+
+
+@pytest.mark.parametrize("step", [1, -1])
+def test_check_assertion_with_unwrapped_sibling(step: int) -> None:
+    nested = ExceptionGroup("", [ValueError("expected")])
+    expected = RaisesGroup(RaisesExc(ValueError, check=_check_message))
+    with RaisesGroup(expected, ValueError):
+        raise ExceptionGroup("", [nested, ValueError("other")][::step])
+
+
+@pytest.mark.parametrize("step", [1, -1])
+def test_check_assertion_flatten_subgroups(step: int) -> None:
+    expected = RaisesExc(ValueError, check=_check_message)
+    nested = ExceptionGroup("", [ValueError("expected")])
+    with RaisesGroup(expected, ValueError, flatten_subgroups=True):
+        raise ExceptionGroup("", [nested, ValueError("other")][::step])
+
+
+@pytest.mark.parametrize("step", [1, -1])
+def test_check_assertion_nested_allow_unwrapped(step: int) -> None:
+    expected = RaisesGroup(
+        RaisesExc(ValueError, check=_check_message), allow_unwrapped=True
+    )
+    with RaisesGroup(expected, ValueError):
+        raise ExceptionGroup("", [ValueError("expected"), ValueError("other")][::step])
+
+
+def test_check_assertion_unprintable_message() -> None:
+    class Unprintable:
+        def __str__(self) -> str:
+            raise RuntimeError("cannot stringify")
+
+        def __repr__(self) -> str:
+            raise RuntimeError("cannot represent")
+
+    error = AssertionError(Unprintable())
+
+    def check(exc: ValueError) -> bool:
+        if str(exc) != "expected":
+            raise error
+        return True
+
+    expected = RaisesExc(ValueError, check=check)
+    with RaisesGroup(expected, ValueError):
+        raise ExceptionGroup("", [ValueError("other"), ValueError("expected")])
+
+    with pytest.raises(Failed) as excinfo, RaisesGroup(expected):
+        raise ExceptionGroup("", [ValueError("other"), ValueError("wrong")])
+    assert f"check raised AssertionError: {saferepr(error)}" in str(excinfo.value)
+
+
+@pytest.mark.skipif(
+    "config.getoption('assertmode') == 'plain'", reason="requires assertion rewriting"
+)
+def test_check_assertion_diff() -> None:
+    actual = ValueError("actual")
+    with pytest.raises(AssertionError) as excinfo:
+        _check_message(actual)
+    # The exact diff depends on assertion verbosity and highlighting.
+    diff = str(excinfo.value).rstrip("\n")
+    assert "\n" in diff
+    expected = RaisesExc(ValueError, check=_check_message)
+    reason = f"{expected!r}: check raised AssertionError:\n{indent(diff, '  ')}"
+    with (
+        fails_raises_group(f"1 matched exception. {reason}"),
+        RaisesGroup(expected, TypeError),
+    ):
+        raise ExceptionGroup("", [actual, TypeError()])
+
+    with (
+        fails_raises_group(
+            "\nThe following expected exceptions did not find a match:\n"
+            f"  {expected!r}\n"
+            "  TypeError\n"
+            "The following raised exceptions did not find a match\n"
+            "  ValueError('actual'):\n"
+            f"{indent(reason, '    ')}\n"
+            "    `ValueError()` is not an instance of `TypeError`\n"
+            "  RuntimeError():\n"
+            f"    {expected!r}: `RuntimeError()` is not an instance of `ValueError`\n"
+            "    `RuntimeError()` is not an instance of `TypeError`"
+        ),
+        RaisesGroup(expected, TypeError),
+    ):
+        raise ExceptionGroup("", [actual, RuntimeError()])
+
+
+def test_check_assertion_without_message() -> None:
+    def check(exc: ValueError) -> bool:
+        raise AssertionError()
+
+    expected = RaisesExc(ValueError, check=check)
+    group = RaisesGroup(expected, TypeError)
+    assert not group.matches(ExceptionGroup("", [ValueError(), TypeError()]))
+    assert group.fail_reason == (
+        f"1 matched exception. {expected!r}: check raised AssertionError"
+    )
+
+
+def test_check_assertion_misordering() -> None:
+    with (
+        pytest.raises(Failed) as excinfo,
+        RaisesGroup(ValueError, RaisesExc(ValueError, check=_check_message)),
+    ):
+        raise ExceptionGroup("", [ValueError("expected"), ValueError("other")])
+    assert "check raised AssertionError" in str(excinfo.value)
+    assert "but RaisesGroup uses a greedy algorithm" in str(excinfo.value)
+
+
+@pytest.mark.parametrize("error", [TypeError, ValueError, RuntimeError, Failed])
+def test_check_propagates_other_errors(error: type[BaseException]) -> None:
+    def check(exc: ValueError) -> bool:
+        raise error("check failed")
+
+    with (
+        pytest.raises(error, match=r"^check failed$"),
+        RaisesGroup(RaisesExc(ValueError, check=check), ValueError),
+    ):
+        raise ExceptionGroup("", [ValueError(), ValueError()])
+
+
+def test_check_propagates_original_assertion() -> None:
+    error = AssertionError("check failed")
+
+    def check(exc: BaseException) -> bool:
+        raise error
+
+    def assert_propagates(
+        matcher: AbstractContextManager[object], actual: Exception
+    ) -> None:
+        with pytest.raises(AssertionError) as excinfo, matcher:
+            raise actual
+        assert excinfo.value is error
+
+    expected = RaisesExc(ValueError, check=check)
+    group = ExceptionGroup("", [ValueError()])
+    assert_propagates(expected, ValueError())
+    assert_propagates(pytest.raises(ValueError, check=check), ValueError())
+    assert_propagates(RaisesGroup(expected), group)
+    assert_propagates(RaisesGroup(expected, allow_unwrapped=True), ValueError())
+    assert_propagates(RaisesGroup(RaisesGroup(expected)), ExceptionGroup("", [group]))
+    assert_propagates(
+        RaisesGroup(ValueError, TypeError, check=check),
+        ExceptionGroup("", [ValueError(), TypeError()]),
+    )
+
+
+def test_check_assertion_mismatched_counts() -> None:
+    expected = RaisesExc(ValueError, check=_check_message)
+    with (
+        fails_raises_group(
+            "1 matched exception. Unexpected exception(s): [ValueError('other')]"
+        ),
+        RaisesGroup(expected),
+    ):
+        raise ExceptionGroup("", [ValueError("other"), ValueError("expected")])
+
+    # The check runs in the greedy pass or the exhaustive pass, respectively.
+    for matcher in (
+        RaisesGroup(expected, ValueError),
+        RaisesGroup(ValueError, expected),
+    ):
+        with (
+            fails_raises_group(
+                "1 matched exception. Too few exceptions raised, "
+                f"found no match for: [{expected!r}]"
+            ),
+            matcher,
+        ):
+            raise ExceptionGroup("", [ValueError("other")])
+
+
+def test_check_assertion_in_hints() -> None:
+    expected = RaisesExc(ValueError, check=_check_message)
+    with (
+        fails_raises_group("`ValueError()` is not an exception group"),
+        RaisesGroup(expected),
+    ):
+        raise ValueError("other")
+    with (
+        fails_raises_group(
+            f"{expected!r}: `ExceptionGroup()` is not an instance of `ValueError`"
+        ),
+        RaisesGroup(expected),
+    ):
+        raise ExceptionGroup("", [ExceptionGroup("", [ValueError("other")])])
 
 
 def test_unwrapped_match_check() -> None:

@@ -19,6 +19,7 @@ import warnings
 
 from _pytest._code import ExceptionInfo
 from _pytest._code.code import stringify_exception
+from _pytest._io.saferepr import saferepr
 from _pytest.outcomes import fail
 from _pytest.warning_types import PytestWarning
 
@@ -467,15 +468,40 @@ class AbstractRaises(ABC, Generic[BaseExcT_co]):
         test failing."""
         return self._fail_reason
 
+    def _format_check_assertion_error(
+        self, exc: AssertionError, suffix: str = ""
+    ) -> str:
+        assert self.check is not None
+        check_repr = "" if self._nested else " " + repr_callable(self.check)
+        reason = f"check{check_repr} raised {type(exc).__name__}{suffix}"
+        try:
+            msg = str(exc)
+        except Exception:
+            msg = saferepr(exc)
+        msg = msg.rstrip("\n")
+        if not msg:
+            return reason
+        if "\n" in msg:
+            return f"{reason}:\n{indent(msg, '  ')}"
+        return f"{reason}: {msg}"
+
     def _check_check(
         self: AbstractRaises[BaseExcT_1],
         exception: BaseExcT_1,
+        *,
+        catch_assertion_error: bool = False,
     ) -> bool:
         if self.check is None:
             return True
 
-        if self.check(exception):
-            return True
+        try:
+            if self.check(exception):
+                return True
+        except AssertionError as exc:
+            if not catch_assertion_error:
+                raise
+            self._fail_reason = self._format_check_assertion_error(exc)
+            return False
 
         check_repr = "" if self._nested else " " + repr_callable(self.check)
         self._fail_reason = f"check{check_repr} did not return True"
@@ -657,6 +683,11 @@ class RaisesExc(AbstractRaises[BaseExcT_co_default]):
             assert re.search("foo", str(excinfo.value.__cause__)
 
         """
+        return self._matches(exception)
+
+    def _matches(
+        self, exception: BaseException | None, *, catch_assertion_error: bool = False
+    ) -> bool:
         self._just_propagate = False
         if exception is None:
             self._fail_reason = "exception is None"
@@ -668,7 +699,7 @@ class RaisesExc(AbstractRaises[BaseExcT_co_default]):
         if not self._check_match(exception):
             return False
 
-        return self._check_check(exception)
+        return self._check_check(exception, catch_assertion_error=catch_assertion_error)
 
     def __repr__(self) -> str:
         parameters = []
@@ -1114,6 +1145,11 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
             assert len(myexc.exceptions) == 1
             assert isinstance(myexc.exceptions[0], ValueError)
         """
+        return self._matches(exception)
+
+    def _matches(
+        self, exception: BaseException | None, *, catch_assertion_error: bool = False
+    ) -> bool:
         self._fail_reason = None
         if exception is None:
             self._fail_reason = "exception is None"
@@ -1127,7 +1163,11 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
                 return False
             # if we have 1 expected exception, check if it would work even if
             # allow_unwrapped is not set
-            res = self._check_expected(self.expected_exceptions[0], exception)
+            res = self._check_expected(
+                self.expected_exceptions[0],
+                exception,
+                catch_assertion_error=catch_assertion_error or not self.allow_unwrapped,
+            )
             if res is None and self.allow_unwrapped:
                 return True
 
@@ -1170,6 +1210,7 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
         if not self._check_exceptions(
             exception,
             actual_exceptions,
+            catch_assertion_error=catch_assertion_error,
         ):
             self._fail_reason = cast(str, self._fail_reason)
             assert self._fail_reason is not None
@@ -1185,6 +1226,7 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
                 and self._check_exceptions(
                     exception,
                     self._unroll_exceptions(exception.exceptions),
+                    catch_assertion_error=True,
                 )
             ):
                 # only indent if it's a single-line reason. In a multi-line there's already
@@ -1199,7 +1241,17 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
             return False
 
         # Only run `self.check` once we know `exception` is of the correct type.
-        if not self._check_check(exception):
+        try:
+            check_passed = self._check_check(exception)
+        except AssertionError as exc:
+            if not catch_assertion_error:
+                raise
+            self._fail_reason = self._format_check_assertion_error(
+                exc, suffix=f" on the {type(exception).__name__}"
+            )
+            return False
+
+        if not check_passed:
             reason = (
                 cast(str, self._fail_reason) + f" on the {type(exception).__name__}"
             )
@@ -1225,12 +1277,16 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
             type[BaseException] | RaisesExc[BaseException] | RaisesGroup[BaseException]
         ),
         exception: BaseException,
+        *,
+        catch_assertion_error: bool,
     ) -> str | None:
         """Helper method for `RaisesGroup.matches` and `RaisesGroup._check_exceptions`
         to check one of potentially several expected exceptions."""
         if isinstance(expected_type, type):
             return _check_raw_type(expected_type, exception)
-        res = expected_type.matches(exception)
+        res = expected_type._matches(
+            exception, catch_assertion_error=catch_assertion_error
+        )
         if res:
             return None
         assert expected_type.fail_reason is not None
@@ -1251,21 +1307,32 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
         self: RaisesGroup[ExcT_1],
         _exception: Exception,
         actual_exceptions: Sequence[Exception],
+        *,
+        catch_assertion_error: bool = False,
     ) -> TypeGuard[ExceptionGroup[ExcT_1]]: ...
     @overload
     def _check_exceptions(
         self: RaisesGroup[BaseExcT_1],
         _exception: BaseException,
         actual_exceptions: Sequence[BaseException],
+        *,
+        catch_assertion_error: bool = False,
     ) -> TypeGuard[BaseExceptionGroup[BaseExcT_1]]: ...
 
     def _check_exceptions(
         self,
         _exception: BaseException,
         actual_exceptions: Sequence[BaseException],
+        *,
+        catch_assertion_error: bool = False,
     ) -> bool:
         """Helper method for RaisesGroup.matches that attempts to pair up expected and actual exceptions"""
         # The _exception parameter is not used, but necessary for the TypeGuard
+
+        # A nested one-to-one match may still be one of several candidate pairings.
+        catch_assertion_error = catch_assertion_error or not (
+            1 == len(actual_exceptions) == len(self.expected_exceptions)
+        )
 
         # full table with all results
         results = ResultHolder(self.expected_exceptions, actual_exceptions)
@@ -1280,7 +1347,11 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
         # loop over expected exceptions first to get a more predictable result
         for i_exp, expected in enumerate(self.expected_exceptions):
             for i_rem in remaining_actual:
-                res = self._check_expected(expected, actual_exceptions[i_rem])
+                res = self._check_expected(
+                    expected,
+                    actual_exceptions[i_rem],
+                    catch_assertion_error=catch_assertion_error,
+                )
                 results.set_result(i_exp, i_rem, res)
                 if res is None:
                     remaining_actual.remove(i_rem)
@@ -1305,9 +1376,10 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
             for i_actual, actual in enumerate(actual_exceptions):
                 if results.has_result(i_exp, i_actual):
                     continue
-                results.set_result(
-                    i_exp, i_actual, self._check_expected(expected, actual)
+                res = self._check_expected(
+                    expected, actual, catch_assertion_error=catch_assertion_error
                 )
+                results.set_result(i_exp, i_actual, res)
 
         successful_str = (
             f"{len(matches)} matched exception{'s' if len(matches) > 1 else ''}. "

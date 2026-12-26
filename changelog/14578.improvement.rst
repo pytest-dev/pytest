@@ -1,0 +1,1 @@
+When matching multiple exceptions, :class:`pytest.RaisesGroup` now tries other pairings if a ``check`` raises :exc:`AssertionError` and includes the assertion message in the failure report.
