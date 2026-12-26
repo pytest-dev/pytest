@@ -1,1 +1,1 @@
-The :option:`-k` option now matches substrings of test file paths, including paths inside packages.
+The :option:`-k` option now matches substrings of the path part of test node ids, including paths inside packages and files collected by plugins.

@@ -1092,6 +1092,53 @@ class TestKeywordSelection:
         result.assert_outcomes(passed=1, deselected=1)
         result.stdout.fnmatch_lines([f"*::{expected} PASSED*"])
 
+    @pytest.mark.parametrize(
+        ("expression", "selected"),
+        [
+            ("sub/cases.data", 1),
+            ("sub/", 1),
+            ("not cases.data", 0),
+            ("other/", 0),
+        ],
+    )
+    def test_select_path_from_item_node_id(
+        self, pytester: Pytester, expression: str, selected: int
+    ) -> None:
+        """The path matched by -k is the item's node id path, even when no
+        filesystem collector sits at that path."""
+        pytester.makeconftest(
+            """
+            import pytest
+
+            class DataItem(pytest.Item):
+                def runtest(self):
+                    pass
+
+            class DataCollector(pytest.Collector):
+                def collect(self):
+                    yield DataItem.from_parent(self, name="case")
+
+            def pytest_collect_file(file_path, parent):
+                if file_path.suffix == ".data":
+                    return DataCollector.from_parent(
+                        parent,
+                        name=file_path.name,
+                        path=file_path,
+                        nodeid=file_path.relative_to(
+                            parent.config.rootpath
+                        ).as_posix(),
+                    )
+            """
+        )
+        pytester.mkdir("sub")
+        pytester.path.joinpath("sub", "cases.data").touch()
+
+        result = pytester.runpytest("-v", "-k", expression)
+
+        result.assert_outcomes(passed=selected, deselected=1 - selected)
+        if selected:
+            result.stdout.fnmatch_lines(["sub/cases.data::case PASSED*"])
+
     def test_select_simple(self, pytester: Pytester) -> None:
         file_test = pytester.makepyfile(
             """
