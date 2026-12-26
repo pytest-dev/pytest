@@ -1,0 +1,1 @@
+Untruncated diffs between :class:`bytes` and :class:`bytearray` now compare fixed-size blocks at matching offsets, avoiding slow comparisons of large buffers.

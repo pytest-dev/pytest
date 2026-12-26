@@ -765,6 +765,15 @@ class TestAssert_reprcompare:
             "+ b'spam'",
         ]
 
+    def test_mixed_bytes_bytearray_diff(self) -> None:
+        # The bytearray wrapper must not make every wrapped line differ (#7206).
+        data = b"abcd" * 40
+        changed = bytearray(data)
+        changed[0] = 0
+        lines = callequal(data, changed, verbose=1)
+        assert lines is not None
+        assert sum(line.startswith(("- ", "+ ")) for line in lines) == 2
+
     def test_list(self) -> None:
         expl = callequal([0, 1], [0, 2])
         assert expl is not None
