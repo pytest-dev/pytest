@@ -1007,6 +1007,13 @@ def resolve_pkg_root_and_module_name(
                 # Point the pkg_root to the root of the namespace package.
                 pkg_root = candidate
                 break
+            if not candidate.name.isidentifier():
+                # A directory that is not a valid identifier (for example
+                # "jaraco.xonsh") cannot be a namespace package component, so
+                # stepping above it would construct bogus dotted module names
+                # and make importlib.util.find_spec() import unrelated modules
+                # (#12276).
+                break
 
     if pkg_root is not None:
         module_name = compute_module_name(pkg_root, path)
