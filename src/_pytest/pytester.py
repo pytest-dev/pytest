@@ -1645,27 +1645,23 @@ class LineMatcher:
     def fnmatch_lines_random(self, lines2: Sequence[str]) -> None:
         """Check lines exist in the output in any order (using :func:`python:fnmatch.fnmatch`)."""
         __tracebackhide__ = True
-        self._match_lines_random(lines2, fnmatch, exact_match=True)
+        self._match_lines_random(
+            lines2, lambda name, pat: name == pat or fnmatch(name, pat)
+        )
 
     def re_match_lines_random(self, lines2: Sequence[str]) -> None:
         """Check lines exist in the output in any order (using :func:`python:re.match`)."""
         __tracebackhide__ = True
-        self._match_lines_random(
-            lines2, lambda name, pat: bool(re.match(pat, name)), exact_match=False
-        )
+        self._match_lines_random(lines2, lambda name, pat: bool(re.match(pat, name)))
 
     def _match_lines_random(
-        self,
-        lines2: Sequence[str],
-        match_func: Callable[[str, str], bool],
-        *,
-        exact_match: bool = True,
+        self, lines2: Sequence[str], match_func: Callable[[str, str], bool]
     ) -> None:
         __tracebackhide__ = True
         lines2 = self._getlines(lines2)
         for line in lines2:
             for x in self.lines:
-                if (exact_match and line == x) or match_func(x, line):
+                if match_func(x, line):
                     self._log("matched: ", repr(line))
                     break
             else:
@@ -1703,7 +1699,12 @@ class LineMatcher:
         :param consecutive: Match lines consecutively?
         """
         __tracebackhide__ = True
-        self._match_lines(lines2, fnmatch, "fnmatch", consecutive=consecutive)
+        self._match_lines(
+            lines2,
+            lambda name, pat: name == pat or fnmatch(name, pat),
+            "fnmatch",
+            consecutive=consecutive,
+        )
 
     def re_match_lines(
         self, lines2: Sequence[str], *, consecutive: bool = False
@@ -1724,7 +1725,6 @@ class LineMatcher:
             lambda name, pat: bool(re.match(pat, name)),
             "re.match",
             consecutive=consecutive,
-            exact_match=False,
         )
 
     def _match_lines(
@@ -1734,7 +1734,6 @@ class LineMatcher:
         match_nickname: str,
         *,
         consecutive: bool = False,
-        exact_match: bool = True,
     ) -> None:
         """Underlying implementation of ``fnmatch_lines`` and ``re_match_lines``.
 
@@ -1750,8 +1749,6 @@ class LineMatcher:
             when a match occurs.
         :param consecutive:
             Match lines consecutively?
-        :param exact_match:
-            Allow an exact string comparison to match without calling ``match_func``?
         """
         if not isinstance(lines2, collections.abc.Sequence):
             raise TypeError(f"invalid type for lines2: {type(lines2).__name__}")
@@ -1765,11 +1762,7 @@ class LineMatcher:
             nomatchprinted = False
             while lines1:
                 nextline = lines1.pop(0)
-                if exact_match and line == nextline:
-                    self._log("exact match:", repr(line))
-                    started = True
-                    break
-                elif match_func(nextline, line):
+                if match_func(nextline, line):
                     if line == nextline:
                         self._log("exact match:", repr(line))
                     else:
