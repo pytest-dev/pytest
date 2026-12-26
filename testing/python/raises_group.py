@@ -462,6 +462,15 @@ def test_check() -> None:
     ):
         raise ExceptionGroup("", (ValueError(),))
 
+    # Multi-exception groups skip the single-exception diagnostic probe cleanly.
+    with (
+        fails_raises_group(
+            f"check {is_value_error} did not return True on the ExceptionGroup"
+        ),
+        RaisesGroup(ValueError, TypeError, check=is_value_error),
+    ):
+        raise ExceptionGroup("", (ValueError(), TypeError()))
+
 
 def test_unwrapped_match_check() -> None:
     def my_check(e: object) -> bool:  # pragma: no cover
