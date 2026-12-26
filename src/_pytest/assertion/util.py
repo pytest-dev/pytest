@@ -114,6 +114,7 @@ def assertrepr_compare(
     highlighter: _HighlightFunc,
     assertion_text_diff_style: _AssertionTextDiffStyle,
     truncation_budget: TruncationBudget = NO_TRUNCATION_BUDGET,
+    width: int | None = None,
 ) -> Iterator[str]:
     """Yield specialised explanations for some operators/operands.
 
@@ -138,11 +139,12 @@ def assertrepr_compare(
         left_repr = saferepr_unlimited(left, use_ascii=use_ascii)
         right_repr = saferepr_unlimited(right, use_ascii=use_ascii)
     else:
-        # XXX: "15 chars indentation" is wrong
-        #      ("E       AssertionError: assert "); should use term width.
-        maxsize = (
-            80 - 15 - len(op) - 2
-        ) // 2  # 15 chars indentation, 1 space around op
+        if width is None:
+            # Preserve the historical budget for direct internal callers.
+            maxsize = (80 - 15 - len(op) - 2) // 2
+        else:
+            prefix = "E       AssertionError: assert "
+            maxsize = max(0, (width - len(prefix) - len(op) - 2) // 2)
 
         left_repr = saferepr(left, maxsize=maxsize, use_ascii=use_ascii)
         right_repr = saferepr(right, maxsize=maxsize, use_ascii=use_ascii)

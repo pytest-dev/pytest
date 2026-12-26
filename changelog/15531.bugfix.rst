@@ -1,0 +1,1 @@
+Assertion comparison summaries now size their operand representations to the detected terminal width. This avoids overlong summary lines on narrow terminals and makes better use of wide terminals.
