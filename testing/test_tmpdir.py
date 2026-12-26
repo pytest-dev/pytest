@@ -70,6 +70,7 @@ class TestTmpPathHandler:
         t = TempPathFactory.from_config(config, _ispytest=True)
         tmp = t.mktemp("world")
         assert str(tmp.relative_to(t.getbasetemp())) == "world0"
+        assert list(t.getbasetemp().iterdir()) == [tmp]
         tmp = t.mktemp("this")
         assert str(tmp.relative_to(t.getbasetemp())).startswith("this")
         tmp2 = t.mktemp("this")

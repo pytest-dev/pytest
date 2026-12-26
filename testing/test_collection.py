@@ -1883,10 +1883,8 @@ def test_do_not_collect_symlink_siblings(
     The check for short paths under Windows via os.path.samefile, introduced in #11936, also finds the symlinked
     directory created by tmp_path/tmpdir.
     """
-    # Use tmp_path because it creates a symlink with the name "current" next to the directory it creates.
-    symlink_path = tmp_path.parent / (tmp_path.name[:-1] + "current")
-    if not symlink_path.is_symlink():  # pragma: no cover
-        pytest.skip("Symlinks not supported in this environment")
+    symlink_path = tmp_path.with_name(tmp_path.name + "-link")
+    symlink_or_skip(tmp_path, symlink_path, target_is_directory=True)
 
     # Create test file.
     tmp_path.joinpath("test_foo.py").write_text("def test(): pass", encoding="UTF-8")
