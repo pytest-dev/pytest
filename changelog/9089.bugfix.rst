@@ -1,0 +1,1 @@
+A symlink into a directory pytest may not search no longer fails collection of the whole parent directory: ``--ignore`` and ``norecursedirs`` now apply to it, and if it is not ignored the error is reported on that entry alone.

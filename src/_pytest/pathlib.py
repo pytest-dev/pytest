@@ -1088,6 +1088,9 @@ def scandir(
         for entry in s:
             try:
                 entry.is_file()
+            except PermissionError:
+                # Exists but cannot be inspected; the caller decides.
+                pass
             except OSError as err:
                 if _ignore_error(err):
                     continue
