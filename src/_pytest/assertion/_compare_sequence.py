@@ -25,6 +25,23 @@ def _compare_eq_iterable(
     # dynamic import to speedup pytest
     import difflib
 
+    yield ""
+    yield "Full diff: (-: missing in left side, +: extra in left side)"
+
+    if truncation_budget == NO_TRUNCATION_BUDGET and (
+        (type(left) is bytes and type(right) is bytearray)
+        or (type(left) is bytearray and type(right) is bytes)
+    ):
+        # The bytearray wrapper and escaped bytes can shift every line.
+        # Compare matching offsets so ndiff never has to realign the whole
+        # buffer (#7206). Even 16 fully escaped bytes fit on one line.
+        for offset in range(0, max(len(left), len(right)), 16):
+            a = bytes(right[offset : offset + 16])
+            b = bytes(left[offset : offset + 16])
+            for line in difflib.ndiff([repr(a)] if a else [], [repr(b)] if b else []):
+                yield highlighter(line.rstrip(), lexer="diff")
+        return
+
     pp = PrettyPrinter()
     # ``pformat_lines`` spells an unbounded dimension ``None``; the budget spells it ``0``.
     max_lines = truncation_budget.max_lines or None
@@ -32,8 +49,6 @@ def _compare_eq_iterable(
     left_formatting = pp.pformat_lines(left, max_lines=max_lines, max_chars=max_chars)
     right_formatting = pp.pformat_lines(right, max_lines=max_lines, max_chars=max_chars)
 
-    yield ""
-    yield "Full diff: (-: missing in left side, +: extra in left side)"
     # "right" is the expected base against which we compare "left",
     # see https://github.com/pytest-dev/pytest/issues/3333
     # Highlight each ndiff line individually so the streaming truncator can
