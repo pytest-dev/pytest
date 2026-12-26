@@ -1086,6 +1086,35 @@ class TestAssert_reprcompare:
         assert lines[4] == "{'a': 0} != {'a': 1}"
         assert "Common items" not in lines
 
+    def test_dict_common_keys_not_sorted_when_omitted(self) -> None:
+        class UnorderableKey:
+            def __init__(self, value: str) -> None:
+                self.value = value
+
+            def __hash__(self) -> int:
+                return hash(self.value)
+
+            def __eq__(self, other: object) -> bool:
+                return isinstance(other, UnorderableKey) and self.value == other.value
+
+            def __lt__(self, other: object) -> bool:
+                raise ValueError("keys do not define an order")
+
+            def __repr__(self) -> str:
+                return f"UnorderableKey({self.value!r})"
+
+        common = UnorderableKey("common")
+        changed = UnorderableKey("changed")
+        lines = callequal({common: 1, changed: 2}, {common: 1, changed: 3})
+        assert lines is not None
+        assert lines[1:] == [
+            "",
+            "Omitting 1 identical items, use -vv to show",
+            "Differing items:",
+            "{UnorderableKey('changed'): 2} != {UnorderableKey('changed'): 3}",
+            "Use -v to get more diff",
+        ]
+
     def test_dict_omitting_with_verbosity_2(self) -> None:
         lines = callequal({"a": 0, "b": 1}, {"a": 1, "b": 1}, verbose=2)
         assert lines is not None
@@ -1589,12 +1618,12 @@ class TestAssert_reprcompare_dataclass:
             [
                 "E         Omitting 1 identical items, use -vv to show",
                 "E         Differing attributes:",
-                "E         [",
-                "E             'field_b',",
-                "E         ]",
-                "E         ...",
+                "E         ['field_b']",
                 "E         ",
-                "E         ...Full output truncated, use '-vv' to show",
+                "E         Drill down into differing attribute field_b:",
+                "E           field_b: 'b' != 'c'",
+                "E           - c",
+                "E           + b",
             ],
             consecutive=True,
         )
@@ -1607,10 +1636,10 @@ class TestAssert_reprcompare_dataclass:
             [
                 "E         Omitting 1 identical items, use -vv to show",
                 "E         Differing attributes:",
-                "E         [",
-                "E             'g',",
-                "E             'h',",
-                "E             'j',...",
+                "E         ['g', 'h', 'j']",
+                "E         ",
+                "E         Drill down into differing attribute g:",
+                "E           g: S(a=10, b='ten') != S(a=20, b='xxx')...",
                 "E         ",
                 "E         ...Full output truncated, use '-vv' to show",
             ],
@@ -1624,24 +1653,15 @@ class TestAssert_reprcompare_dataclass:
         result.stdout.fnmatch_lines(
             [
                 "E         Matching attributes:",
-                "E         [",
-                "E             'i',",
-                "E         ]",
+                "E         ['i']",
                 "E         Differing attributes:",
-                "E         [",
-                "E             'g',",
-                "E             'h',",
-                "E             'j',",
-                "E         ]",
+                "E         ['g', 'h', 'j']",
                 "E         ",
                 "E         Drill down into differing attribute g:",
                 "E           g: S(a=10, b='ten') != S(a=20, b='xxx')",
                 "E           ",
                 "E           Differing attributes:",
-                "E           [",
-                "E               'a',",
-                "E               'b',",
-                "E           ]",
+                "E           ['a', 'b']",
                 "E           ",
                 "E           Drill down into differing attribute a:",
                 "E             a: 10 != 20",
@@ -1805,7 +1825,7 @@ class TestAssert_reprcompare_attrsclass:
         assert lines is not None
         assert lines[2].startswith("Matching attributes:")
         assert "Omitting" not in lines[2]
-        assert lines[3:6] == ["[", "    'field_a',", "]"]
+        assert lines[3] == "['field_a']"
 
     def test_attrs_with_attribute_comparison_off(self) -> None:
         @attr.s
@@ -1820,7 +1840,7 @@ class TestAssert_reprcompare_attrsclass:
         assert lines is not None
         assert lines[2].startswith("Matching attributes:")
         assert "Omitting" not in lines[1]
-        assert lines[3:6] == ["[", "    'field_a',", "]"]
+        assert lines[3] == "['field_a']"
         for line in lines[3:]:
             assert "field_b" not in line
 
@@ -1887,9 +1907,7 @@ class TestAssert_reprcompare_namedtuple:
             "",
             "Omitting 1 identical items, use -vv to show",
             "Differing attributes:",
-            "[",
-            "    'b',",
-            "]",
+            "['b']",
             "",
             "Drill down into differing attribute b:",
             "  b: 'b' != 'c'",

@@ -1,1 +1,1 @@
-Use pytest's own pretty-printer for formatted output in assertion explanations, ``--cache-show``, ``pytest.warns`` failure messages, ``pytest.approx`` errors, and ``--showlocals``. Nested data structures expand the same way on every Python version.
+Use pytest's own pretty-printer for formatted output in assertion explanations, ``--cache-show``, ``pytest.warns`` failure messages, ``pytest.approx`` errors, and ``--showlocals``. Lists and dictionaries expand one item per line, so the format no longer depends on the Python version.

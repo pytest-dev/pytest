@@ -284,13 +284,9 @@ TESTCASES = [
         >       assert result == expected
         E       AssertionError: assert A(a=1, b='spam') == A(a=2, b='spam')
         E         Matching attributes:
-        E         [
-        E             'b',
-        E         ]
+        E         ['b']
         E         Differing attributes:
-        E         [
-        E             'a',
-        E         ]
+        E         ['a']
         E         Drill down into differing attribute a:
         E           a: 1 != 2
         """,
@@ -314,13 +310,9 @@ TESTCASES = [
         >       assert result == expected
         E       AssertionError: assert A(a=1, b='spam') == A(a=1, b='eggs')
         E         Matching attributes:
-        E         [
-        E             'a',
-        E         ]
+        E         ['a']
         E         Differing attributes:
-        E         [
-        E             'b',
-        E         ]
+        E         ['b']
         E         Drill down into differing attribute b:
         E           b: 'spam' != 'eggs'
         E           - eggs
