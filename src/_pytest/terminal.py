@@ -1586,7 +1586,7 @@ def _get_node_id_with_markup(
 def _format_trimmed(format: str, msg: str, available_width: int) -> str | None:
     """Format msg into format, ellipsizing it if doesn't fit in available_width.
 
-    Returns None if even the ellipsis can't fit.
+    Returns None if neither the message nor the ellipsis fits.
     """
     # Only use the first line.
     i = msg.find("\n")
@@ -1595,10 +1595,9 @@ def _format_trimmed(format: str, msg: str, available_width: int) -> str | None:
 
     ellipsis = "..."
     format_width = wcswidth(format.format(""))
-    if format_width + len(ellipsis) > available_width:
-        return None
-
     if format_width + wcswidth(msg) > available_width:
+        if format_width + len(ellipsis) > available_width:
+            return None
         available_width -= len(ellipsis)
         msg = msg[:available_width]
         while format_width + wcswidth(msg) > available_width:
