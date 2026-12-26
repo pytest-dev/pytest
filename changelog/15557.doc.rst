@@ -1,0 +1,1 @@
+The ``doctest_namespace`` example now uses the standard library and includes the command to run it.
