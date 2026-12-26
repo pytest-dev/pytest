@@ -9,6 +9,7 @@ from _pytest._io.saferepr import saferepr
 from _pytest.assertion._typing import _HighlightFunc
 from _pytest.assertion._typing import NO_TRUNCATION_BUDGET
 from _pytest.assertion._typing import TruncationBudget
+from _pytest.assertion.compare_text import _ndiff
 from _pytest.compat import running_on_ci
 
 
@@ -22,9 +23,6 @@ def _compare_eq_iterable(
     if verbose <= 0 and not running_on_ci():
         yield "Use -v to get more diff"
         return
-    # dynamic import to speedup pytest
-    import difflib
-
     pp = PrettyPrinter()
     # ``pformat_lines`` spells an unbounded dimension ``None``; the budget spells it ``0``.
     max_lines = truncation_budget.max_lines or None
@@ -39,7 +37,7 @@ def _compare_eq_iterable(
     # Highlight each ndiff line individually so the streaming truncator can
     # stop pulling from ``difflib.ndiff`` once its budget is full; the diff
     # lexer is line-oriented, so per-line highlighting is equivalent.
-    for line in difflib.ndiff(right_formatting, left_formatting):
+    for line in _ndiff(right_formatting, left_formatting):
         yield highlighter(line.rstrip(), lexer="diff")
 
 
