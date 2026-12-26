@@ -5,7 +5,6 @@ from collections.abc import Mapping
 from collections.abc import Sequence
 from collections.abc import Set as AbstractSet
 import dataclasses
-import pprint
 
 from _pytest.assertion._compare_mapping import _compare_eq_mapping
 from _pytest.assertion._compare_sequence import _compare_eq_iterable
@@ -130,10 +129,10 @@ def _compare_eq_cls(
         yield f"Omitting {len(same)} identical items, use -vv to show"
     elif same:
         yield "Matching attributes:"
-        yield from highlighter(pprint.pformat(same)).splitlines()
+        yield highlighter(repr(same))
     if diff:
         yield "Differing attributes:"
-        yield from highlighter(pprint.pformat(diff)).splitlines()
+        yield highlighter(repr(diff))
         for field in diff:
             field_left = getattr(left, field)
             field_right = getattr(right, field)
