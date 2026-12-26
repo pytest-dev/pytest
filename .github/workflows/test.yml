@@ -59,9 +59,9 @@ jobs:
           "windows-py310-unittest-asynctest",
           "windows-py310-unittest-twisted24",
           "windows-py310-unittest-twisted25",
-          "windows-py310-pluggy",
           "windows-py310-xdist",
           "windows-py311",
+          "windows-py311-pluggy",
           "windows-py312",
           "windows-py313",
           "windows-py314",
@@ -71,10 +71,10 @@ jobs:
           "ubuntu-py310-unittest-twisted24",
           "ubuntu-py310-unittest-twisted25",
           "ubuntu-py310-lsof-numpy-pexpect",
-          "ubuntu-py310-pluggy",
           "ubuntu-py310-freeze",
           "ubuntu-py310-xdist",
           "ubuntu-py311",
+          "ubuntu-py311-pluggy",
           "ubuntu-py312",
           "ubuntu-py313-pexpect",
           "ubuntu-py314",
@@ -112,12 +112,6 @@ jobs:
             tox_env: "py310-twisted25"
             use_coverage: true
 
-          - name: "windows-py310-pluggy"
-            python: "3.10"
-            os: windows-latest
-            tox_env: "py310-pluggymain-pylib-xdist"
-            xfail: true
-
           - name: "windows-py310-xdist"
             python: "3.10"
             os: windows-latest
@@ -127,6 +121,12 @@ jobs:
             python: "3.11"
             os: windows-latest
             tox_env: "py311"
+
+          - name: "windows-py311-pluggy"
+            python: "3.11"
+            os: windows-latest
+            tox_env: "py311-pluggymain-pylib-xdist"
+            xfail: true
 
           - name: "windows-py312"
             python: "3.12"
@@ -175,12 +175,6 @@ jobs:
             tox_env: "py310-lsof-numpy-pexpect"
             use_coverage: true
 
-          - name: "ubuntu-py310-pluggy"
-            python: "3.10"
-            os: ubuntu-latest
-            tox_env: "py310-pluggymain-pylib-xdist"
-            xfail: true
-
           - name: "ubuntu-py310-freeze"
             python: "3.10"
             os: ubuntu-latest
@@ -197,6 +191,12 @@ jobs:
             os: ubuntu-latest
             tox_env: "py311"
             use_coverage: true
+
+          - name: "ubuntu-py311-pluggy"
+            python: "3.11"
+            os: ubuntu-latest
+            tox_env: "py311-pluggymain-pylib-xdist"
+            xfail: true
 
           - name: "ubuntu-py312"
             python: "3.12"

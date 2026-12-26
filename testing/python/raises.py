@@ -488,6 +488,97 @@ class TestRaises:
         # r"\\\\|" is the string \\\\| (4 backslashes + pipe): even count, pipe is unescaped
         assert not is_fully_escaped(r"\\\\|")
 
+    def test_raises_match_escape_helpers(self) -> None:
+        """Only literal text escaped by ``re.escape`` is fully escaped."""
+        from _pytest.raises import is_fully_escaped
+        from _pytest.raises import unescape
+
+        # Regex escapes with special meaning are not escaped literals.
+        for pattern in (
+            r"error\d",
+            r"\w",
+            r"\bword\b",
+            r"a\nb",
+            r"a\tb",
+            r"foo\Z",
+            r"\Afoo",
+            r"a\0b",
+        ):
+            assert not is_fully_escaped(pattern), pattern
+
+        # A trailing unescaped backslash escapes whatever follows the pattern.
+        assert not is_fully_escaped("foo\\")
+        assert not is_fully_escaped("\\")
+        assert not is_fully_escaped("foo\\\\\\")
+        assert is_fully_escaped("foo\\\\")
+        assert is_fully_escaped("\\\\")
+        assert unescape("foo\\\\") == "foo\\"
+
+        # Everything ``re.escape`` produces must round-trip.
+        text = "a & b #1 ~c - (d) [e] {f} | g\\h\ni\tj"
+        escaped = re.escape(text)
+        assert is_fully_escaped(escaped)
+        assert unescape(escaped) == text
+
+    def test_raises_match_escape_regex_fallback_and_diff(self) -> None:
+        """Non-literal patterns report as regexes, literal ones get a text diff."""
+
+        def failure_message(pattern: str, message: str) -> str:
+            with pytest.raises(AssertionError) as excinfo:
+                with pytest.raises(ValueError, match=pattern):
+                    raise ValueError(message)
+            return str(excinfo.value)
+
+        msg = failure_message(r"^error\d$", "error x")
+        assert "Regex pattern did not match." in msg
+        assert "Expected regex: '^error\\\\d$'" in msg
+        assert "Actual message: 'error x'" in msg
+
+        # The message equals the pattern text, which must not look like a match.
+        msg = failure_message(r"^error\d$", r"error\d")
+        assert "Regex pattern did not match." in msg
+
+        # The final ``$`` is escaped, so it is not an end-of-string anchor.
+        msg = failure_message(r"^foo\$", "bar")
+        assert "Regex pattern did not match." in msg
+
+        # An escaped backslash before the anchor is a literal, so diff against it.
+        msg = failure_message(r"^foo\\$", "bar")
+        assert "Regex pattern did not match." not in msg
+        assert "- bar" in msg
+        assert "+ foo\\" in msg
+
+        msg = failure_message(wrap_escape("a & b #1 ~c"), "a & b #2 ~c")
+        assert "+ a & b #1 ~c" in msg
+        for stray in ("\\&", "\\#", "\\~"):
+            assert stray not in msg
+
+    def test_raises_match_escape_pytester_output(self, pytester: Pytester) -> None:
+        """The terminal output reflects whether the match is a literal or a regex."""
+        pytester.makepyfile(
+            """
+            import re
+            import pytest
+
+            def test_regex():
+                with pytest.raises(ValueError, match=r"^error\\d$"):
+                    raise ValueError("error x")
+
+            def test_literal():
+                with pytest.raises(
+                    ValueError, match=f"^{re.escape('a & b #1 ~c')}$"
+                ):
+                    raise ValueError("a & b #2 ~c")
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(failed=2)
+        result.stdout.fnmatch_lines(["*Regex pattern did not match.*"])
+        result.stdout.fnmatch_lines(["*+ a & b #1 ~c"])
+        result.stdout.no_fnmatch_line(r"*\&*")
+        result.stdout.no_fnmatch_line(r"*\#*")
+        result.stdout.no_fnmatch_line(r"*\~*")
+
     def test_raises_match_verbose_diff(self, pytester: Pytester) -> None:
         """Test that -v flag shows full diff in raises match failure (#14214)."""
         pytester.makepyfile(

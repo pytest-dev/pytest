@@ -13,6 +13,7 @@ import operator
 from operator import eq
 from operator import ne
 import re
+from unittest.mock import ANY
 
 from _pytest.approx import _recursive_sequence_map
 from _pytest.approx import ApproxScalar
@@ -70,6 +71,10 @@ def assert_approx_raises_regex(pytestconfig):
 
         nl = "\n"
         obtained_message = str(e.value).splitlines()[1:]
+        expected_message = [
+            r" \+  where .+ = approx\(.+\)$",
+            *expected_message,
+        ]
         assert len(obtained_message) == len(expected_message), (
             "Regex message length doesn't match obtained.\n"
             "Obtained:\n"
@@ -99,6 +104,8 @@ SOME_TOLERANCE = rf"({SOME_FLOAT}|[+-]?[0-9]+(\.[0-9]+)?[eE][+-]?[0-9]+\s*)"
 
 
 class TestApprox:
+    # pylint: disable=nan-comparison
+
     def test_error_messages_native_dtypes(self, assert_approx_raises_regex):
         # Treat bool exactly.
         assert_approx_raises_regex(
@@ -261,28 +268,53 @@ class TestApprox:
 
     def test_error_messages_invalid_args(self, assert_approx_raises_regex):
         np = pytest.importorskip("numpy")
+        array_repr = re.escape(repr(np.array))
+
+        def check_message(error, explanation_patterns, details):
+            lines = str(error).splitlines()[1:]
+            assert len(lines) == len(explanation_patterns) + len(details)
+            for line, pattern in zip(
+                lines[: len(explanation_patterns)],
+                explanation_patterns,
+                strict=True,
+            ):
+                assert re.fullmatch(pattern, line), line
+            assert lines[len(explanation_patterns) :] == details
+
         with pytest.raises(AssertionError) as e:
             assert np.array([[1.2, 3.4], [4.0, 5.0]]) == pytest.approx(
                 np.array([[4.0], [5.0]])
             )
-        message = "\n".join(str(e.value).split("\n")[1:])
-        assert message == "\n".join(
+        check_message(
+            e.value,
+            [
+                rf" \+  where array\(.+\) = {array_repr}\(.+\)",
+                rf" \+    where {array_repr} = <module 'numpy' from .+>\.array",
+                r" \+  and   approx\(.+\) = <function approx at 0x[0-9a-fA-F]+>\(.+\)",
+                r" \+    where <function approx at 0x[0-9a-fA-F]+> = pytest\.approx",
+                rf" \+    and   array\(.+\) = {array_repr}\(.+\)",
+                rf" \+      where {array_repr} = <module 'numpy' from .+>\.array",
+            ],
             [
                 "  ",
                 "  Impossible to compare arrays with different shapes.",
                 "  Shapes: (2, 1) and (2, 2)",
-            ]
+            ],
         )
 
         with pytest.raises(AssertionError) as e:
             assert [1.0, 2.0, 3.0] == pytest.approx([4.0, 5.0])
-        message = "\n".join(str(e.value).split("\n")[1:])
-        assert message == "\n".join(
+        check_message(
+            e.value,
+            [
+                r" \+  where approx\(.+\) = <function approx at 0x[0-9a-fA-F]+>\(\[4\.0, 5\.0\]\)",
+                r" \+    where <function approx at 0x[0-9a-fA-F]+> = pytest\.approx",
+            ],
             [
                 "  ",
                 "  Impossible to compare lists with different sizes.",
                 "  Lengths: 2 and 3",
-            ]
+            ],
         )
 
     def test_error_messages_with_different_verbosity(self, assert_approx_raises_regex):
@@ -693,6 +725,13 @@ class TestApprox:
         assert True != approx(False)  # noqa: E712
         assert True != approx(False, abs=2)  # noqa: E712
         assert 1 != approx(True)
+        assert True != approx(1)  # noqa: E712
+        assert False != approx(0)  # noqa: E712
+        assert True != approx(1.0 + 1e-9)  # noqa: E712
+        assert False != approx(1e-9)  # noqa: E712
+        assert True == approx(ANY)  # noqa: E712
+        assert False == approx(ANY)  # noqa: E712
+        assert {"a": True} == approx({"a": ANY})
 
     def test_expecting_bool_numpy(self) -> None:
         """Check approx comparing with numpy.bool (#13047)."""
@@ -702,6 +741,9 @@ class TestApprox:
         assert np.True_ == approx(True)
         assert np.False_ == approx(False)
         assert np.True_ != approx(False, abs=2)
+        assert np.True_ != approx(1)
+        assert np.False_ != approx(0)
+        assert np.True_ != approx(1.0 + 1e-9)
 
     def test_list(self):
         actual = [1 + 1e-7, 2 + 1e-8]
@@ -1573,7 +1615,7 @@ class TestApproxDatetime:
         from datetime import timedelta
 
         with pytest.raises(ValueError, match="relative tolerance can't be NaN"):
-            approx(timedelta(seconds=1), rel=float("nan"))
+            approx(timedelta(seconds=1), rel=nan)
 
     def test_timedelta_rel_must_not_be_infinite(self):
         from datetime import timedelta

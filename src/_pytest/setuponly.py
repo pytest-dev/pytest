@@ -32,22 +32,21 @@ def pytest_addoption(parser: Parser) -> None:
 def pytest_fixture_setup(
     fixturedef: FixtureDef[object], request: SubRequest
 ) -> Generator[None, object, object]:
-    try:
-        return (yield)
-    finally:
-        if request.config.option.setupshow:
-            if hasattr(request, "param"):
-                # Save the fixture parameter so ._show_fixture_action() can
-                # display it now and during the teardown (in .finish()).
-                if fixturedef.ids:
-                    if callable(fixturedef.ids):
-                        param = fixturedef.ids(request.param)
-                    else:
-                        param = fixturedef.ids[request.param_index]
+    if request.config.option.setupshow:
+        if hasattr(request, "param"):
+            # Save the fixture parameter so ._show_fixture_action() can
+            # display it now and during the teardown (in .finish()).
+            if fixturedef.ids:
+                if callable(fixturedef.ids):
+                    param = fixturedef.ids(request.param)
                 else:
-                    param = request.param
-                fixturedef.cached_param = param  # type: ignore[attr-defined]
-            _show_fixture_action(fixturedef, request.config, "SETUP")
+                    param = fixturedef.ids[request.param_index]
+            else:
+                param = request.param
+            fixturedef.cached_param = param  # type: ignore[attr-defined]
+        _show_fixture_action(fixturedef, request.config, "SETUP")
+
+    return (yield)
 
 
 def pytest_fixture_post_finalizer(
@@ -84,6 +83,9 @@ def _show_fixture_action(
 
     if hasattr(fixturedef, "cached_param"):
         tw.write(f"[{saferepr(fixturedef.cached_param, maxsize=42)}]")
+
+    if fixturedef._autouse:
+        tw.write(" [autouse]")
 
     tw.flush()
 

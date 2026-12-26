@@ -1,6 +1,7 @@
 # mypy: allow-untyped-defs
 from __future__ import annotations
 
+import json
 import os
 import site
 import subprocess
@@ -730,6 +731,40 @@ def test_popen_default_stdin_stderr_and_stdin_None(pytester: Pytester) -> None:
     assert result.ret == 0
 
 
+def test_popen_explicit_env(pytester: Pytester, monkeypatch: MonkeyPatch) -> None:
+    """Honor an explicit env mapping passed to pytester.popen() (#15471)."""
+    monkeypatch.setenv("PYTEST_POPEN_OUTER", "outer")
+    custom_env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("PYTEST_POPEN_OUTER", "PYTHONPATH")
+    }
+    custom_env["PYTEST_POPEN_EXPLICIT"] = "1"
+
+    proc = pytester.popen(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import json, os; "
+                "print(json.dumps(["
+                "os.environ.get('PYTEST_POPEN_EXPLICIT'), "
+                "os.environ.get('PYTEST_POPEN_OUTER'), "
+                "os.environ.get('PYTHONPATH')"
+                "]))"
+            ),
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        stdin=subprocess.DEVNULL,
+        env=custom_env,
+    )
+    stdout, stderr = proc.communicate()
+    assert proc.returncode == 0
+    assert stderr == b""
+    assert json.loads(stdout.decode("utf8")) == ["1", None, None]
+
+
 def test_run_utf8_output(pytester: Pytester) -> None:
     """UTF-8 output from a command is decoded as UTF-8"""
     p1 = pytester.makepyfile(
@@ -905,6 +940,20 @@ def test_parse_summary_line_always_plural() -> None:
         "failed": 1,
         "passed": 1,
         "warnings": 2,
+    }
+
+
+def test_parse_summary_line_subtests() -> None:
+    """Subtest counts are parsed under their full two-word names (#13986)."""
+    lines = [
+        "======= 1 failed, 2 subtests passed, 1 subtests failed, "
+        "1 subtests skipped in 0.13s ====",
+    ]
+    assert pytester_mod.RunResult.parse_summary_nouns(lines) == {
+        "failed": 1,
+        "subtests passed": 2,
+        "subtests failed": 1,
+        "subtests skipped": 1,
     }
 
 

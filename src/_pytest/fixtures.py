@@ -16,6 +16,7 @@ from collections.abc import Set as AbstractSet
 import dataclasses
 import functools
 import inspect
+import math
 import os
 from pathlib import Path
 import sys
@@ -67,6 +68,7 @@ from _pytest.main import Session
 from _pytest.mark import Mark
 from _pytest.mark import ParameterSet
 from _pytest.mark.structures import MarkDecorator
+from _pytest.outcomes import Exit
 from _pytest.outcomes import fail
 from _pytest.outcomes import skip
 from _pytest.outcomes import TEST_OUTCOME
@@ -113,6 +115,48 @@ _FixtureCachedResult = (
         tuple[BaseException, types.TracebackType | None],
     ]
 )
+
+
+def _cache_key_equal(left: object, right: object) -> bool:
+    """Compare fixture parameters without losing type or signed-zero distinctions."""
+    if left is right:
+        return True
+    if type(left) is not type(right):
+        return False
+    if type(left) is float and type(right) is float and left == right == 0.0:
+        return math.copysign(1.0, left) == math.copysign(1.0, right)
+    try:
+        if type(left) is list or type(left) is tuple:
+            other = cast(Sequence[object], right)
+            return len(left) == len(other) and all(
+                _cache_key_equal(a, b) for a, b in zip(left, other, strict=True)
+            )
+        if type(left) is dict and type(right) is dict:
+            if len(left) != len(right):
+                return False
+            # Look up the actual keys regardless of insertion order. A plain
+            # membership check would conflate e.g. 1 and True.
+            right_keys = {key: key for key in right}
+            return all(
+                key in right_keys
+                and _cache_key_equal(key, right_keys[key])
+                and _cache_key_equal(value, right[key])
+                for key, value in left.items()
+            )
+        return bool(left == right)
+    except (ValueError, RuntimeError):
+        # Some comparisons (e.g. numpy arrays) have no truth value.
+        return False
+
+
+def _used_fixturedefs(
+    fixturedefs: Sequence[FixtureDef[Any]],
+) -> Iterator[FixtureDef[Any]]:
+    """Return the active fixturedef and any overridden fixturedef it requests."""
+    for fixturedef in reversed(fixturedefs):
+        yield fixturedef
+        if fixturedef.argname not in fixturedef.argnames:
+            break
 
 
 def pytest_sessionstart(session: Session) -> None:
@@ -207,10 +251,8 @@ class ParamValueKey:
     decide whether a cached fixture value can be reused (see
     `FixtureDef.cache_key`), while always being safe to use as a dict key:
 
-    - A hashable value uses its own hash, and compares with ``==``, guarded
-      against exotic ``__eq__`` implementations which raise or return
-      non-booleans (e.g. numpy arrays -- #6497), and restricted to values of
-      the same type so that e.g. ``1``, ``1.0`` and ``True`` are not grouped.
+    - A hashable value uses its own hash and the same comparison as the
+      fixture cache, so e.g. ``(1,)`` and ``(True,)`` are not grouped.
     - An unhashable value falls back to comparing by the value's index within
       its ``parametrize()`` call, which is how *all* values were compared
       before #8914 was fixed. This may group items whose values are actually
@@ -245,13 +287,9 @@ class ParamValueKey:
         if not self._by_value:
             # Both unhashable: compare by parametrize() index.
             return self._key == other._key
-        if self._key is other._key:
-            return True
-        if type(self._key) is not type(other._key):
-            return False
         try:
-            return bool(self._key == other._key)
-        except (TypeError, ValueError, RuntimeError):
+            return _cache_key_equal(self._key, other._key)
+        except TypeError:
             return False
 
     def __repr__(self) -> str:
@@ -314,12 +352,23 @@ def get_param_argkeys(item: nodes.Item, scope: Scope) -> Iterator[ParamArgKey]:
 
 
 def reorder_items(items: Sequence[nodes.Item]) -> list[nodes.Item]:
+    # Only parametrized items can contribute keys. Keep their collection
+    # order and visit each item once per distinct high scope.
+    items_by_scope: dict[Scope, list[nodes.Item]] = {scope: [] for scope in HIGH_SCOPES}
+    for item in items:
+        callspec = getattr(item, "callspec", None)
+        if callspec is None:
+            continue
+        for scope in set(callspec._arg2scope.values()):
+            if scope is not Scope.Function:
+                items_by_scope[scope].append(item)
+
     argkeys_by_item: dict[Scope, dict[nodes.Item, OrderedSet[ParamArgKey]]] = {}
     items_by_argkey: dict[Scope, dict[ParamArgKey, OrderedDict[nodes.Item, None]]] = {}
     for scope in HIGH_SCOPES:
         scoped_argkeys_by_item = argkeys_by_item[scope] = {}
         scoped_items_by_argkey = items_by_argkey[scope] = defaultdict(OrderedDict)
-        for item in items:
+        for item in items_by_scope[scope]:
             argkeys = dict.fromkeys(get_param_argkeys(item, scope))
             if argkeys:
                 scoped_argkeys_by_item[item] = argkeys
@@ -347,6 +396,11 @@ def reorder_items_atscope(
 
     scoped_items_by_argkey = items_by_argkey[scope]
     scoped_argkeys_by_item = argkeys_by_item[scope]
+
+    if not scoped_argkeys_by_item:
+        return reorder_items_atscope(
+            items, argkeys_by_item, items_by_argkey, scope.next_lower()
+        )
 
     ignore: set[ParamArgKey] = set()
     items_deque = deque(items)
@@ -765,6 +819,11 @@ class FixtureRequest(abc.ABC):
             callspec = None
         if callspec is not None and argname in callspec.params:
             param = callspec.params[argname]
+            if param is NOTSET:
+                fail(
+                    f"got empty parameter set for {argname!r}, nothing to run",
+                    pytrace=False,
+                )
             param_index = callspec.indices[argname]
             # The parametrize invocation scope overrides the fixture's scope.
             scope = callspec._arg2scope[argname]
@@ -1134,7 +1193,6 @@ class FixtureDef(Generic[FixtureValue]):
         ids: tuple[object | None, ...] | Callable[[Any], object | None] | None = None,
         *,
         node: nodes.Node | NotSetType = NOTSET,
-        # only used in a deprecationwarning msg, can be removed in pytest9
         _autouse: bool = False,
         _ispytest: bool = False,
     ) -> None:
@@ -1196,8 +1254,8 @@ class FixtureDef(Generic[FixtureValue]):
         self.cached_result: _FixtureCachedResult[FixtureValue] | None = None
         self._finalizers: Final[list[Callable[[], object]]] = []
 
-        # only used to emit a deprecationwarning, can be removed in pytest9
-        self._autouse = _autouse
+        # Whether this fixture was defined with autouse=True.
+        self._autouse: Final = _autouse
 
     @property
     def scope(self) -> ScopeName:
@@ -1212,7 +1270,7 @@ class FixtureDef(Generic[FixtureValue]):
     def addfinalizer(self, finalizer: Callable[[], object]) -> None:
         self._finalizers.append(finalizer)
 
-    def finish(self, request: SubRequest) -> None:
+    def finish(self, request: FixtureRequest) -> None:
         if self.cached_result is None:
             # Already finished. It is assumed that finalizers cannot be added in
             # this state.
@@ -1259,13 +1317,7 @@ class FixtureDef(Generic[FixtureValue]):
         if self.cached_result is not None:
             request_cache_key = self.cache_key(request)
             cache_key = self.cached_result[1]
-            try:
-                # Attempt to make a normal == check: this might fail for objects
-                # which do not implement the standard comparison (like numpy arrays -- #6497).
-                cache_hit = bool(request_cache_key == cache_key)
-            except (ValueError, RuntimeError):
-                # If the comparison raises, use 'is' as fallback.
-                cache_hit = request_cache_key is cache_key
+            cache_hit = _cache_key_equal(request_cache_key, cache_key)
 
             if cache_hit:
                 if self.cached_result[2] is not None:
@@ -1308,6 +1360,17 @@ class FixtureDef(Generic[FixtureValue]):
             result: FixtureValue = ihook.pytest_fixture_setup(
                 fixturedef=self, request=request
             )
+        except TEST_OUTCOME as e:
+            if self.cached_result is None:
+                # Another hook can fail before the default setup hook caches
+                # its result. Cache that failure too, so finalization and
+                # parameter changes follow the normal fixture lifecycle.
+                self.cached_result = (
+                    None,
+                    self.cache_key(request),
+                    (e, e.__traceback__),
+                )
+            raise
         finally:
             # Schedule our finalizer, even if the setup failed.
             request.node.addfinalizer(finalizer)
@@ -2074,6 +2137,44 @@ class FixtureManager:
         # Separate parametrized setups.
         items[:] = reorder_items(items)
 
+    def _finalize_parametrized_fixtures(
+        self, item: nodes.Item, nextitem: nodes.Item | None
+    ) -> None:
+        """Finalize parametrized scoped fixtures when the next item needs another parameter."""
+        request = getattr(item, "_request", None)
+        fixtureinfo = getattr(item, "_fixtureinfo", None)
+        next_fixtureinfo = getattr(nextitem, "_fixtureinfo", None)
+        if (
+            not isinstance(request, FixtureRequest)
+            or fixtureinfo is None
+            or next_fixtureinfo is None
+        ):
+            return
+        exceptions: list[BaseException] = []
+        next_params = getattr(getattr(nextitem, "callspec", None), "params", {})
+        for argname, fixturedefs in fixtureinfo.name2fixturedefs.items():
+            for fixturedef in _used_fixturedefs(fixturedefs):
+                if fixturedef.cached_result is None:
+                    continue
+                if fixturedef not in _used_fixturedefs(
+                    next_fixtureinfo.name2fixturedefs.get(argname, ())
+                ):
+                    continue
+                if _cache_key_equal(
+                    next_params.get(argname), fixturedef.cached_result[1]
+                ):
+                    continue
+                try:
+                    fixturedef.finish(request)
+                except Exit:
+                    raise
+                except TEST_OUTCOME as e:
+                    exceptions.append(e)
+        if len(exceptions) == 1:
+            raise exceptions[0]
+        if exceptions:
+            raise BaseExceptionGroup("errors during test teardown", exceptions)
+
     def _register_fixture(
         self,
         *,
@@ -2485,6 +2586,8 @@ def _show_fixtures_per_test(config: Config, session: Session) -> None:
             return
         prettypath = _pretty_fixture_path(invocation_dir, fixture_def.func)
         tw.write(f"{argname}", green=True)
+        if fixture_def._autouse:
+            tw.write(" [autouse]", cyan=True)
         tw.write(f" -- {prettypath}", yellow=True)
         tw.write("\n")
         fixture_doc = inspect.getdoc(fixture_def.func)
@@ -2532,7 +2635,12 @@ def _showfixtures_main(config: Config, session: Session) -> None:
 
     fm = session._fixturemanager
     available = []
+    seen: set[tuple[str, str]] = set()
     for fixturedef in fm._get_all_fixture_defs():
+        loc = getlocation(fixturedef.func, invocation_dir)
+        if (fixturedef.argname, loc) in seen:
+            continue
+        seen.add((fixturedef.argname, loc))
         available.append(
             (
                 len(fixturedef.baseid),
@@ -2542,7 +2650,11 @@ def _showfixtures_main(config: Config, session: Session) -> None:
                 fixturedef,
             )
         )
-    available.sort()
+    # Sort by the display columns only. The tuple also carries the
+    # FixtureDef itself, which is not orderable: when the display
+    # columns tie (e.g. the same fixture function registered under
+    # two nodes), sorting the bare tuples raises TypeError (#15378).
+    available.sort(key=lambda item: item[:4])
 
     currentmodule = None
     for baseid, module, prettypath, argname, fixturedef in available:

@@ -10,7 +10,6 @@ import dataclasses
 import os
 from pathlib import Path
 import re
-from shutil import rmtree
 import stat
 import tempfile
 from typing import Any
@@ -365,7 +364,7 @@ def tmp_path(
     if policy == "failed" and result_dict.get("call", True):
         # We do a "best effort" to remove files, but it might not be possible due to some leaked resource,
         # permissions, etc, in which case we ignore it.
-        rmtree(path, ignore_errors=True)
+        rm_rf(path, ignore_errors=True)
 
     del request.node.stash[tmppath_result_key]
 
@@ -388,7 +387,7 @@ def pytest_sessionfinish(session, exitstatus: int | ExitCode):
         if basetemp.is_dir():
             # We do a "best effort" to remove files, but it might not be possible due to some leaked resource,
             # permissions, etc, in which case we ignore it.
-            rmtree(basetemp, ignore_errors=True)
+            rm_rf(basetemp, ignore_errors=True)
 
     # Remove dead symlinks.
     if basetemp.is_dir():

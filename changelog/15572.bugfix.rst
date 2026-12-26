@@ -1,0 +1,1 @@
+Fixed :func:`pytest.raises` (and :class:`pytest.RaisesGroup`) ``match=`` showing a misleading literal diff for anchored patterns with regex escapes (such as ``\d``) or a trailing escaped ``$``, and showing stray backslashes before ``&``, ``~``, and ``#`` in patterns built with ``re.escape()``.

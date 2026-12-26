@@ -115,8 +115,12 @@ def pytest_sessionfinish(session: Session) -> None:
 def pytest_runtest_protocol(item: Item, nextitem: Item | None) -> bool:
     ihook = item.ihook
     ihook.pytest_runtest_logstart(nodeid=item.nodeid, location=item.location)
-    runtestprotocol(item, nextitem=nextitem)
-    ihook.pytest_runtest_logfinish(nodeid=item.nodeid, location=item.location)
+    try:
+        runtestprotocol(item, nextitem=nextitem)
+    finally:
+        # Exit and KeyboardInterrupt propagate out of runtestprotocol (see
+        # get_reraise_exceptions); still pair every logstart with a logfinish.
+        ihook.pytest_runtest_logfinish(nodeid=item.nodeid, location=item.location)
     return True
 
 
@@ -266,8 +270,27 @@ def pytest_runtest_call(item: Item) -> None:
 
 def pytest_runtest_teardown(item: Item, nextitem: Item | None) -> None:
     _update_current_test_var(item, "teardown")
-    item.session._setupstate.teardown_exact(nextitem)
-    _update_current_test_var(item, None)
+    try:
+        try:
+            item.session._setupstate.teardown_exact(nextitem)
+        except Exit:
+            raise
+        except TEST_OUTCOME as teardown_error:
+            try:
+                item.session._fixturemanager._finalize_parametrized_fixtures(
+                    item, nextitem
+                )
+            except Exit:
+                raise
+            except TEST_OUTCOME as finalizer_error:
+                raise BaseExceptionGroup(
+                    "errors during test teardown",
+                    [teardown_error, finalizer_error],
+                ) from None
+            raise
+        item.session._fixturemanager._finalize_parametrized_fixtures(item, nextitem)
+    finally:
+        _update_current_test_var(item, None)
 
 
 def _update_current_test_var(

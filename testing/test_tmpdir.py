@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import suppress
 import dataclasses
 import itertools
 import os
@@ -9,6 +10,7 @@ from pathlib import Path
 import shutil
 import stat
 import sys
+from typing import Any
 from typing import cast
 import uuid
 import warnings
@@ -358,6 +360,71 @@ class TestConfigTmpPath:
             base_dir = filter(lambda x: not x.is_symlink(), child.iterdir())
             # Check the base dir itself is gone
             assert len(list(base_dir)) == 0
+
+    def test_policy_failed_removes_read_only_tmp_path(self, pytester: Pytester) -> None:
+        """A passed test's tmp_path is removed even if it has a read-only file,
+        which blocks removal on Windows, in a read-only directory, which blocks
+        it elsewhere."""
+        pytester.makepyfile(
+            """
+            def test_pass(tmp_path):
+                subdir = tmp_path / "subdir"
+                subdir.mkdir()
+                subdir.joinpath("file.txt").touch(mode=0o400)
+                subdir.chmod(0o500)
+
+            # Keeps the base directory from being removed after the session.
+            def test_fail(tmp_path):
+                assert 0
+            """
+        )
+        pytester.makeini("[pytest]\ntmp_path_retention_policy = failed")
+
+        pytester.inline_run().assertoutcome(passed=1, failed=1)
+
+        remaining = {p.name for p in pytester._test_tmproot.glob("*/pytest-0/test_*0")}
+        assert remaining == {"test_fail0"}
+
+    def test_policy_failed_removes_read_only_basetemp(self, pytester: Pytester) -> None:
+        """Same as above, for the base directory when all tests passed."""
+        pytester.makepyfile(
+            """
+            def test_pass(tmp_path_factory):
+                subdir = tmp_path_factory.mktemp("subdir")
+                subdir.joinpath("file.txt").touch(mode=0o400)
+                subdir.chmod(0o500)
+            """
+        )
+        pytester.makeini("[pytest]\ntmp_path_retention_policy = failed")
+
+        pytester.inline_run().assertoutcome(passed=1)
+
+        assert not list(pytester._test_tmproot.glob("*/pytest-0"))
+
+    def test_policy_failed_ignores_file_that_cannot_be_removed(
+        self, pytester: Pytester
+    ) -> None:
+        """An open file, which Windows does not remove, neither fails the run nor
+        keeps the other files from being removed."""
+        pytester.makepyfile(
+            """
+            def test_pass(tmp_path, request):
+                # Closed after the base directory was cleaned up.
+                file = open(tmp_path / "a_open.txt", "w", encoding="utf-8")
+                request.config.add_cleanup(file.close)
+                read_only = tmp_path / "b_read_only.txt"
+                read_only.touch()
+                read_only.chmod(0o400)
+            """
+        )
+        pytester.makeini("[pytest]\ntmp_path_retention_policy = failed")
+
+        reprec = pytester.inline_run("-Werror")
+
+        reprec.assertoutcome(passed=1)
+        assert reprec.ret == 0
+        remaining = [p.name for p in pytester._test_tmproot.glob("*/pytest-0/*/*.txt")]
+        assert remaining == (["a_open.txt"] if sys.platform == "win32" else [])
 
     # issue #10502
     def test_policy_failed_removes_dir_when_skipped_from_fixture(
@@ -936,6 +1003,22 @@ class TestRmRf:
 
         assert not (tmp_path / "foo").exists()
 
+    def test_rm_rf_does_not_follow_link(self, tmp_path: Path) -> None:
+        target = tmp_path / "target"
+        target.mkdir()
+        (target / "foo.txt").touch()
+        link = tmp_path / "link"
+        if sys.platform == "win32":
+            import _winapi
+
+            _winapi.CreateJunction(str(target), str(link))
+        else:
+            link.symlink_to(target)
+
+        rm_rf(link, ignore_errors=True)
+
+        assert (target / "foo.txt").is_file()
+
     def test_on_rm_rf_error(self, tmp_path: Path) -> None:
         adir = tmp_path / "dir"
         adir.mkdir()
@@ -1102,6 +1185,126 @@ class TestRmRf:
         exc_info = PermissionError()
         on_rm_rf_error(os.unlink, str(fn), exc_info, start_path=tmp_path)
         assert not fn.exists()
+
+    @pytest.mark.skipif(not hasattr(os, "getuid"), reason="unix permissions")
+    def test_rm_rf_empty_dir_under_read_only_parent(self, tmp_path: Path) -> None:
+        root = tmp_path / "root"
+        parent = root / "parent"
+        empty = parent / "empty"
+        empty.mkdir(parents=True)
+        parent.chmod(0o500)
+
+        try:
+            rm_rf(root)
+        finally:
+            with suppress(FileNotFoundError):
+                parent.chmod(0o700)
+        assert not root.exists()
+
+    def test_on_rm_rf_error_chmods_empty_dir_parents(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
+        parent = tmp_path / "parent"
+        empty = parent / "empty"
+        empty.mkdir(parents=True)
+        chmod_paths: list[str] = []
+
+        def record_chmod(path: str) -> bool:
+            chmod_paths.append(path)
+            return _chmod_rwx(path)
+
+        monkeypatch.setattr(pathlib, "_chmod_rwx", record_chmod)
+        assert on_rm_rf_error(
+            os.rmdir, str(empty), PermissionError(), start_path=tmp_path
+        )
+        assert str(parent) in chmod_paths
+        assert not empty.exists()
+
+    def test_on_rm_rf_error_does_not_chmod_above_start_path(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
+        """Nothing above start_path is changed if removing start_path itself fails."""
+        root = tmp_path / "root"
+        root.mkdir()
+        chmod_paths: list[str] = []
+        monkeypatch.setattr(pathlib, "_chmod_rwx", chmod_paths.append)
+
+        assert on_rm_rf_error(os.rmdir, str(root), PermissionError(), start_path=root)
+
+        assert chmod_paths == [str(root)]
+        assert not root.exists()
+
+    @pytest.mark.skipif(not hasattr(os, "getuid"), reason="unix permissions")
+    def test_rm_rf_inaccessible_dir_under_read_only_root(self, tmp_path: Path) -> None:
+        """The nested rm_rf call can still make the original path writable."""
+        root = tmp_path / "root"
+        adir = root / "dir"
+        adir.mkdir(parents=True)
+        (adir / "foo.txt").touch()
+        adir.chmod(0)
+        root.chmod(0o500)
+
+        try:
+            rm_rf(root)
+        finally:
+            with suppress(FileNotFoundError):
+                root.chmod(0o700)
+        assert not root.exists()
+
+    def test_on_rm_rf_error_ignore_errors(self, tmp_path: Path) -> None:
+        """What cannot be removed is skipped without an error or a warning."""
+        adir = tmp_path / "dir"
+        adir.mkdir()
+        (adir / "foo.txt").touch()
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            for func, exc in (
+                (os.unlink, RuntimeError()),
+                (None, PermissionError()),
+                # Fails again, because the directory is not empty.
+                (os.rmdir, PermissionError()),
+            ):
+                assert not on_rm_rf_error(
+                    func, str(adir), exc, start_path=tmp_path, ignore_errors=True
+                )
+        assert adir.is_dir()
+
+        # Without the flag, the error of the second attempt is raised.
+        with pytest.raises(OSError):
+            on_rm_rf_error(os.rmdir, str(adir), PermissionError(), start_path=tmp_path)
+
+    def test_on_rm_rf_error_ignore_errors_in_inaccessible_directory(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
+        """A file that cannot be removed does not keep the other files of a
+        directory that had to be made accessible first."""
+        adir = tmp_path / "dir"
+        adir.mkdir()
+        for name in ("a.txt", "b.txt", "c.txt"):
+            (adir / name).touch()
+        self.chmod_r(adir)
+        stuck: list[str] = []
+        unlink = os.unlink
+
+        def unlink_all_but_first(path: str, **kwargs: Any) -> None:
+            name = os.path.basename(path)
+            if not stuck:
+                stuck.append(name)
+            if name in stuck:
+                raise PermissionError(path)
+            unlink(path, **kwargs)
+
+        monkeypatch.setattr(os, "unlink", unlink_all_but_first)
+        on_rm_rf_error(
+            os.scandir,
+            str(adir),
+            PermissionError(),
+            start_path=tmp_path,
+            ignore_errors=True,
+        )
+
+        assert [p.name for p in adir.iterdir()] == stuck
 
 
 def attempt_symlink_to(path, to_path):

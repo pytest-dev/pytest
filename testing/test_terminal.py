@@ -1227,6 +1227,32 @@ class TestTerminalFunctional:
             ]
         )
 
+    def test_showlocals_no_duplicate_funcargs(self, pytester: Pytester) -> None:
+        """Helper params must not render twice with --showlocals."""
+        p1 = pytester.makepyfile(
+            """
+            class LargeRepr:
+                def __repr__(self):
+                    return "X" * 10000
+
+            def helper(data, flag):
+                assert flag is False
+
+            def test_failure():
+                helper(LargeRepr(), True)
+            """
+        )
+        result = pytester.runpytest(p1)
+        result.stdout.fnmatch_lines(["data = X*"])
+
+        result = pytester.runpytest(p1, "--showlocals")
+        result.stdout.no_fnmatch_line("data = X*")
+        result.stdout.fnmatch_lines(["data  *= X*"])
+
+        result = pytester.runpytest(p1, "--showlocals", "-vv")
+        result.stdout.no_fnmatch_line("data = X*")
+        result.stdout.fnmatch_lines(["data  *= X*"])
+
     @pytest.fixture
     def verbose_testfile(self, pytester: Pytester) -> Path:
         return pytester.makepyfile(
@@ -1291,6 +1317,49 @@ class TestTerminalFunctional:
         assert p1.name not in s
         assert "===" not in s
         assert "passed" not in s
+
+    def test_more_quiet_no_output_on_success(self, pytester: Pytester) -> None:
+        """-qq produces no output at all when all tests pass (#13224)."""
+        pytester.makepyfile(
+            """
+            def test_pass_1():
+                pass
+
+            def test_pass_2():
+                pass
+            """
+        )
+        result = pytester.runpytest("-qq")
+        assert result.ret == ExitCode.OK
+        assert result.stdout.str() == ""
+
+    def test_more_quiet_shows_only_failures(self, pytester: Pytester) -> None:
+        """-qq shows no progress characters, only failure details (#13224)."""
+        pytester.makepyfile(
+            """
+            def test_pass_1():
+                pass
+
+            def test_fail():
+                assert 0
+
+            def test_pass_2():
+                pass
+            """
+        )
+        result = pytester.runpytest("-qq")
+        assert result.ret == ExitCode.TESTS_FAILED
+        # Nothing (no progress line) is printed before the failures section.
+        assert result.stdout.lines[0].strip("= ") == "FAILURES"
+        result.stdout.fnmatch_lines(
+            [
+                "*_ test_fail _*",
+                "E       assert 0",
+                "*= short test summary info =*",
+                "FAILED test_more_quiet_shows_only_failures.py::test_fail - assert 0",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*%]")
 
     @pytest.mark.parametrize(
         "params", [(), ("--collect-only",)], ids=["no-params", "collect-only"]
@@ -1405,6 +1474,44 @@ def test_fail_extra_reporting(
         [
             "*test summary*",
             f"FAILED test_fail_extra_reporting.py::test_this {expected_message}",
+        ]
+    )
+
+
+def test_error_extra_reporting_shows_phase(pytester: Pytester) -> None:
+    """Errors in the short test summary mention the phase they happened in (#1004)."""
+    pytester.makepyfile(
+        """
+        import pytest
+
+        @pytest.fixture
+        def bad_setup():
+            raise ValueError("setup")
+
+        @pytest.fixture
+        def bad_teardown():
+            yield
+            raise ValueError("teardown")
+
+        def test_setup(bad_setup):
+            pass
+
+        def test_teardown(bad_teardown):
+            pass
+
+        def test_both(bad_teardown):
+            assert 0
+        """
+    )
+    result = pytester.runpytest("-rfE", "-vv")
+    result.stdout.fnmatch_lines(
+        [
+            "*short test summary*",
+            "FAILED test_error_extra_reporting_shows_phase.py::test_both - assert 0",
+            "ERROR at setup of test_error_extra_reporting_shows_phase.py::test_setup - ValueError: setup",
+            "ERROR at teardown of test_error_extra_reporting_shows_phase.py::test_teardown - ValueError: teardown",
+            "ERROR at teardown of test_error_extra_reporting_shows_phase.py::test_both - ValueError: teardown",
+            "*1 failed, 1 passed, 3 errors*",
         ]
     )
 
@@ -2689,7 +2796,8 @@ class TestProgressWithTeardown:
             [
                 r"test_teardown_with_test_also_failing.py FE\s+\[100%\]",
                 "FAILED test_teardown_with_test_also_failing.py::test_foo - assert 0",
-                "ERROR test_teardown_with_test_also_failing.py::test_foo - assert False",
+                # The added phase makes the line too long for the reprcrash message.
+                "ERROR at teardown of test_teardown_with_test_also_failing.py::test_foo",
             ]
         )
 
@@ -2776,6 +2884,8 @@ def test_line_with_reprcrash(monkeypatch: MonkeyPatch) -> None:
             self.option = Namespace(verbose=0)
 
     class rep:
+        when = None
+
         def _get_verbose_word_with_markup(self, *args):
             return mocked_verbose_word, {}
 
@@ -3295,10 +3405,9 @@ class TestFineGrainedTestCase:
             consecutive=True,
         )
 
-    @pytest.mark.parametrize("verbosity", [-1, -2])
-    def test_execute_negative(self, verbosity, pytester: Pytester) -> None:
+    def test_execute_negative_1(self, pytester: Pytester) -> None:
         # expected: single character describing result
-        p = TestFineGrainedTestCase._initialize_files(pytester, verbosity=verbosity)
+        p = TestFineGrainedTestCase._initialize_files(pytester, verbosity=-1)
         result = pytester.runpytest(p)
 
         result.stdout.fnmatch_lines(
@@ -3308,6 +3417,16 @@ class TestFineGrainedTestCase:
             ],
             consecutive=True,
         )
+
+    def test_execute_negative_2(self, pytester: Pytester) -> None:
+        # expected: no progress output at all (#13224)
+        p = TestFineGrainedTestCase._initialize_files(pytester, verbosity=-2)
+        result = pytester.runpytest(p)
+
+        result.stdout.fnmatch_lines(
+            ["collected 5 items", "*= FAILURES =*"], consecutive=True
+        )
+        result.stdout.no_fnmatch_line("*[[]100%[]]")
 
     def test_execute_skipped_positive_2(self, pytester: Pytester) -> None:
         # expected: one test case per line (with file name), word describing result, full reason
@@ -3365,12 +3484,11 @@ class TestFineGrainedTestCase:
             consecutive=True,
         )
 
-    @pytest.mark.parametrize("verbosity", [-1, -2])
-    def test_execute_skipped_negative(self, verbosity, pytester: Pytester) -> None:
+    def test_execute_skipped_negative_1(self, pytester: Pytester) -> None:
         # expected: single character describing result (no reason)
         p = TestFineGrainedTestCase._initialize_files(
             pytester,
-            verbosity=verbosity,
+            verbosity=-1,
             file_contents=TestFineGrainedTestCase.LONG_SKIP_FILE_CONTENTS,
         )
         result = pytester.runpytest(p)
@@ -3382,6 +3500,20 @@ class TestFineGrainedTestCase:
             ],
             consecutive=True,
         )
+
+    def test_execute_skipped_negative_2(self, pytester: Pytester) -> None:
+        # expected: no progress output at all (#13224)
+        p = TestFineGrainedTestCase._initialize_files(
+            pytester,
+            verbosity=-2,
+            file_contents=TestFineGrainedTestCase.LONG_SKIP_FILE_CONTENTS,
+        )
+        result = pytester.runpytest(p)
+
+        result.stdout.fnmatch_lines(
+            ["collected 1 item", "*= 1 skipped in *"], consecutive=True
+        )
+        result.stdout.no_fnmatch_line("s *")
 
     @pytest.mark.parametrize("verbosity", [1, 2])
     def test__collect_only_positive(self, verbosity, pytester: Pytester) -> None:
