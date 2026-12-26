@@ -1,0 +1,1 @@
+Fixed assertion diff marker lines (``?``) being misaligned after wide characters such as CJK ideographs.
