@@ -27,6 +27,10 @@ def test_safeformat_expands_nested_collections() -> None:
     )
 
 
+def test_safeformat_preserves_dict_insertion_order() -> None:
+    assert safeformat({"b": 1, "a": 2}) == ("{\n    'b': 1,\n    'a': 2,\n}")
+
+
 def test_maxsize():
     s = saferepr("x" * 50, maxsize=25)
     assert len(s) == 25
