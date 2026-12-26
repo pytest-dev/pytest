@@ -7,6 +7,7 @@ from collections.abc import Callable
 from collections.abc import Generator
 from collections.abc import Iterable
 from collections.abc import Iterator
+from contextlib import nullcontext
 from enum import auto
 from enum import Enum
 import inspect
@@ -465,7 +466,11 @@ class TestCaseFunction(Function):
             failed_subtests = self.config.stash.get(failed_subtests_key, None)
             if failed_subtests is not None:
                 failed_subtests[self.id] += 1
-        self.ihook.pytest_runtest_logreport(report=sub_report)
+        # Suspend capture so the report reaches the terminal instead of the
+        # test's captured output, like the subtests fixture does.
+        capman = self.config.pluginmanager.get_plugin("capturemanager")
+        with capman.global_and_fixture_disabled() if capman else nullcontext():
+            self.ihook.pytest_runtest_logreport(report=sub_report)
         if check_interactive_exception(call_info, sub_report):
             self.ihook.pytest_exception_interact(
                 node=self, call=call_info, report=sub_report

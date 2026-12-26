@@ -541,6 +541,35 @@ class TestUnittestSubTest:
             ]
         )
 
+    def test_reports_not_captured(
+        self, pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Subtest reports go to the terminal, not into the test's captured output."""
+        monkeypatch.setenv("COLUMNS", "120")
+        pytester.makepyfile(
+            """
+            from unittest import TestCase
+
+            class T(TestCase):
+                def test_foo(self):
+                    print("output of test_foo")
+                    with self.subTest("foo subtest"):
+                        pass
+            """
+        )
+        # In a subprocess, so that the terminal writes to the real (fd captured) stdout.
+        result = pytester.runpytest_subprocess("-v", "-rP")
+        result.stdout.fnmatch_lines(
+            [
+                "*::T::test_foo SUBPASSED[[]foo subtest[]] *",
+                "*::T::test_foo PASSED *",
+                "*- Captured stdout call -*",
+                "output of test_foo",
+                "*= 1 passed, 1 subtests passed in *",
+            ]
+        )
+        result.stdout.no_fnmatch_line("SUBPASSED*")
+
     def test_skip(
         self,
         pytester: pytest.Pytester,
