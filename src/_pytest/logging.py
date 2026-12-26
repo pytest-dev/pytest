@@ -347,7 +347,13 @@ _HandlerType = TypeVar("_HandlerType", bound=logging.Handler)
 class catching_logs(Generic[_HandlerType]):
     """Context manager that prepares the whole logging machinery properly."""
 
-    __slots__ = ("attached_loggers", "handler", "level", "orig_level")
+    __slots__ = (
+        "attached_loggers",
+        "handler",
+        "level",
+        "orig_handler_level",
+        "orig_level",
+    )
 
     def __init__(self, handler: _HandlerType, level: int | None = None) -> None:
         self.handler = handler
@@ -356,6 +362,9 @@ class catching_logs(Generic[_HandlerType]):
 
     def __enter__(self) -> _HandlerType:
         root_logger = logging.getLogger()
+        # The handler is reused across tests/phases; remember its level so
+        # that mutations during the block do not leak into later ones (#7904).
+        self.orig_handler_level = self.handler.level
         if self.level is not None:
             self.handler.setLevel(self.level)
         # Attach to root logger.
@@ -387,6 +396,7 @@ class catching_logs(Generic[_HandlerType]):
         exc_tb: TracebackType | None,
     ) -> None:
         root_logger = logging.getLogger()
+        self.handler.setLevel(self.orig_handler_level)
         if self.level is not None:
             root_logger.setLevel(self.orig_level)
         for logger in self.attached_loggers:
