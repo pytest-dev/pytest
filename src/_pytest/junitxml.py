@@ -297,7 +297,15 @@ class _NodeReporter:
             )
             skipped.text = bin_xml_escape(details)
             self.append(skipped)
-            self.write_captured_output(report)
+            # The captured output of a skipped test is written along with
+            # its teardown report instead (whose capture also includes the
+            # output of the earlier phases), so writing it here as well
+            # would duplicate it in the XML (#15761). The exception is when
+            # passing tests are not logged: the teardown report of a test
+            # skipped in its setup or call phase is passing, so its output
+            # would then not be written at all unless written here.
+            if report.when != "teardown" and not self.xml.log_passing_tests:
+                self.write_captured_output(report)
 
     def finalize(self) -> None:
         data = self.to_xml()
