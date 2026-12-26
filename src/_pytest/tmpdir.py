@@ -197,7 +197,8 @@ class TempPathFactory:
             else:
                 break
         self._next_number[key] = number + 1
-        _force_symlink(root, prefix + "current", path)
+        if self._given_basetemp is None:
+            _force_symlink(root, prefix + "current", path)
         return path
 
     def getbasetemp(self) -> Path:

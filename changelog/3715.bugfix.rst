@@ -1,0 +1,1 @@
+Pytest no longer creates ``*current`` symlinks for numbered temporary directories when :option:`--basetemp` is set.
