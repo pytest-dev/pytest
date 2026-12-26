@@ -634,6 +634,9 @@ class RaisesExc(AbstractRaises[BaseExcT_co_default]):
         )
 
         self._just_propagate = False
+        # Pair each __enter__/__exit__ so nested reuse of one RaisesExc fills
+        # the ExceptionInfo returned by that enter (#13509).
+        self._excinfos: list[ExceptionInfo[BaseExcT_co_default]] = []
 
     def matches(
         self,
@@ -689,6 +692,7 @@ class RaisesExc(AbstractRaises[BaseExcT_co_default]):
 
     def __enter__(self) -> ExceptionInfo[BaseExcT_co_default]:
         self.excinfo: ExceptionInfo[BaseExcT_co_default] = ExceptionInfo.for_later()
+        self._excinfos.append(self.excinfo)
         return self.excinfo
 
     # TODO: move common code into superclass
@@ -699,6 +703,12 @@ class RaisesExc(AbstractRaises[BaseExcT_co_default]):
         exc_tb: types.TracebackType | None,
     ) -> bool:
         __tracebackhide__ = True
+        if self._excinfos:
+            excinfo = self._excinfos.pop()
+            self.excinfo = self._excinfos[-1] if self._excinfos else excinfo
+        else:
+            excinfo = self.excinfo
+
         if exc_type is None:
             if not self.expected_exceptions:
                 fail("DID NOT RAISE any exception")
@@ -708,22 +718,26 @@ class RaisesExc(AbstractRaises[BaseExcT_co_default]):
                 names = ", ".join(x.__name__ for x in self.expected_exceptions)
                 fail(f"DID NOT RAISE any of ({names})")
 
-        assert self.excinfo is not None, (
+        assert excinfo is not None, (
             "Internal error - should have been constructed in __enter__"
         )
+        assert exc_val is not None
+        assert exc_tb is not None
+
+        # Fill before matching so the raised exception stays available when
+        # pytest.raises fails, including unexpected types and match=/check=
+        # mismatches (#13509).
+        filled = cast(
+            "tuple[type[BaseExcT_co_default], BaseExcT_co_default, types.TracebackType]",
+            (exc_type, exc_val, exc_tb),
+        )
+        excinfo.fill_unfilled(filled)
 
         if not self.matches(exc_val):
             if self._just_propagate:
                 return False
             raise AssertionError(self._fail_reason) from None
 
-        # Cast to narrow the exception type now that it's verified....
-        # even though the TypeGuard in self.matches should be narrowing
-        exc_info = cast(
-            "tuple[type[BaseExcT_co_default], BaseExcT_co_default, types.TracebackType]",
-            (exc_type, exc_val, exc_tb),
-        )
-        self.excinfo.fill_unfilled(exc_info)
         return True
 
 

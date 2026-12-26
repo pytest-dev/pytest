@@ -1,0 +1,1 @@
+Fixed a regression where :func:`pytest.raises` left ``excinfo`` unfilled when it failed, including an unexpected exception type and ``match=`` or ``check=`` mismatches. The raised exception is available from ``excinfo.value`` again.

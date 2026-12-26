@@ -351,6 +351,65 @@ class TestRaises:
             with pytest.raises(IndexError, match="nomatch"):
                 int("asdf")
 
+    def test_raises_excinfo_filled_on_wrong_type(self) -> None:
+        """The unexpected exception remains available on excinfo (#13509)."""
+        raised = TypeError("actual")
+        with pytest.raises(TypeError) as caught:
+            with pytest.raises(ValueError) as excinfo:
+                raise raised
+        assert caught.value is raised
+        value: object = excinfo.value
+        assert value is raised
+
+    def test_raises_excinfo_filled_on_match_failure(self) -> None:
+        """The exception remains available if only match= fails (#13509)."""
+        raised = ValueError("actual")
+        with pytest.raises(AssertionError, match="Regex pattern did not match"):
+            with pytest.raises(ValueError, match="expected") as excinfo:
+                raise raised
+        assert excinfo.type is ValueError
+        assert excinfo.value is raised
+
+    def test_raises_excinfo_filled_on_check_failure(self) -> None:
+        """The exception remains available if only check= fails (#13509)."""
+        raised = ValueError("actual")
+        with pytest.raises(AssertionError, match="did not return True"):
+            with pytest.raises(ValueError, check=lambda e: False) as excinfo:
+                raise raised
+        assert excinfo.type is ValueError
+        assert excinfo.value is raised
+
+    def test_raises_excinfo_filled_on_success(self) -> None:
+        """A matching pytest.raises still fills excinfo."""
+        raised = ValueError("ok")
+        with pytest.raises(ValueError) as excinfo:
+            raise raised
+        assert excinfo.type is ValueError
+        assert excinfo.value is raised
+
+    def test_raises_reuse_fills_each_excinfo(self) -> None:
+        """Reusing one RaisesExc object fills the ExceptionInfo from each enter."""
+        cm = pytest.raises(ValueError, match="ok")
+        with pytest.raises(AssertionError, match="Regex pattern did not match"):
+            with cm as first:
+                raise ValueError("nope")
+        assert first.value.args == ("nope",)
+
+        with cm as second:
+            raise ValueError("ok")
+        assert second.value.args == ("ok",)
+
+    def test_raises_nested_reuse_fills_each_excinfo(self) -> None:
+        """Nested reuse of one RaisesExc fills both ExceptionInfo objects."""
+        cm = pytest.raises(KeyError)
+        with pytest.raises(ValueError) as caught:
+            with cm as outer:
+                with cm as inner:
+                    raise ValueError("boom")
+        assert caught.value.args == ("boom",)
+        assert inner.value.args == ("boom",)
+        assert outer.value.args == ("boom",)
+
     def test_raises_exception_looks_iterable(self):
         class Meta(type):
             def __getitem__(self, item):
