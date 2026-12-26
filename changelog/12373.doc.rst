@@ -1,0 +1,3 @@
+Expanded the documentation on how the ``rootdir`` and ``configfile``
+are determined, including how to check the values actually used
+for a test run.

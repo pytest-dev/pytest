@@ -282,6 +282,31 @@ check for configuration files as follows:
     possible.
 
 
+Checking the determined ``rootdir`` and ``configfile``
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The ``rootdir`` and ``configfile`` actually used for a test run are
+printed in the header at the start of the session:
+
+.. code-block:: text
+
+    ============================= test session starts ==============================
+    rootdir: /path/to/project
+    configfile: pyproject.toml
+
+If no configuration file was found, only the ``rootdir`` line is
+shown. If the ``rootdir`` shown is not what you expect, a common
+cause is a configuration file in a parent directory of the test
+arguments: pytest searches upwards from the common ancestor of the
+arguments, as described above, and the first matching configuration
+file determines the ``rootdir``. In that case, either add a
+configuration file to the intended project directory, or pass
+``--rootdir=path`` explicitly to force a specific
+directory.
+
+Note that the ``rootdir`` is not necessarily the directory pytest
+was invoked from, nor the directory the tests are collected from.
+
 .. _`how to change command line options defaults`:
 .. _`adding default options`:
 
