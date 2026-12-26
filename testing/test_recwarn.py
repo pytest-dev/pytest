@@ -82,16 +82,42 @@ class TestSubclassWarningPop:
         _warn = record.pop(self.ParentWarning)
         assert _warn.category is self.ChildWarning
 
-    def test_pop_returns_first_for_unrelated_categories(self):
-        import warnings
-
+    def test_pop_returns_first_for_unrelated_categories(self) -> None:
         with pytest.warns(Warning) as record:
             warnings.warn("first", UserWarning)
             warnings.warn("second", RuntimeWarning)
             warnings.warn("third", DeprecationWarning)
 
-        _warn = record.pop()
-        assert str(_warn.message) == "first"
+        warn = record.pop()
+        assert warn.category is UserWarning
+        assert str(warn.message) == "first"
+        assert str(record.pop().message) == "second"
+        assert str(record.pop().message) == "third"
+
+    def test_pop_returns_first_for_repeated_category(self) -> None:
+        with pytest.warns(UserWarning) as record:
+            warnings.warn("first", UserWarning)
+            warnings.warn("second", UserWarning)
+
+        warn = record.pop()
+        assert warn.category is UserWarning
+        assert str(warn.message) == "first"
+        warn = record.pop()
+        assert warn.category is UserWarning
+        assert str(warn.message) == "second"
+
+    def test_pop_returns_first_match_for_mixed_categories(self) -> None:
+        with pytest.warns(Warning) as record:
+            self.raise_warnings_from_list(
+                [self.ChildWarning, RuntimeWarning, self.ParentWarning]
+            )
+
+        warn = record.pop()
+        assert warn.category is RuntimeWarning
+        warn = record.pop()
+        assert warn.category is self.ParentWarning
+        warn = record.pop()
+        assert warn.category is self.ChildWarning
 
 
 class TestWarningsRecorderChecker:
