@@ -523,6 +523,32 @@ class TestTerminal:
             color_mapping.format_for_fnmatch(["*{red}FOO{reset}*"])
         )
 
+    def test_report_teststatus_markup_in_summary_stats(
+        self, monkeypatch: MonkeyPatch, pytester: Pytester
+    ) -> None:
+        """Markup from pytest_report_teststatus is used for the summary count.
+
+        Issue #9961: a custom category was shown with its markup during the
+        run, but the final summary line always used the default color.
+        """
+        monkeypatch.setenv("PY_COLORS", "1")
+        pytester.makeconftest(
+            """
+            def pytest_report_teststatus(report):
+                if report.when == "call":
+                    return "snowflake", "S", ("SNOWFLAKE", {"cyan": True})
+            """
+        )
+        pytester.makepyfile(
+            """
+            def test_foobar():
+                pass
+            """
+        )
+        result = pytester.runpytest()
+        assert result.ret == 0
+        assert "\x1b[36m1 snowflake\x1b[0m" in result.stdout.str()
+
     def test_verbose_skip_reason(self, pytester: Pytester) -> None:
         pytester.makepyfile(
             """
