@@ -497,17 +497,18 @@ class ApproxScalar(Approx[ExpectedT]):
         nan_ok: bool,
     ) -> None:
         __tracebackhide__ = True
-        if rel is not None:
-            if not isinstance(rel, (int, float, Decimal)):
+        if not _is_bool(expected) and isinstance(expected, Complex | Decimal):
+            if rel is not None:
+                if not isinstance(rel, (int, float, Decimal)):
+                    raise TypeError(
+                        f"relative tolerance for a scalar value must be an int, float or Decimal, "
+                        f"got {type(rel).__name__}"
+                    )
+            if abs is not None and not isinstance(abs, (int, float, Decimal)):
                 raise TypeError(
-                    f"relative tolerance for a scalar value must be an int, float or Decimal, "
-                    f"got {type(rel).__name__}"
+                    f"absolute tolerance for a scalar value must be an int, float or Decimal, "
+                    f"got {type(abs).__name__}"
                 )
-        if abs is not None and not isinstance(abs, (int, float, Decimal)):
-            raise TypeError(
-                f"absolute tolerance for a scalar value must be an int, float or Decimal, "
-                f"got {type(abs).__name__}"
-            )
         super().__init__(expected, rel=rel, abs=abs, nan_ok=nan_ok)
 
     def __repr__(self) -> str:

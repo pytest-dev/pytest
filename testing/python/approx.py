@@ -1826,6 +1826,60 @@ class TestApproxDatetime:
             {"t": datetime(2024, 1, 1, 12, 0, 0)}, abs=timedelta(seconds=1)
         )
 
+    def test_datetime_in_mapping_with_non_numeric_values(self):
+        from datetime import datetime
+        from datetime import timedelta
+
+        expected = {
+            "name": "alice",
+            "active": True,
+            "deleted_at": None,
+            "created_at": datetime(2024, 1, 1, 12, 0, 0),
+        }
+        assert {
+            "name": "alice",
+            "active": True,
+            "deleted_at": None,
+            "created_at": datetime(2024, 1, 1, 12, 0, 0, 500_000),
+        } == approx(expected, abs=timedelta(seconds=1))
+        assert {
+            "name": "bob",
+            "active": True,
+            "deleted_at": None,
+            "created_at": datetime(2024, 1, 1, 12, 0, 0, 500_000),
+        } != approx(expected, abs=timedelta(seconds=1))
+        assert {
+            "name": "alice",
+            "active": False,
+            "deleted_at": None,
+            "created_at": datetime(2024, 1, 1, 12, 0, 0, 500_000),
+        } != approx(expected, abs=timedelta(seconds=1))
+        assert "alice" in repr(approx(expected, abs=timedelta(seconds=1)))
+
+    def test_timedelta_in_sequence_with_non_numeric_values(self):
+        from datetime import timedelta
+
+        expected = ["ok", None, False, timedelta(seconds=100)]
+        assert ["ok", None, False, timedelta(seconds=105)] == approx(
+            expected, abs=timedelta(seconds=10)
+        )
+        assert ["fail", None, False, timedelta(seconds=105)] != approx(
+            expected, abs=timedelta(seconds=10)
+        )
+        assert "ok" in repr(approx(expected, abs=timedelta(seconds=10)))
+
+    def test_datetime_mapping_still_rejects_numeric_value_with_timedelta_abs(self):
+        from datetime import datetime
+        from datetime import timedelta
+
+        expected = {"count": 10, "created_at": datetime(2024, 1, 1, 12, 0, 0)}
+        with pytest.raises(
+            TypeError, match=r"absolute tolerance for a scalar value must"
+        ):
+            _ = {"count": 10, "created_at": datetime(2024, 1, 1, 12, 0, 0)} == approx(
+                expected, abs=timedelta(seconds=1)
+            )
+
 
 class MyVec3:  # incomplete
     """sequence like"""
