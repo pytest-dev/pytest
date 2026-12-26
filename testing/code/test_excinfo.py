@@ -1476,6 +1476,20 @@ raise ValueError()
         x = str(MyRepr())
         assert x == "я"
 
+    @pytest.mark.parametrize("envvar", ["PY_COLORS", "FORCE_COLOR"])
+    def test_terminal_repr_str_no_ansi_markup(
+        self, monkeypatch: MonkeyPatch, envvar: str
+    ) -> None:
+        from _pytest._code.code import TerminalRepr
+
+        monkeypatch.setenv(envvar, "1")
+
+        class MyRepr(TerminalRepr):
+            def toterminal(self, tw: TerminalWriter) -> None:
+                tw.line("failure", bold=True, red=True)
+
+        assert str(MyRepr()) == "failure"
+
     def test_toterminal_long(self, importasmod, tw_mock):
         __tracebackhide__ = True
         mod = importasmod(

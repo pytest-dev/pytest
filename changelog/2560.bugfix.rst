@@ -1,0 +1,1 @@
+Fixed ANSI escape codes leaking into :option:`--junitxml` reports when :envvar:`PY_COLORS` or :envvar:`FORCE_COLOR` is set.
