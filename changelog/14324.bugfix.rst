@@ -1,0 +1,1 @@
+Fixed :class:`pytest.RaisesGroup` crashing with an unhandled exception when its ``check`` callable expects an ``ExceptionGroup`` and raises while probing a contained single exception for failure diagnostics.
