@@ -520,6 +520,86 @@ class TestPython:
         assert "bar!" not in node_xml
 
     @parametrize_families
+    @pytest.mark.parametrize("junit_log_passing_tests", [True, False])
+    @pytest.mark.parametrize("phase", ["setup", "call"])
+    def test_skip_single_system_out(
+        self,
+        pytester: Pytester,
+        run_and_parse: RunAndParse,
+        xunit_family: _JunitFamily,
+        junit_log_passing_tests: bool,
+        phase: str,
+    ) -> None:
+        # gh-15761: a skipped test used to emit two identical <system-out>
+        # elements when passing tests were logged.
+        if phase == "setup":
+            body = """
+            import pytest
+            def setup_function():
+                print("hello-stdout")
+                pytest.skip("foo")
+            def test_skip():
+                pass
+            """
+        else:
+            body = """
+            import pytest
+            def test_skip():
+                print("hello-stdout")
+                pytest.skip("foo")
+            """
+        pytester.makepyfile(body)
+        result, dom = run_and_parse(
+            "-o",
+            "junit_logging=system-out",
+            "-o",
+            f"junit_log_passing_tests={'true' if junit_log_passing_tests else 'false'}",
+            family=xunit_family,
+        )
+        node = dom.get_first_by_tag("testsuite")
+        node.assert_attr(skipped=1)
+        tnode = node.get_first_by_tag("testcase")
+        systemouts = tnode.find_by_tag("system-out")
+        assert len(systemouts) == 1
+        assert "hello-stdout" in systemouts[0].toxml()
+
+    @parametrize_families
+    @pytest.mark.parametrize("junit_log_passing_tests", [True, False])
+    def test_skip_teardown_single_system_out(
+        self,
+        pytester: Pytester,
+        xunit_family: _JunitFamily,
+        junit_log_passing_tests: bool,
+    ) -> None:
+        # gh-15761: same deduplication for a test skipped in its teardown
+        # phase. Parsed manually because the folded teardown report also
+        # affects testcase counting, which is a separate issue.
+        pytester.makepyfile(
+            """
+            import pytest
+            def test_skip():
+                pass
+            def teardown_function():
+                print("hello-stdout")
+                pytest.skip("foo")
+        """
+        )
+        xml_path = pytester.path.joinpath("junit.xml")
+        pytester.runpytest(
+            f"--junitxml={xml_path}",
+            "-o",
+            "junit_family=" + xunit_family,
+            "-o",
+            "junit_logging=system-out",
+            "-o",
+            f"junit_log_passing_tests={'true' if junit_log_passing_tests else 'false'}",
+        )
+        xmldoc = minidom.parse(str(xml_path))
+        systemouts = xmldoc.getElementsByTagName("system-out")
+        assert len(systemouts) == 1
+        assert "hello-stdout" in systemouts[0].toxml()
+
+    @parametrize_families
     def test_classname_instance(
         self, pytester: Pytester, run_and_parse: RunAndParse, xunit_family: _JunitFamily
     ) -> None:
