@@ -1,0 +1,3 @@
+Added the ``SHOW_WARNINGS`` doctest option flag (also configurable via :confval:`doctest_optionflags`), which writes warnings raised by an example into its output as ``Category: message`` while continuing to record them in the warnings summary.
+
+Doctests that redirect ``sys.stderr`` (for example, ``sys.stderr = sys.stdout``) now also receive formatted warning text on ``sys.stderr``, matching ``python -m doctest`` without duplicating warnings under ``-p no:warnings``.
