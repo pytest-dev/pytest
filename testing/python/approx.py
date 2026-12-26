@@ -1195,6 +1195,46 @@ class TestApprox:
         assert approx(expected, rel=5e-7, abs=0) == actual
         assert approx(expected, rel=5e-8, abs=0) != actual
 
+    def test_numpy_scalar_precision(self) -> None:
+        np = pytest.importorskip("numpy")
+
+        # NumPy 2 rounds 1.0004 to 1.0 when comparing it with a float16.
+        actual = np.array([1.0], dtype=np.float16)
+        assert actual != approx(1.0004)
+        assert approx(1.0004) != actual[0]
+        assert actual == approx(1.0006, abs=0.0007)
+        assert np.float32(1) != approx(1.00000005, abs=1e-10)
+        assert np.complex64(1j) != approx(1.00000005j, abs=1e-10)
+
+    def test_numpy_expected_scalar_precision(self) -> None:
+        np = pytest.importorskip("numpy")
+
+        expected = np.float16(1)
+        comparison = approx(expected)
+        assert comparison.expected is expected
+        assert 1.0004 != comparison
+        # The difference is exact, but rounding the tolerance to float16
+        # would put both comparisons on the boundary.
+        delta = 2**-10
+        assert 1 + delta == approx(expected, rel=delta)
+        assert 1 + delta != approx(expected, rel=delta - 1e-9)
+
+    def test_numpy_scalar_precision_in_diffs(self) -> None:
+        np = pytest.importorskip("numpy")
+
+        value = np.float16(1)
+        target = 1 + 2**-12
+        for actual, expected in [
+            ([value], [target]),
+            ({"x": target}, {"x": value}),
+            ({"x": value}, {"x": target}),
+            (np.array([value]), np.array([target])),
+        ]:
+            assert actual != approx(expected)
+            explanation = approx(expected)._repr_compare(actual)
+            assert explanation[0] == "comparison failed. Mismatched elements: 1 / 1:"
+            assert explanation[1] == "Max absolute difference: 0.000244140625"
+
     def test_numpy_scalar_with_array(self):
         np = pytest.importorskip("numpy")
 

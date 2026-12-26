@@ -152,7 +152,9 @@ class Approx(abc.ABC, Generic[ExpectedT]):
             return ApproxDecimal(x, rel=self.rel, abs=self.abs, nan_ok=self.nan_ok)
         if isinstance(x, (datetime, timedelta)):
             return ApproxTimedelta(x, rel=self.rel, abs=self.abs, nan_ok=self.nan_ok)
-        return ApproxScalar(x, rel=self.rel, abs=self.abs, nan_ok=self.nan_ok)
+        return ApproxScalar(
+            _promote_numpy_scalar(x), rel=self.rel, abs=self.abs, nan_ok=self.nan_ok
+        )
 
     def _yield_comparisons(self, actual: object):
         """Yield all the pairs of numbers to be compared.
@@ -219,7 +221,9 @@ class ApproxNumpy(Approx[ndarray]):
         different_ids = []
         for index in itertools.product(*(range(i) for i in np_array_shape)):
             approx_value = get_value_from_nested_list(approx_side_as_seq, index)
-            other_value = get_value_from_nested_list(other_side_as_array, index)
+            other_value = _promote_numpy_scalar(
+                get_value_from_nested_list(other_side_as_array, index)
+            )
             if approx_value != other_value:
                 abs_diff = abs(approx_value.expected - other_value)
                 max_abs_diff = _max_diff(max_abs_diff, abs_diff)
@@ -331,7 +335,7 @@ class ApproxMapping(Approx[Mapping[Any, Any]]):
         rel_diff_is_infinite = False
         different_ids = []
         for approx_key, approx_value in approx_side_as_map.items():
-            other_value = other_side[approx_key]
+            other_value: float = _promote_numpy_scalar(other_side[approx_key])
             if approx_value != other_value:
                 if approx_value.expected is not None and other_value is not None:
                     try:
@@ -430,6 +434,7 @@ class ApproxSequenceLike(Approx[Sequence[Any]]):
         for i, (approx_value, other_value) in enumerate(
             zip(approx_side_as_map, other_side, strict=True)
         ):
+            other_value = _promote_numpy_scalar(other_value)
             if approx_value != other_value:
                 try:
                     abs_diff = abs(approx_value.expected - other_value)
@@ -561,21 +566,25 @@ class ApproxScalar(Approx[ExpectedT]):
             # numpy<1.13.  See #3748.
             return all(self.__eq__(a) for a in asarray.flat)
 
+        # NumPy 2 can round the Python operand even in the exact equality check.
+        actual = _promote_numpy_scalar(actual)
+        expected = _promote_numpy_scalar(self.expected)
+
         # Short-circuit exact equality; mixed bool/number is unequal
-        if _is_bool(self.expected):
+        if _is_bool(expected):
             if not _is_bool(actual):
                 return False
-        elif _is_bool(actual) and isinstance(self.expected, Complex | Decimal):
+        elif _is_bool(actual) and isinstance(expected, Complex | Decimal):
             return False
-        if actual == self.expected:
+        if actual == expected:
             return True
 
         # If either type is non-numeric, fall back to strict equality.
         # NB: we need Complex, rather than just Number, to ensure that __abs__,
         # __sub__, and __float__ are defined. Also, consider bool to be
         # non-numeric, even though it has the required arithmetic.
-        if _is_bool(self.expected) or not (
-            isinstance(self.expected, Complex | Decimal)
+        if _is_bool(expected) or not (
+            isinstance(expected, Complex | Decimal)
             and isinstance(actual, Complex | Decimal)
         ):
             return False
@@ -583,7 +592,7 @@ class ApproxScalar(Approx[ExpectedT]):
         # Allow the user to control whether NaNs are considered equal to each
         # other or not.  The abs() calls are for compatibility with complex
         # numbers.
-        if _is_nan(abs(self.expected)):
+        if _is_nan(abs(expected)):
             return self.nan_ok and _is_nan(abs(actual))
 
         # Infinity shouldn't be approximately equal to anything but itself, but
@@ -592,11 +601,11 @@ class ApproxScalar(Approx[ExpectedT]):
         # case would have been short circuited above, so here we can just
         # return false if the expected value is infinite.  The abs() call is
         # for compatibility with complex numbers.
-        if _is_inf(abs(self.expected)):
+        if _is_inf(abs(expected)):
             return False
 
         # Return true if the two numbers are within the tolerance.
-        result: bool = abs(self.expected - actual) <= self.tolerance
+        result: bool = abs(expected - actual) <= self.tolerance
         return result
 
     __hash__ = None
@@ -635,9 +644,8 @@ class ApproxScalar(Approx[ExpectedT]):
         rel = self.rel if self.rel is not None else self.DEFAULT_RELATIVE_TOLERANCE
         # Only reached for numeric expected values: __eq__ returns early
         # for anything else, so no relative tolerance is computed for it.
-        # The typing here is not exact...
-        abs_expected: ExpectedT = abs(self.expected)  # type: ignore[arg-type]
-        relative_tolerance: float | Decimal = rel * abs_expected  # type: ignore[operator]
+        abs_expected = abs(_promote_numpy_scalar(self.expected))
+        relative_tolerance: float | Decimal = rel * abs_expected
 
         if _is_nan(relative_tolerance):
             raise ValueError("relative tolerance can't be NaN.")
@@ -1108,6 +1116,14 @@ def _as_numpy_array(obj: object) -> ndarray | None:
         elif hasattr(obj, "__array__") or hasattr(obj, "__array_interface__"):
             return np.asarray(obj)
     return None
+
+
+def _promote_numpy_scalar(value: Any) -> Any:
+    """Keep a Python operand from being rounded to the NumPy operand's precision."""
+    np: Any = sys.modules.get("numpy")
+    if np is not None and type(value) in (np.float16, np.float32, np.complex64):
+        return value.item()
+    return value
 
 
 def _unbox_numpy_scalar(value: Any) -> Any:
