@@ -1577,6 +1577,18 @@ class TestApproxDatetime:
         td2 = timedelta(seconds=102)
         assert td1 != approx(td2, rel=0.01)
 
+    def test_timedelta_rel_rounds_down(self):
+        from datetime import timedelta
+
+        assert timedelta(microseconds=601) != approx(
+            timedelta(microseconds=600), rel=0.001
+        )
+
+    def test_timedelta_rel_boundary(self):
+        from datetime import timedelta
+
+        assert timedelta(microseconds=13) == approx(timedelta(microseconds=10), rel=0.3)
+
     def test_requires_tolerance(self):
         from datetime import datetime
 
