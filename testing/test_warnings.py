@@ -55,6 +55,31 @@ def test_normal_flow(pytester: Pytester, pyfile_with_warnings) -> None:
     )
 
 
+def test_custom_showwarning_is_called(pytester: Pytester, monkeypatch) -> None:
+    """Warnings are replayed to an application-provided showwarning handler (#15687)."""
+    pytester.makepyfile(
+        sitecustomize="""
+            import warnings
+
+            def showwarning(message, category, filename, lineno, file=None, line=None):
+                with open("showwarning.log", "a") as f:
+                    f.write(str(message))
+
+            warnings.showwarning = showwarning
+        """,
+        test_custom_showwarning="""
+            import warnings
+
+            def test_warning():
+                warnings.warn("custom warning")
+        """,
+    )
+    monkeypatch.setenv("PYTHONPATH", str(pytester.path))
+    result = pytester.runpytest_subprocess("test_custom_showwarning.py")
+    result.assert_outcomes(passed=1)
+    assert (pytester.path / "showwarning.log").read_text() == "custom warning"
+
+
 @pytest.mark.filterwarnings("always::UserWarning")
 def test_setup_teardown_warnings(pytester: Pytester) -> None:
     pytester.makepyfile(

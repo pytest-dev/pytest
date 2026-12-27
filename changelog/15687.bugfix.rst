@@ -1,0 +1,1 @@
+Warnings emitted while pytest's warnings plugin is active are now replayed to a custom ``warnings.showwarning`` handler.

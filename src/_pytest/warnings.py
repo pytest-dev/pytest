@@ -59,6 +59,20 @@ def catch_warnings_for_item(
                         )
                     )
 
+    if record and warnings.showwarning is not warnings._showwarning_orig:
+        # ``catch_warnings(record=True)`` replaces ``showwarning`` while the
+        # context is active. Replay warnings to a custom handler after the
+        # context restores it, so applications can keep observing warnings.
+        for warning_message in log or ():
+            warnings.showwarning(
+                warning_message.message,
+                warning_message.category,
+                warning_message.filename,
+                warning_message.lineno,
+                warning_message.file,
+                warning_message.line,
+            )
+
 
 def warning_record_to_str(warning_message: warnings.WarningMessage) -> str:
     """Convert a warnings.WarningMessage to a string."""
