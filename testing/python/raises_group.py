@@ -473,6 +473,20 @@ def test_check_not_called_with_subexception_issue_14324() -> None:
     assert seen == [exc]
 
 
+def test_check_failure_with_multiple_expected_exceptions_has_no_hint() -> None:
+    def always_false(e: BaseException) -> bool:
+        return False
+
+    check_repr = repr_callable(always_false)
+    with (
+        fails_raises_group(
+            f"check {check_repr} did not return True on the ExceptionGroup"
+        ),
+        RaisesGroup(ValueError, TypeError, check=always_false),
+    ):
+        raise ExceptionGroup("", (ValueError(), TypeError()))
+
+
 def test_unwrapped_match_check() -> None:
     def my_check(e: object) -> bool:  # pragma: no cover
         return True
