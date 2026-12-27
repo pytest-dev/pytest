@@ -478,6 +478,9 @@ class TestPDB:
         child.expect("test_1")
         child.send("capsys.readouterr()\n")
         child.expect("hello1")
+        # Wait for the next prompt: an EOF sent while pdb is still busy can
+        # get lost, leaving the child waiting for input.
+        child.expect("Pdb")
         child.sendeof()
         child.read()
         self.flush(child)
@@ -777,7 +780,6 @@ class TestPDB:
         before = child.before.decode("utf8")
         assert ">>> PDB continue " not in before
 
-        child.sendline("c")
         child.expect("=== SET_TRACE_4 ===")
         before = child.before.decode("utf8")
         assert "\r\nLEAVING RECURSIVE DEBUGGER\r\n" in before

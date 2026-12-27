@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 import logging
+import threading
 
 from _pytest.logging import caplog_records_key
+from _pytest.logging import catching_logs
 from _pytest.pytester import Pytester
 import pytest
 
@@ -472,6 +474,47 @@ def test_can_capture_non_propagating_logger(pytester: Pytester) -> None:
     result.assert_outcomes(passed=1)
 
 
+def test_concurrent_logger_registration_during_capture() -> None:
+    mutation_completed = threading.Event()
+    worker: threading.Thread | None = None
+
+    # catching_logs() reads Logger.propagate after obtaining each logger from
+    # loggerDict.values(). Register a logger from that property so the next
+    # step of the live dict iterator fails. Once the values are snapshotted,
+    # the concurrent registration is harmless.
+    class TriggerLogger(logging.Logger):
+        @property
+        def propagate(self) -> bool:
+            nonlocal worker
+
+            def register_logger() -> None:
+                logging.getLogger(f"{__name__}.concurrent")
+                mutation_completed.set()
+
+            worker = threading.Thread(target=register_logger)
+            worker.start()
+            assert mutation_completed.wait(timeout=1)
+            return True
+
+        @propagate.setter
+        def propagate(self, value: bool) -> None:
+            pass
+
+    manager = logging.root.manager
+    trigger_name = f"{__name__}.trigger"
+    manager.loggerDict[trigger_name] = TriggerLogger(trigger_name)
+    try:
+        with catching_logs(logging.NullHandler()):
+            pass
+    finally:
+        if worker is not None:
+            worker.join(timeout=1)
+        manager.loggerDict.pop(trigger_name, None)
+        manager.loggerDict.pop(f"{__name__}.concurrent", None)
+
+    assert mutation_completed.is_set()
+
+
 def test_captures_despite_exception(pytester: Pytester) -> None:
     pytester.makepyfile(
         """
@@ -500,6 +543,46 @@ def test_captures_despite_exception(pytester: Pytester) -> None:
     result.stdout.fnmatch_lines(["*ERROR message will be shown*"])
     result.stdout.no_fnmatch_line("*DEBUG message won't be shown*")
     assert result.ret == 1
+
+
+def test_caplog_survives_earlier_hookwrapper_raising_in_teardown(
+    pytester: Pytester,
+) -> None:
+    """#9236: pluggy < 1.6 skipped the remaining teardowns once an old-style
+    hookwrapper raised in its own, leaving the logging plugin's wrapper
+    suspended. Finalising it later detached the handler ``caplog`` of the
+    next test was recording through."""
+    pytester.makeconftest(
+        """
+        import pytest
+
+        @pytest.hookimpl(hookwrapper=True)
+        def pytest_runtest_call(item):
+            outcome = yield
+            outcome.get_result()
+        """
+    )
+    pytester.makepyfile(
+        """
+        import gc
+        import logging
+
+        def test_fails():
+            assert False
+
+        def test_caplog(caplog):
+            gc.collect()
+            logging.getLogger().error("TEST")
+            assert caplog.messages == ["TEST"]
+        """
+    )
+    # In-process, the HookRecorder keeps the failing call's CallInfo, whose
+    # traceback keeps the suspended wrapper reachable: it is never finalised
+    # and the test would pass on the affected pluggy versions too.
+    result = pytester.runpytest_subprocess(
+        "-W", "ignore::pluggy.PluggyTeardownRaisedWarning"
+    )
+    result.assert_outcomes(passed=1, failed=1)
 
 
 def test_log_report_captures_according_to_config_option_upon_failure(
