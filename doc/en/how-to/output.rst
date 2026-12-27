@@ -48,6 +48,7 @@ Examples for modifying printing verbosity:
 
     pytest --quiet          # quiet - less verbose - mode
     pytest -q               # quiet - less verbose - mode (shortcut)
+    pytest -qq              # very quiet - no progress output, only failures are reported
     pytest -v               # increase verbosity, display individual test names
     pytest -vv              # more verbose, display more details from the test output
     pytest -vvv             # not a standard , but may be used for even more detail in certain setups

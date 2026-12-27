@@ -22,6 +22,7 @@ import sys
 import tokenize
 import types
 from typing import IO
+from typing import Literal
 from typing import TYPE_CHECKING
 
 
@@ -428,6 +429,24 @@ def rewrite_asserts(
     AssertionRewriter(module_path, config, source).run(mod)
 
 
+def _warn_about_tuple(lineno: int) -> None:
+    """Warn that the assert at *lineno* of the calling module is always true.
+
+    Called from the rewritten module's preamble, so the warning also fires when the
+    module is loaded from cached bytecode.
+    """
+    import warnings
+
+    from _pytest.warning_types import PytestAssertRewriteWarning
+
+    warnings.warn_explicit(
+        "assertion is always true, perhaps remove parentheses?",
+        PytestAssertRewriteWarning,
+        sys._getframe(1).f_code.co_filename,
+        lineno,
+    )
+
+
 def _saferepr(obj: object) -> str:
     r"""Get a safe repr of an object for assertion error messages.
 
@@ -494,8 +513,8 @@ def _should_repr_global_name(obj: object) -> bool:
         return True
 
 
-def _format_boolop(explanations: Iterable[str], is_or: bool) -> str:
-    explanation = "(" + ((is_or and " or ") or " and ").join(explanations) + ")"
+def _format_boolop(explanations: Iterable[str], op: BoolOpSymbol) -> str:
+    explanation = "(" + f" {op} ".join(explanations) + ")"
     return explanation.replace("%", "%%")
 
 
@@ -515,6 +534,25 @@ def _call_reprcompare(
     if util._reprcompare is not None:
         custom = util._reprcompare(ops[i], each_obj[i], each_obj[i + 1])
         if custom is not None:
+            # Preserve operand explanations, but not the original summary.
+            explanation_lines = []
+            depth = 0
+            for line in util._split_explanation(expl)[1:]:
+                if line.startswith("{"):
+                    depth += 1
+                    explanation_lines.append(line)
+                else:
+                    # Remaining structural lines close explanation blocks.
+                    depth -= 1
+                    # An outer closing line can contain comparison text
+                    # already represented by the custom summary.
+                    explanation_lines.append(line if depth else "}")
+
+            if explanation_lines:
+                summary, separator, details = custom.partition("\n")
+                custom = (
+                    summary + "\n" + "\n".join(explanation_lines) + separator + details
+                )
             return custom
     return expl
 
@@ -557,6 +595,12 @@ BINOP_MAP = {
     ast.NotIn: "not in",
     ast.MatMult: "@",
 }
+
+BoolOpSymbol = Literal["and", "or", "??"]
+BOOLOP_MAP: dict[type[ast.boolop], BoolOpSymbol] = {ast.And: "and", ast.Or: "or"}
+# ``??`` (PEP 824) is ast.Coalesce, Python 3.16+.
+if hasattr(ast, "Coalesce"):
+    BOOLOP_MAP[ast.Coalesce] = "??"
 
 
 def traverse_node(node: ast.AST) -> Iterator[ast.AST]:
@@ -730,7 +774,8 @@ class AssertionRewriter(ast.NodeVisitor):
             lineno = item.decorator_list[0].lineno
         else:
             lineno = item.lineno
-        # Now actually insert the special imports.
+        # Build the special imports; they are inserted with the rest of the
+        # preamble once the asserts are rewritten.
         aliases = [
             ast.alias("builtins", "@py_builtins", lineno=lineno, col_offset=0),
             ast.alias(
@@ -740,10 +785,9 @@ class AssertionRewriter(ast.NodeVisitor):
                 col_offset=0,
             ),
         ]
-        imports = [
+        self._preamble: list[ast.stmt] = [
             ast.Import([alias], lineno=lineno, col_offset=0) for alias in aliases
         ]
-        mod.body[pos:pos] = imports
 
         # Collect asserts.
         # Skip rewriting asserts in class bodies since class namespaces (such as
@@ -775,6 +819,8 @@ class AssertionRewriter(ast.NodeVisitor):
                     and not isinstance(field, ast.expr)
                 ):
                     nodes.append((field, in_class))
+
+        mod.body[pos:pos] = self._preamble
 
     @staticmethod
     def is_rewrite_disabled(docstring: str) -> bool:
@@ -867,21 +913,13 @@ class AssertionRewriter(ast.NodeVisitor):
         raises an assertion error with a detailed explanation in case
         the expression is false.
         """
-        if isinstance(assert_.test, ast.Tuple) and len(assert_.test.elts) >= 1:
-            import warnings
-
-            from _pytest.warning_types import PytestAssertRewriteWarning
-
-            # TODO: This assert should not be needed.
-            assert self.module_path is not None
-            warnings.warn_explicit(
-                PytestAssertRewriteWarning(
-                    "assertion is always true, perhaps remove parentheses?"
-                ),
-                category=None,
-                filename=self.module_path,
-                lineno=assert_.lineno,
-            )
+        if isinstance(assert_.test, ast.Tuple) and assert_.test.elts:
+            # Warn on import, even when loading cached bytecode.
+            call = self.helper("_warn_about_tuple", ast.Constant(assert_.lineno))
+            warning = ast.Expr(call)
+            for part in traverse_node(warning):
+                ast.copy_location(part, self._preamble[0])
+            self._preamble.append(warning)
 
         self.statements: list[ast.stmt] = []
         self.variables: list[str] = []
@@ -1028,7 +1066,7 @@ class AssertionRewriter(ast.NodeVisitor):
         res_var = self.variable()
         expl_list = self.assign(ast.List([], ast.Load()))
         app = ast.Attribute(expl_list, "append", ast.Load())
-        is_or = int(isinstance(boolop.op, ast.Or))
+        bool_op = BOOLOP_MAP[type(boolop.op)]
         body = save = self.statements
         fail_save = self.expl_stmts
         levels = len(boolop.values) - 1
@@ -1070,14 +1108,17 @@ class AssertionRewriter(ast.NodeVisitor):
                 # snapshotted when a later walrus would corrupt them;
                 # calls/compares return @py_assert vars from assign()).
                 cond: ast.expr = res
-                if is_or:
+                if bool_op == "??":
+                    # ``??`` evaluates the next operand only if this one is None.
+                    cond = ast.Compare(res, [ast.Is()], [ast.Constant(None)])
+                elif bool_op == "or":
                     cond = ast.UnaryOp(ast.Not(), cond)
                 inner: list[ast.stmt] = []
                 self.statements.append(ast.If(cond, inner, []))
                 self.statements = body = inner
         self.statements = save
         self.expl_stmts = fail_save
-        expl_template = self.helper("_format_boolop", expl_list, ast.Constant(is_or))
+        expl_template = self.helper("_format_boolop", expl_list, ast.Constant(bool_op))
         expl = self.pop_format_context(expl_template)
         return ast.Name(res_var, ast.Load()), self.explanation_param(expl)
 

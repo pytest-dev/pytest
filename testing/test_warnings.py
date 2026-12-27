@@ -1174,6 +1174,23 @@ class TestMaxWarnings:
         result = pytester.runpytest()
         assert result.ret == ExitCode.MAX_WARNINGS_ERROR
 
+    @pytest.mark.parametrize(
+        "file, value", [("ini", "abc"), ("toml", '"abc"')], ids=["ini", "toml"]
+    )
+    def test_max_warnings_invalid(
+        self, pytester: Pytester, file: str, value: str
+    ) -> None:
+        """An invalid max_warnings is a usage error, not a ValueError after the run."""
+        make = pytester.makeini if file == "ini" else pytester.maketoml
+        make(f"[pytest]\nmax_warnings = {value}\n")
+        pytester.makepyfile(self.PYFILE)
+        result = pytester.runpytest()
+        assert result.ret == ExitCode.USAGE_ERROR
+        result.stderr.fnmatch_lines(
+            ["*config option 'max_warnings' expects an int, got 'abc'"]
+        )
+        result.stdout.no_fnmatch_line("*ValueError*")
+
     @pytest.mark.filterwarnings("default::UserWarning")
     def test_max_warnings_with_test_failure(self, pytester: Pytester) -> None:
         """When tests fail AND warnings exceed max, TESTS_FAILED takes priority."""
