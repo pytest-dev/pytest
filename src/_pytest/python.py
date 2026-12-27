@@ -829,7 +829,7 @@ class Class(PyCollector):
         ``own_markers`` holds the MRO-inherited markers as one contiguous run
         in base-first order (the order :func:`get_unpacked_marks` produced them
         in), possibly surrounded by markers added dynamically via
-        :meth:`~_pytest.nodes.Node.add_marker`. Yield ``own_markers`` as stored
+        :meth:`~pytest.Node.add_marker`. Yield ``own_markers`` as stored
         -- so dynamic markers keep their ``append`` position, just like on a
         plain node -- but with that run replaced by its closest-first
         (child before parent) counterpart.
@@ -1777,7 +1777,7 @@ class Function(PyobjMixin, nodes.Item):
         If given, the object which will be called when the Function is invoked,
         otherwise the callobj will be obtained from ``parent`` using ``originalname``.
     :param keywords:
-        Extra entries for :attr:`~_pytest.nodes.Node.keywords`, taking
+        Extra entries for :attr:`~pytest.Node.keywords`, taking
         precedence over the function's attributes and markers.
     :param session:
         The pytest Session object.

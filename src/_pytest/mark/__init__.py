@@ -170,10 +170,10 @@ class KeywordMatcher:
     The names are collected in :meth:`from_item` from the item and its
     parents: their node names, the nearest filesystem collector's path,
     the names of the markers in scope, the attributes assigned to the
-    test function, and the :attr:`~_pytest.nodes.Node.extra_keyword_matches` sets.
+    test function, and the :attr:`~pytest.Node.extra_keyword_matches` sets.
 
     Note that these names are collected independently of
-    :attr:`Node.keywords <_pytest.nodes.Node.keywords>`; writing into that
+    :attr:`Node.keywords <pytest.Node.keywords>`; writing into that
     mapping does not affect ``-k``.
     """
 

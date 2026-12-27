@@ -308,7 +308,7 @@ For example:
 
 Will create and attach a :class:`Mark <pytest.Mark>` object to the collected
 :class:`Item <pytest.Item>`, which can then be accessed by fixtures or hooks with
-:meth:`Node.iter_markers <_pytest.nodes.Node.iter_markers>`. The ``mark`` object will have the following attributes:
+:meth:`Node.iter_markers <pytest.Node.iter_markers>`. The ``mark`` object will have the following attributes:
 
 .. code-block:: python
 
@@ -323,7 +323,7 @@ Example for using multiple custom markers:
     @pytest.mark.slow
     def test_function(): ...
 
-When :meth:`Node.iter_markers <_pytest.nodes.Node.iter_markers>` or :meth:`Node.iter_markers_with_node <_pytest.nodes.Node.iter_markers_with_node>` is used with multiple markers, the marker closest to the function will be iterated over first. The above example will result in ``@pytest.mark.slow`` followed by ``@pytest.mark.timeout(...)``.
+When :meth:`Node.iter_markers <pytest.Node.iter_markers>` or :meth:`Node.iter_markers_with_node <pytest.Node.iter_markers_with_node>` is used with multiple markers, the marker closest to the function will be iterated over first. The above example will result in ``@pytest.mark.slow`` followed by ``@pytest.mark.timeout(...)``.
 
 .. _`fixtures-api`:
 
@@ -870,7 +870,7 @@ make up the collection tree.
 Node
 ~~~~
 
-.. autoclass:: _pytest.nodes.Node()
+.. autoclass:: pytest.Node()
     :members:
     :show-inheritance:
 
@@ -2926,7 +2926,7 @@ Test Selection
     * the names of the markers applied to it or to any of its parents, as bare names:
       unlike :option:`-m`, ``-k`` matches them as substrings and cannot match their arguments;
     * attributes assigned directly to the test function, as in the legacy ``test_func.slow = True`` style;
-    * any names added to the :attr:`~_pytest.nodes.Node.extra_keyword_matches` set of it or of a parent.
+    * any names added to the :attr:`~pytest.Node.extra_keyword_matches` set of it or of a parent.
 
     See :ref:`keyword expressions` for more information and examples.
 

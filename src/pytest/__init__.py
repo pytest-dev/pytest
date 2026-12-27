@@ -48,6 +48,7 @@ from _pytest.nodes import Collector
 from _pytest.nodes import Directory
 from _pytest.nodes import File
 from _pytest.nodes import Item
+from _pytest.nodes import Node
 from _pytest.outcomes import exit
 from _pytest.outcomes import fail
 from _pytest.outcomes import importorskip
@@ -131,6 +132,7 @@ __all__ = [
     "Metafunc",
     "Module",
     "MonkeyPatch",
+    "Node",
     "OptionGroup",
     "Package",
     "ParameterSet",

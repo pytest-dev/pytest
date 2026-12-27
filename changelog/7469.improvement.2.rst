@@ -1,0 +1,1 @@
+Exposed :class:`pytest.Node`, the base class of all collection tree nodes and the type returned by ``item.parent``, :meth:`~pytest.Node.iter_parents` and :meth:`~pytest.Node.listchain`, for use in type annotations.

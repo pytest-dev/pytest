@@ -462,7 +462,7 @@ Instead, a separate collector node should be used, which collects the item. See
 
 .. _uncooperative-constructors-deprecated:
 
-Constructors of custom :class:`~_pytest.nodes.Node` subclasses should take ``**kwargs``
+Constructors of custom :class:`~pytest.Node` subclasses should take ``**kwargs``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. deprecated:: 7.0
@@ -549,7 +549,7 @@ pass ``exc_type=ImportError`` explicitly.
 .. versionremoved:: 9.1
 
 In order to support the transition from ``py.path.local`` to :mod:`pathlib`,
-the ``fspath`` argument to :class:`~_pytest.nodes.Node` constructors like
+the ``fspath`` argument to :class:`~pytest.Node` constructors like
 :func:`pytest.Function.from_parent()` and :func:`pytest.Class.from_parent()`
 is now deprecated.
 
@@ -565,7 +565,7 @@ constructors <uncooperative-constructors-deprecated>` to avoid hardcoding
 arguments they only pass on to the superclass.
 
 .. note::
-    The name of the :class:`~_pytest.nodes.Node` arguments and attributes (the
+    The name of the :class:`~pytest.Node` arguments and attributes (the
     new attribute being ``path``) is **the opposite** of the situation for
     hooks, :ref:`outlined below <legacy-path-hooks-deprecated>` (the old
     argument being ``path``).
@@ -690,7 +690,7 @@ In order to support the transition from ``py.path.local`` to :mod:`pathlib`, the
 The accompanying ``py.path.local`` based paths have been deprecated: plugins which manually invoke those hooks should only pass the new ``pathlib.Path`` arguments, and users should change their hook implementations to use the new ``pathlib.Path`` arguments.
 
 .. note::
-    The name of the :class:`~_pytest.nodes.Node` arguments and attributes,
+    The name of the :class:`~pytest.Node` arguments and attributes,
     :ref:`outlined above <node-ctor-fspath-deprecation>` (the new attribute
     being ``path``) is **the opposite** of the situation for hooks (the old
     argument being ``path``).
@@ -973,7 +973,7 @@ i.e. contains an ``__init__.py`` file.
 Sub-directories are collected as sub-collector nodes, thus creating a collection tree which mirrors the filesystem hierarchy.
 
 :attr:`session.name <pytest.Session.name>` is now ``""``; previously it was the rootdir directory name.
-This matches :attr:`session.nodeid <_pytest.nodes.Node.nodeid>` which has always been `""`.
+This matches :attr:`session.nodeid <pytest.Node.nodeid>` which has always been `""`.
 
 Added a new :class:`pytest.Dir` concrete collection node, a subclass of :class:`pytest.Directory`.
 This node represents a filesystem directory, which is not a :class:`pytest.Package`,
@@ -1674,7 +1674,7 @@ This has been documented as deprecated for years, but only now we are actually e
 
 .. versionremoved:: 4.0
 
-As part of a large :ref:`marker-revamp`, ``_pytest.nodes.Node.get_marker`` is removed. See
+As part of a large :ref:`marker-revamp`, ``pytest.Node.get_marker`` is removed. See
 :ref:`the documentation <update marker code>` on tips on how to update your code.
 
 

@@ -152,7 +152,7 @@ in a structure that depends on the :option:`--basetemp` option:
     It can be overridden by the :envvar:`PYTEST_DEBUG_TEMPROOT` environment variable.
   - ``{user}`` is the user name running the tests,
   - ``{num}`` is a number that is incremented with each test suite run
-  - ``{testname}`` is a sanitized version of :py:attr:`the name of the current test <_pytest.nodes.Node.name>`.
+  - ``{testname}`` is a sanitized version of :py:attr:`the name of the current test <pytest.Node.name>`.
 
   The auto-incrementing ``{num}`` placeholder provides a basic retention feature
   and avoids that existing results of previous test runs are blindly removed.

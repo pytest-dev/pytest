@@ -681,7 +681,7 @@ class FixtureRequest(abc.ABC):
 
     @property
     def keywords(self) -> MutableMapping[str, Any]:
-        """The :attr:`~_pytest.nodes.Node.keywords` of the underlying node."""
+        """The :attr:`~pytest.Node.keywords` of the underlying node."""
         node: nodes.Node = self.node
         return node.keywords
 
