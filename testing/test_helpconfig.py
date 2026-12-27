@@ -143,6 +143,20 @@ def test_empty_help_param(pytester: Pytester) -> None:
     result.stdout.fnmatch_lines(lines, consecutive=True)
 
 
+def test_help_color_envvars(pytester: Pytester) -> None:
+    """Color-related env vars (PY_COLORS, NO_COLOR, FORCE_COLOR) appear in --help."""
+    result = pytester.runpytest("--help")
+    assert result.ret == ExitCode.OK
+    result.stdout.fnmatch_lines(
+        [
+            "Environment variables:",
+            "*PY_COLORS*",
+            "*NO_COLOR*",
+            "*FORCE_COLOR*",
+        ]
+    )
+
+
 def test_parse_known_args_doesnt_quit_on_help(pytester: Pytester) -> None:
     """`parse_known_args` shouldn't exit on `--help`, unlike `parse`."""
     config = pytester.parseconfig()
