@@ -1,0 +1,1 @@
+Fix ``LineMatcher`` regular-expression helpers accepting a pattern as an exact line match without applying the regular expression.
