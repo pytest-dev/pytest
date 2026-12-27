@@ -17,6 +17,7 @@ from typing import Any
 
 from _pytest import outcomes
 from _pytest._code import ExceptionInfo
+from _pytest._io.saferepr import saferepr
 from _pytest.capture import CaptureManager
 from _pytest.config import Config
 from _pytest.config import ConftestImportFailure
@@ -409,7 +410,7 @@ class _GroupMember:
     def describe(self) -> str:
         return (
             f"exception group: starting at member {self.index} of {self.total}, "
-            f"{type(self.member).__name__}: {self.member}"
+            f"{saferepr(self.member)}"
         )
 
 

@@ -288,7 +288,7 @@ class TestPDB:
         path = pytester.makepyfile(self.EXCEPTION_GROUP_FROM_CAUSE)
         child = pytester.spawn_pytest(f"--pdb {path}")
         child.expect_exact(
-            "exception group: starting at member 2 of 3, ValueError: first"
+            "exception group: starting at member 2 of 3, ValueError('first')"
         )
         child.expect("Pdb")
         child.sendline("p local_value")
@@ -296,6 +296,71 @@ class TestPDB:
         child.sendline("continue")
         child.expect_exact("1 failed")
         self.flush(child)
+
+    def test_pdb_exception_group_member_broken_str(self, pytester: Pytester) -> None:
+        path = pytester.makepyfile(
+            """
+            import sys
+            if sys.version_info < (3, 11):
+                from exceptiongroup import ExceptionGroup
+
+            class BrokenStrError(Exception):
+                def __str__(self):
+                    raise RuntimeError("broken exception str")
+
+            def failing_call():
+                raise BrokenStrError("member failure")
+
+            def test_func():
+                try:
+                    failing_call()
+                except BrokenStrError as exc:
+                    raise ExceptionGroup("failures", [exc]) from None
+            """
+        )
+        # Closed stdin exits the debugger normally, rather than hanging on a
+        # prompt or raising an internal error while describing the member.
+        result = pytester.runpytest_subprocess("--pdb", path)
+        assert result.ret == pytest.ExitCode.INTERRUPTED
+        result.stdout.fnmatch_lines(
+            [
+                "*exception group: starting at member 1 of 1, BrokenStrError('member failure')*",
+                "*Quitting debugger*",
+            ]
+        )
+        assert "INTERNALERROR" not in result.stdout.str()
+
+    def test_pdb_exception_group_member_multiline_repr(
+        self, pytester: Pytester
+    ) -> None:
+        path = pytester.makepyfile(
+            """
+            import sys
+            if sys.version_info < (3, 11):
+                from exceptiongroup import ExceptionGroup
+
+            def failing_call():
+                raise AssertionError("first line\\nsecond line")
+
+            def test_func():
+                try:
+                    failing_call()
+                except AssertionError as exc:
+                    raise ExceptionGroup("failures", [exc]) from None
+            """
+        )
+        result = pytester.runpytest_subprocess("--pdb", path)
+        assert result.ret == pytest.ExitCode.INTERRUPTED
+        messages = [
+            line
+            for line in result.stdout.lines
+            if line.startswith("exception group: starting at member")
+        ]
+        assert len(messages) == 1
+        assert r"AssertionError('first line\nsecond line')" in messages[0]
+        assert (
+            "(use 'exceptions'" in messages[0] or "(the traceback above" in messages[0]
+        )
 
     @pytest.mark.skipif(
         sys.version_info < (3, 13), reason="pdb lists exceptions since 3.13"
