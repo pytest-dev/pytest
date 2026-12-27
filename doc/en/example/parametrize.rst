@@ -87,6 +87,12 @@ parametrized test. These IDs can be used with :option:`-k` to select specific ca
 to run, and they will also identify the specific case when one is failing.
 Running pytest with :option:`--collect-only` will show the generated IDs.
 
+When providing custom test IDs, prefer IDs that can be used as part of a
+:option:`-k` identifier. Characters with special meaning in ``-k`` expressions,
+such as parentheses, commas, whitespace, and ``=``, can prevent the generated
+test ID from being selected directly with ``-k``. pytest emits a warning for
+custom IDs that contain such characters.
+
 Numbers, strings, booleans and None will have their usual string representation
 used in the test ID. For other objects, pytest will make a string based on
 the argument name:
@@ -162,7 +168,7 @@ objects, they are still using the default pytest representation:
     rootdir: /home/sweet/project
     collected 8 items
 
-    <Dir parametrize.rst-215>
+    <Dir parametrize.rst-216>
       <Module test_time.py>
         <Function test_timedistance_v0[a0-b0-expected0]>
         <Function test_timedistance_v0[a1-b1-expected1]>
@@ -239,7 +245,7 @@ If you just collect tests you'll also nicely see 'advanced' and 'basic' as varia
     rootdir: /home/sweet/project
     collected 4 items
 
-    <Dir parametrize.rst-215>
+    <Dir parametrize.rst-216>
       <Module test_scenarios.py>
         <Class TestSampleWithScenarios>
           <Function test_demo1[basic]>
@@ -318,7 +324,7 @@ Let's first see how it looks like at collection time:
     rootdir: /home/sweet/project
     collected 2 items
 
-    <Dir parametrize.rst-215>
+    <Dir parametrize.rst-216>
       <Module test_backends.py>
         <Function test_db_initialized[d1]>
         <Function test_db_initialized[d2]>
@@ -513,10 +519,11 @@ Running it results in some skips if we don't have all the python interpreters in
 .. code-block:: pytest
 
    . $ pytest -rs -q multipython.py
-   ssssssssssss......sss......                                          [100%]
+   ssssssssssssssssssssssss...                                          [100%]
    ========================= short test summary info ==========================
-   SKIPPED [15] multipython.py:67: 'python3.11' not found
-   12 passed, 15 skipped in 0.12s
+   SKIPPED [12] multipython.py:67: 'python3.11' not found
+   SKIPPED [12] multipython.py:67: 'python3.12' not found
+   3 passed, 24 skipped in 0.12s
 
 Parametrization of optional implementations/imports
 ---------------------------------------------------

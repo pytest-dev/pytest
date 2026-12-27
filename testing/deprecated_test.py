@@ -414,3 +414,18 @@ def test_terminal_write_line_bytes_deprecated(pytester: Pytester) -> None:
         reporter.write_line(b"hello")
 
     assert "hello" in output.getvalue()
+
+
+def test_no_shared_warning_instances_in_deprecated() -> None:
+    """Guard against defining shared Warning instances in _pytest.deprecated.
+
+    All warning constants in _pytest.deprecated must be UnformattedWarning
+    factories so each warning emission creates a fresh Warning instance.
+    """
+    shared_instances = [
+        name for name, val in vars(deprecated).items() if isinstance(val, Warning)
+    ]
+    assert not shared_instances, (
+        "Found shared Warning instances in _pytest.deprecated "
+        f"(use UnformattedWarning instead): {shared_instances}"
+    )
