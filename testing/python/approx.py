@@ -1235,6 +1235,16 @@ class TestApprox:
             assert explanation[0] == "comparison failed. Mismatched elements: 1 / 1:"
             assert explanation[1] == "Max absolute difference: 0.000244140625"
 
+    def test_numpy_zero_dimensional_precision_in_diffs(self) -> None:
+        np = pytest.importorskip("numpy")
+
+        actual = np.array(1.0, dtype=np.float16)
+        expected = approx(np.array(1 + 2**-12))
+        assert actual != expected
+        explanation = expected._repr_compare(actual)
+        assert explanation[1] == "Max absolute difference: 0.000244140625"
+        assert explanation[2] == "Max relative difference: 0.000244140625"
+
     def test_numpy_scalar_with_array(self):
         np = pytest.importorskip("numpy")
 

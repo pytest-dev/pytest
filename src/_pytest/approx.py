@@ -221,9 +221,7 @@ class ApproxNumpy(Approx[ndarray]):
         different_ids = []
         for index in itertools.product(*(range(i) for i in np_array_shape)):
             approx_value = get_value_from_nested_list(approx_side_as_seq, index)
-            other_value = _promote_numpy_scalar(
-                get_value_from_nested_list(other_side_as_array, index)
-            )
+            other_value = _promote_numpy_scalar(other_side_as_array[index])
             if approx_value != other_value:
                 abs_diff = abs(approx_value.expected - other_value)
                 max_abs_diff = _max_diff(max_abs_diff, abs_diff)
@@ -240,7 +238,7 @@ class ApproxNumpy(Approx[ndarray]):
         message_data = [
             (
                 str(index),
-                str(get_value_from_nested_list(other_side_as_array, index)),
+                str(other_side_as_array[index]),
                 str(get_value_from_nested_list(approx_side_as_seq, index)),
             )
             for index in different_ids
