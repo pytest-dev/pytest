@@ -728,15 +728,20 @@ class ApproxTimedelta(Approx[datetime | timedelta]):
                 raise ValueError("relative tolerance can't be NaN.")
             if math.isinf(rel):
                 raise ValueError("relative tolerance can't be infinite.")
-        # Compute the effective tolerance. abs_tolerance is a timedelta, rel * expected
-        # gives a timedelta (timedelta * float works in Python).
+        # Compute the effective tolerance, rounding the relative
+        # tolerance down to whole microseconds.
         abs_tolerance = abs
         if rel is None:
             rel_tolerance = None
         else:
             # Checked above.
             assert not isinstance(expected, datetime)
-            rel_tolerance = rel * builtins.abs(expected)
+            expected_us = builtins.abs(expected // timedelta.resolution)
+            try:
+                rel_tolerance = timedelta(microseconds=math.floor(rel * expected_us))
+            except OverflowError:
+                # Preserve behavior near the limits of timedelta.
+                rel_tolerance = rel * builtins.abs(expected)
         if abs_tolerance is not None and rel_tolerance is not None:
             tolerance: timedelta | None = max(abs_tolerance, rel_tolerance)
         else:
