@@ -304,7 +304,7 @@ class MatcherNameAdapter:
     def __bool__(self) -> bool:
         return self.matcher(self.name)
 
-    def __call__(self, **kwargs: str | int | bool | None) -> bool:
+    def __call__(self, /, **kwargs: str | int | bool | None) -> bool:
         return self.matcher(self.name, **kwargs)
 
 
