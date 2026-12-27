@@ -52,8 +52,6 @@ NOT_ON_PAGE = {
 
 @pytest.fixture(scope="module")
 def page() -> str:
-    if not PAGE.is_file():
-        pytest.skip("the documentation sources are not available")
     return PAGE.read_text(encoding="utf-8")
 
 
