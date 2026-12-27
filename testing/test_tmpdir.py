@@ -457,6 +457,51 @@ class TestConfigTmpPath:
             base_dir = list(child.iterdir())
             assert base_dir == []
 
+    # issue #14998
+    @pytest.mark.parametrize("phase", ["setup", "teardown"])
+    def test_policy_failed_keeps_dir_when_error(
+        self, pytester: Pytester, phase: str
+    ) -> None:
+        """A test that errors in fixture setup or teardown keeps its tmp_path,
+        like a test that fails in its body does."""
+        p = pytester.makepyfile(
+            f"""
+            import pytest
+
+            @pytest.fixture
+            def broken(tmp_path):
+                (tmp_path / "evidence.txt").write_text("kept")
+                if {phase!r} == "setup":
+                    raise RuntimeError("boom")
+                yield
+                raise RuntimeError("boom")
+
+            def test_error(broken):
+                pass
+        """
+        )
+        pytester.makepyprojecttoml(
+            """
+            [tool.pytest.ini_options]
+            tmp_path_retention_policy = "failed"
+        """
+        )
+
+        result = pytester.inline_run(p)
+        assert result.ret != 0
+
+        root = pytester._test_tmproot
+        kept = [
+            path
+            for child in root.iterdir()
+            for base in child.iterdir()
+            if not base.is_symlink()
+            for path in base.iterdir()
+            if path.is_dir() and not path.is_symlink()
+        ]
+        assert [path.name for path in kept] == ["test_error0"]
+        assert (kept[0] / "evidence.txt").read_text() == "kept"
+
     # issue #10502
     def test_policy_all_keeps_dir_when_skipped_from_fixture(
         self, pytester: Pytester
