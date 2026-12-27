@@ -2162,6 +2162,19 @@ class TestPackageMarks:
         assert len(found) == 1
         assert isinstance(found[0][0], pytest.Package)
 
+    def test_invalid_mark_fails_collection_for_each_module(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(
+            **{
+                "pkg/__init__.py": "pytestmark = 1",
+                "pkg/test_a.py": "def test_a(): pass",
+                "pkg/test_b.py": "def test_b(): pass",
+            }
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(errors=2)
+
     def test_marks_loaded_once(self, pytester: Pytester) -> None:
         pytester.makeini("[pytest]\nmarkers = pkgmark\n")
         pytester.makepyfile(

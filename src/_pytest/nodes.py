@@ -394,7 +394,11 @@ class Node(abc.ABC, metaclass=NodeMeta):
         if self._own_markers_loaded:
             return
         self._own_markers_loaded = True
-        self._extend_own_markers(list(self._load_own_markers()))
+        try:
+            self._extend_own_markers(list(self._load_own_markers()))
+        except BaseException:
+            self._own_markers_loaded = False
+            raise
         self.keywords.update((mark.name, mark) for mark in self.own_markers)
 
     def iter_markers(self, name: str | None = None) -> Iterator[Mark]:

@@ -1583,7 +1583,8 @@ def test_does_not_eagerly_collect_packages(pytester: Pytester) -> None:
     pytester.makepyfile("def test(): pass")
     pydir = pytester.mkpydir("foopkg")
     pydir.joinpath("__init__.py").write_text("assert False", encoding="utf-8")
-    result = pytester.runpytest()
+    ensure_file(pydir / "data" / "x.txt")
+    result = pytester.runpytest("--collect-only")
     assert result.ret == ExitCode.OK
 
 
