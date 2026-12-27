@@ -416,6 +416,21 @@ def test_terminal_write_line_bytes_deprecated(pytester: Pytester) -> None:
     assert "hello" in output.getvalue()
 
 
+def test_no_shared_warning_instances_in_deprecated() -> None:
+    """Guard against defining shared Warning instances in _pytest.deprecated.
+
+    All warning constants in _pytest.deprecated must be UnformattedWarning
+    factories so each warning emission creates a fresh Warning instance.
+    """
+    shared_instances = [
+        name for name, val in vars(deprecated).items() if isinstance(val, Warning)
+    ]
+    assert not shared_instances, (
+        "Found shared Warning instances in _pytest.deprecated "
+        f"(use UnformattedWarning instead): {shared_instances}"
+    )
+
+
 class TestSkipDuringTeardownDeprecated:
     """Skipping during teardown is deprecated (#15289)."""
 
@@ -437,7 +452,7 @@ class TestSkipDuringTeardownDeprecated:
         result.assert_outcomes(passed=1, skipped=1, warnings=1)
         result.stdout.fnmatch_lines(
             [
-                "*test_fixture_teardown_skip_warns.py:6: PytestRemovedIn10Warning: "
+                "*test_fixture_teardown_skip_warns.py:6: PytestRemovedIn11Warning: "
                 "Skipping a test during teardown is deprecated.",
                 '*pytest.skip("in teardown")',
             ]
@@ -463,7 +478,7 @@ class TestSkipDuringTeardownDeprecated:
         result.assert_outcomes(passed=1, skipped=1, warnings=1)
         result.stdout.fnmatch_lines(
             [
-                "*PytestRemovedIn10Warning: Skipping a test during teardown is deprecated."
+                "*PytestRemovedIn11Warning: Skipping a test during teardown is deprecated."
             ]
         )
 
@@ -504,6 +519,61 @@ class TestSkipDuringTeardownDeprecated:
         result = pytester.runpytest()
         result.assert_outcomes(passed=1, skipped=1, warnings=1)
 
+    def test_parametrized_fixture_finalizer_skip_warns(
+        self, pytester: Pytester
+    ) -> None:
+        """A scoped parametrized fixture finalized while tearing down the test
+        before the next parameter also warns."""
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture(scope="module", params=[1, 2])
+            def fixt(request):
+                yield request.param
+                if request.param == 1:
+                    pytest.skip("in teardown")
+
+            def test_fixt(fixt):
+                pass
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=2, skipped=1, warnings=1)
+        result.stdout.fnmatch_lines(
+            [
+                "*test_parametrized_fixture_finalizer_skip_warns.py:7: "
+                "PytestRemovedIn11Warning: Skipping a test during teardown is deprecated.",
+            ]
+        )
+
+    def test_teardown_and_parametrized_finalizer_skips_warn_once(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture(scope="module", params=[1, 2])
+            def scoped(request):
+                yield request.param
+                if request.param == 1:
+                    pytest.skip("scoped")
+
+            @pytest.fixture
+            def plain():
+                yield
+                pytest.skip("plain")
+
+            def test_both(scoped, plain):
+                pass
+            """
+        )
+        result = pytester.runpytest()
+        # test_both[1] skips in both teardown steps but warns once;
+        # test_both[2] only skips in "plain".
+        result.assert_outcomes(passed=2, skipped=2, warnings=2)
+
     def test_teardown_skip_as_error(self, pytester: Pytester) -> None:
         pytester.makepyfile(
             """
@@ -518,12 +588,12 @@ class TestSkipDuringTeardownDeprecated:
                 pass
             """
         )
-        result = pytester.runpytest("-W", "error::pytest.PytestRemovedIn10Warning")
+        result = pytester.runpytest("-W", "error::pytest.PytestRemovedIn11Warning")
         result.assert_outcomes(passed=1, errors=1)
         result.stdout.fnmatch_lines(
             [
                 '>*pytest.skip("in teardown")',
-                "E*PytestRemovedIn10Warning: Skipping a test during teardown is deprecated.",
+                "E*PytestRemovedIn11Warning: Skipping a test during teardown is deprecated.",
             ]
         )
 
@@ -544,7 +614,7 @@ class TestSkipDuringTeardownDeprecated:
                 pytest.skip("in call")
             """
         )
-        result = pytester.runpytest("-W", "error::pytest.PytestRemovedIn10Warning")
+        result = pytester.runpytest("-W", "error::pytest.PytestRemovedIn11Warning")
         result.assert_outcomes(skipped=2)
 
     def test_teardown_failure_with_skip_does_not_warn(self, pytester: Pytester) -> None:
@@ -566,6 +636,6 @@ class TestSkipDuringTeardownDeprecated:
                 pass
             """
         )
-        result = pytester.runpytest("-W", "error::pytest.PytestRemovedIn10Warning")
+        result = pytester.runpytest("-W", "error::pytest.PytestRemovedIn11Warning")
         result.assert_outcomes(passed=1, errors=1)
-        result.stdout.no_fnmatch_line("*PytestRemovedIn10Warning*")
+        result.stdout.no_fnmatch_line("*PytestRemovedIn11Warning*")

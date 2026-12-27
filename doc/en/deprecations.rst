@@ -19,15 +19,15 @@ Below is a complete list of all pytest features which are considered deprecated.
 Skipping a test during teardown
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-.. deprecated:: 9.3
+.. deprecated:: 10.0
 
 Calling :func:`pytest.skip` during teardown, for example after the ``yield``
 of a fixture or in ``teardown_function``, is deprecated.
 
 By the time teardown runs, the test has already been executed, so a skip
 there does not mean the test was skipped: the test is reported as both passed
-and skipped. In a future version, a skip during teardown will be reported as
-an error.
+and skipped. It issues a :class:`~pytest.PytestRemovedIn11Warning`, and in
+pytest 11 a skip during teardown will be reported as an error.
 
 .. code-block:: python
 

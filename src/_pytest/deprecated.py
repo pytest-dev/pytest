@@ -17,6 +17,7 @@ from warnings import warn
 
 from _pytest.warning_types import PytestDeprecationWarning
 from _pytest.warning_types import PytestRemovedIn10Warning
+from _pytest.warning_types import PytestRemovedIn11Warning
 from _pytest.warning_types import UnformattedWarning
 
 
@@ -100,7 +101,7 @@ FIXTURE_GETFIXTUREVALUE_DURING_TEARDOWN = UnformattedWarning(
 )
 
 SKIP_DURING_TEARDOWN = UnformattedWarning(
-    PytestRemovedIn10Warning,
+    PytestRemovedIn11Warning,
     "Skipping a test during teardown is deprecated.\n"
     "The test has already run, so reporting it as skipped is misleading; "
     "in a future version this will be reported as an error.\n"
@@ -115,12 +116,13 @@ PASTEBIN = UnformattedWarning(
     "See https://docs.pytest.org/en/stable/deprecations.html#the-pastebin-option",
 )
 
-INI_STRING_TYPE_NON_STR_VALUE = PytestRemovedIn10Warning(
+INI_STRING_TYPE_NON_STR_VALUE = UnformattedWarning(
+    PytestRemovedIn10Warning,
     "Passing a value that is not a string to a 'string'-typed ini option is deprecated.\n"
     "In a future version this will raise a TypeError, matching the behavior of the "
     "corresponding TOML config path.\n"
     "If your plugin intentionally accepts non-string values, declare an explicit type "
-    '(e.g. type="args") instead of relying on the implicit string default.'
+    '(e.g. type="args") instead of relying on the implicit string default.',
 )
 
 TOML_NUMERIC_STRING = UnformattedWarning(

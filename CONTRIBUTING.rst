@@ -437,12 +437,10 @@ For example, to ensure a simple test passes you can write:
 .. code-block:: python
 
     def test_true_assertion(pytester):
-        pytester.makepyfile(
-            """
+        pytester.makepyfile("""
             def test_foo():
                 assert True
-        """
-        )
+        """)
         result = pytester.runpytest()
         result.assert_outcomes(failed=0, passed=1)
 
@@ -453,12 +451,10 @@ Alternatively, it is possible to make checks based on the actual output of the t
 .. code-block:: python
 
     def test_true_assertion(pytester):
-        pytester.makepyfile(
-            """
+        pytester.makepyfile("""
             def test_foo():
                 assert False
-        """
-        )
+        """)
         result = pytester.runpytest()
         result.stdout.fnmatch_lines(["*assert False*", "*1 failed*"])
 

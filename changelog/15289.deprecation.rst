@@ -1,1 +1,3 @@
 Calling :func:`pytest.skip` during teardown, for example after the ``yield`` of a fixture, is deprecated: the test has already run, so it was reported as both passed and skipped -- see :ref:`skip-during-teardown`.
+
+It issues the new :class:`~pytest.PytestRemovedIn11Warning`, and the :func:`pytest.skip` docstring no longer lists teardown as a place to call it.
