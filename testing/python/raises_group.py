@@ -417,7 +417,7 @@ def test_check() -> None:
 
     with (
         fails_raises_group(
-            f"check {is_exc_repr} did not return True on the ExceptionGroup"
+            f"check {is_exc_repr} did not return True on the ExceptionGroup. If you meant to check the sub-exception instead of the group, you might want RaisesGroup(RaisesExc(ValueError, check=<...>))"
         ),
         RaisesGroup(ValueError, check=is_exc),
     ):
@@ -426,11 +426,9 @@ def test_check() -> None:
     def is_value_error(e: BaseException) -> bool:
         return isinstance(e, ValueError)
 
-    # the check is only called with the group, never with the contained
-    # exception (see #14324), so no "did return True for the expected" suggestion
     with (
         fails_raises_group(
-            f"check {is_value_error} did not return True on the ExceptionGroup"
+            f"check {is_value_error} did not return True on the ExceptionGroup. If you meant to check the sub-exception instead of the group, you might want RaisesGroup(RaisesExc(ValueError, check=<...>))"
         ),
         RaisesGroup(ValueError, check=is_value_error),
     ):
@@ -452,7 +450,7 @@ def test_check_not_called_with_subexception_issue_14324() -> None:
     check_repr = repr_callable(check_len_gt_1)
     with (
         fails_raises_group(
-            f"check {check_repr} did not return True on the ExceptionGroup"
+            f"check {check_repr} did not return True on the ExceptionGroup. If you meant to check the sub-exception instead of the group, you might want RaisesGroup(RaisesExc(ValueError, check=<...>))"
         ),
         RaisesGroup(ValueError, match="Main message", check=check_len_gt_1),
     ):

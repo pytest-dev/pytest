@@ -1193,9 +1193,19 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
 
         # Only run `self.check` once we know `exception` is of the correct type.
         if not self._check_check(exception):
-            self._fail_reason = (
-                cast(str, self._fail_reason) + f" on the {type(exception).__name__}"
-            )
+            reason = cast(str, self._fail_reason) + f" on the {type(exception).__name__}"
+            if (
+                len(actual_exceptions) == len(self.expected_exceptions) == 1
+                and isinstance(expected := self.expected_exceptions[0], type)
+                and isinstance(actual_exceptions[0], expected)
+            ):
+                self._fail_reason = reason + (
+                    ". If you meant to check the sub-exception instead of the group,"
+                    f" you might want "
+                    f"RaisesGroup(RaisesExc({expected.__name__}, check=<...>))"
+                )
+            else:
+                self._fail_reason = reason
             return False
 
         return True
