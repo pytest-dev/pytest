@@ -18,6 +18,7 @@ from _pytest.config import hookimpl
 from _pytest.config.argparsing import Parser
 from _pytest.mark.structures import Mark
 from _pytest.nodes import Item
+from _pytest.outcomes import Exit
 from _pytest.outcomes import fail
 from _pytest.outcomes import skip
 from _pytest.outcomes import TEST_OUTCOME
@@ -297,7 +298,7 @@ def pytest_runtest_setup(item: Item) -> None:
 def pytest_runtest_setup_xfail(item: Item) -> Generator[None]:
     try:
         return (yield)
-    except (skip.Exception, xfail.Exception):
+    except (Exit, skip.Exception, xfail.Exception):
         raise
     except TEST_OUTCOME:
         # A fixture may have added an xfail mark before setup failed.

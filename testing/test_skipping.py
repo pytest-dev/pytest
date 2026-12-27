@@ -808,6 +808,73 @@ class TestXFail:
             assert result.ret == pytest.ExitCode.OK
             result.stdout.fnmatch_lines(["*explicit outcome*"])
 
+    @pytest.mark.parametrize(
+        ("action", "returncode"),
+        [
+            ('pytest.exit("stop requested", returncode=23)', 23),
+            ("raise KeyboardInterrupt", 2),
+            ("raise SystemExit(23)", 1),
+            ("raise GeneratorExit", 1),
+        ],
+    )
+    def test_dynamic_xfail_setup_control_flow(
+        self, pytester: Pytester, action: str, returncode: int
+    ) -> None:
+        """A late invalid condition must not replace setup control flow."""
+        pytester.makepyfile(
+            f"""
+            from pathlib import Path
+            import pytest
+
+            @pytest.fixture
+            def stopping_setup(request):
+                request.node.add_marker(pytest.mark.xfail("undefined", reason="dynamic"))
+                {action}
+
+            def test_a(stopping_setup):
+                Path("body").touch()
+
+            def test_z():
+                Path("continued").touch()
+            """
+        )
+        result = pytester.runpytest_subprocess("-rx")
+        assert result.ret == returncode
+        assert not pytester.path.joinpath("body").exists()
+        assert "Error evaluating" not in result.stdout.str()
+        assert "INTERNALERROR" not in result.stdout.str()
+        if action.startswith("pytest.exit"):
+            result.stdout.fnmatch_lines(["*no tests ran*", "*Exit: stop requested*"])
+        if returncode in (23, 2):
+            assert not pytester.path.joinpath("continued").exists()
+
+    @pytest.mark.parametrize(
+        "add_marker", ["request.node.add_marker", "request.applymarker"]
+    )
+    def test_dynamic_xfail_setup_pytest_fail(
+        self, pytester: Pytester, add_marker: str
+    ) -> None:
+        pytester.makepyfile(
+            f"""
+            import pytest
+
+            @pytest.fixture
+            def setup(request):
+                {add_marker}(pytest.mark.xfail(reason="dynamic"))
+                pytest.fail("ordinary failure")
+
+            def test_a(setup):
+                assert False, "body must not execute"
+            """
+        )
+        rec = pytester.inline_run()
+        assert rec.ret == pytest.ExitCode.OK
+        reports = rec.getreports("pytest_runtest_logreport")
+        assert [report.when for report in reports] == ["setup", "teardown"]
+        assert reports[0].skipped
+        assert reports[0].wasxfail == "dynamic"
+        assert reports[1].passed
+
     def test_dynamic_xfail_set_during_runtest_failed(self, pytester: Pytester) -> None:
         # Issue #7486.
         p = pytester.makepyfile(
