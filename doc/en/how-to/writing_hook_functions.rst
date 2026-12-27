@@ -36,8 +36,11 @@ be "future-compatible": we can introduce new hook named parameters without
 breaking the signatures of existing hook implementations.  It is one of
 the reasons for the general long-lived compatibility of pytest plugins.
 
-Note that hook functions other than ``pytest_runtest_*`` are not
-allowed to raise exceptions.  Doing so will break the pytest run.
+An exception raised while a test is set up, called or torn down is reported for that
+test, and one raised while a file or directory is collected is reported as a collection error.
+In other hooks an exception is an internal error and ends the pytest run.
+To stop the run on purpose, raise :class:`pytest.UsageError` in :hook:`pytest_configure`,
+or call :func:`pytest.exit`.
 
 
 

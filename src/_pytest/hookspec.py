@@ -130,7 +130,8 @@ def pytest_addoption(parser: Parser, pluginmanager: PytestPluginManager) -> None
     If a conftest plugin implements this hook, it will be called immediately
     when the conftest is registered.
 
-    This hook is only called for :ref:`initial conftests <pluginorder>`.
+    Only :ref:`initial conftests <pluginorder>` can add command line options this way.
+    Other conftests are registered during collection, after the command line was parsed.
     """
 
 
@@ -906,7 +907,10 @@ def pytest_sessionfinish(
     session: Session,
     exitstatus: int | ExitCode,
 ) -> None:
-    """Called after whole test run finished, right before returning the exit status to the system.
+    """Called after all tests ran, or after the run was interrupted.
+
+    The terminal summary is written during this hook, and :hook:`pytest_unconfigure` is called after it.
+    If the run was interrupted, some fixtures may still be active when this hook is called.
 
     :param session: The pytest session object.
     :param exitstatus: The status which pytest will return to the system.

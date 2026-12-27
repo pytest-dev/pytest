@@ -1,0 +1,1 @@
+Corrected the documentation of :hook:`pytest_addoption` in non-initial ``conftest.py`` files, of when :hook:`pytest_sessionfinish` is called, and of which hooks may raise exceptions.
