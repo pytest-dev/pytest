@@ -1,0 +1,1 @@
+Fixed ``pytest.approx()`` accepting ``datetime.timedelta`` values outside the requested relative tolerance due to rounding.
