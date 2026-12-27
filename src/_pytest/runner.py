@@ -295,9 +295,7 @@ def _teardown_and_finalize_parametrized(item: Item, nextitem: Item | None) -> No
         raise
     except TEST_OUTCOME as teardown_error:
         try:
-            item.session._fixturemanager._finalize_parametrized_fixtures(
-                item, nextitem
-            )
+            item.session._fixturemanager._finalize_parametrized_fixtures(item, nextitem)
         except Exit:
             raise
         except TEST_OUTCOME as finalizer_error:
