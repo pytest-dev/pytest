@@ -1,0 +1,3 @@
+Added the :option:`--instafail` option, which shows failures and errors as they occur instead of at the end of the run.
+
+This was previously available as the ``pytest-instafail`` plugin, which is no longer needed: if it is installed, pytest now ignores it and issues a warning.

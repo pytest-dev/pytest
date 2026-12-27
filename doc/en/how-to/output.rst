@@ -375,6 +375,26 @@ the file is shown by a single character in the output.
 Running ``pytest --no-header`` with a value of ``2`` would have the same output as the first verbosity example, but each
 test inside the file gets its own line in the output.
 
+.. _instafail:
+
+Showing failures as they occur
+--------------------------------------------------
+
+.. versionadded:: 10.0
+
+By default the details of failures and errors are shown once all tests have finished.
+In a long test run, use :option:`--instafail` to see them as soon as they occur:
+
+.. code-block:: bash
+
+    pytest --instafail
+
+Failures and errors shown this way are not repeated at the end of the run, but are still listed in the
+:ref:`short test summary <pytest.detailed_failed_tests_usage>`.
+
+The format is controlled by :option:`--tb` as usual, and with ``--tb=no`` nothing is shown. When :option:`--pdb` is used,
+the debugger already shows each failure as it occurs, so ``--instafail`` has no additional effect.
+
 .. _`pytest.detailed_failed_tests_usage`:
 
 Producing a detailed summary report

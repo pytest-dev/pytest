@@ -3187,6 +3187,12 @@ Output and Reporting
 
     Force condensed summary output regardless of verbosity level.
 
+.. option:: --instafail
+
+    Show failures and errors as they occur instead of at the end of the run.
+
+    See :ref:`instafail` for more information.
+
 .. option:: -l, --showlocals
 
     Show locals in tracebacks (disabled by default).
@@ -3562,6 +3568,8 @@ All the command-line flags can also be obtained by running ``pytest --help``::
       --force-short-summary
                             Force condensed summary output regardless of
                             verbosity level.
+      --instafail           Show failures and errors as they occur instead of at
+                            the end of the run
       -q, --quiet           Decrease verbosity
       --verbosity=VERBOSE   Set verbosity. Default: 0.
       -r, --report-chars chars

@@ -3918,3 +3918,296 @@ class TestTerminalProgressPlugin:
         # Session finish - should remove progress.
         plugin.pytest_sessionfinish()
         assert "\x1b]9;4;0;\x1b\\" in mock_file.getvalue()
+
+
+class TestInstafail:
+    """Tests for ``--instafail`` (#8720)."""
+
+    @pytest.fixture
+    def failing_file(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            def test_before(): pass
+            def test_fail(): assert 0, "BOOM"
+            def test_after(): print("RUNNING AFTER")
+            """
+        )
+
+    def test_disabled_by_default(self, failing_file, pytester: Pytester) -> None:
+        result = pytester.runpytest("-v")
+        result.stdout.fnmatch_lines(
+            ["*::test_after PASSED*", "*= FAILURES =*", "E * BOOM"]
+        )
+
+    @pytest.mark.parametrize("tbstyle", ["auto", "short", "native"])
+    def test_shown_before_next_test(
+        self, failing_file, pytester: Pytester, tbstyle: str
+    ) -> None:
+        result = pytester.runpytest("-v", "--instafail", f"--tb={tbstyle}")
+        result.stdout.fnmatch_lines(
+            [
+                "*::test_before PASSED*",
+                "*::test_fail FAILED*",
+                "*_ test_fail _*",
+                "*BOOM*",
+                "*::test_after PASSED*",
+                "*= short test summary info =*",
+                "FAILED *::test_fail - *BOOM*",
+                "*= 1 failed, 2 passed in *",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*= FAILURES =*")
+        assert str(result.stdout).count("_ test_fail _") == 1
+
+    @pytest.mark.parametrize("verbosity", ["-v", "--verbosity=0", "-q", "-qq"])
+    def test_starts_on_own_line(
+        self, failing_file, pytester: Pytester, verbosity: str
+    ) -> None:
+        result = pytester.runpytest("--instafail", verbosity)
+        result.stdout.re_match_lines([r"^_+ test_fail _+$", r"^E .*BOOM"])
+
+    def test_progress(self, failing_file, pytester: Pytester) -> None:
+        result = pytester.runpytest("--instafail")
+        result.stdout.re_match_lines(
+            [
+                r"^test_progress\.py \.F +\[ 66%\]$",
+                r"^_+ test_fail _+$",
+                r"^test_progress\.py \. +\[100%\]$",
+            ]
+        )
+
+    def test_progress_last_test_fails(self, pytester: Pytester) -> None:
+        pytester.makepyfile("def test_fail(): assert 0")
+        result = pytester.runpytest("--instafail")
+        assert str(result.stdout).count("[100%]") == 1
+
+    def test_tb_line(self, failing_file, pytester: Pytester) -> None:
+        result = pytester.runpytest("-v", "--instafail", "--tb=line")
+        result.stdout.fnmatch_lines(
+            [
+                "*::test_fail FAILED*",
+                "*test_tb_line.py:2: AssertionError: BOOM",
+                "*::test_after PASSED*",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*= FAILURES =*")
+
+    def test_tb_no(self, failing_file, pytester: Pytester) -> None:
+        result = pytester.runpytest("-v", "--instafail", "--tb=no")
+        result.stdout.no_fnmatch_line("*_ test_fail _*")
+        result.stdout.fnmatch_lines(["FAILED *::test_fail - *BOOM*"])
+
+    def test_no_summary(self, failing_file, pytester: Pytester) -> None:
+        result = pytester.runpytest("--instafail", "--no-summary")
+        result.stdout.fnmatch_lines(["*_ test_fail _*", "E * BOOM"])
+        result.stdout.no_fnmatch_line("FAILED *")
+
+    def test_setup_and_teardown_errors(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture
+            def bad_setup(): assert 0, "SETUP BOOM"
+
+            @pytest.fixture
+            def bad_teardown():
+                yield
+                assert 0, "TEARDOWN BOOM"
+
+            def test_1(bad_setup): pass
+            def test_2(bad_teardown): assert 0, "CALL BOOM"
+            def test_3(): pass
+            """
+        )
+        result = pytester.runpytest("-v", "--instafail")
+        result.stdout.fnmatch_lines(
+            [
+                "*::test_1 ERROR*",
+                "*_ ERROR at setup of test_1 _*",
+                "E * SETUP BOOM",
+                "*::test_2 FAILED*",
+                "*_ test_2 _*",
+                "E * CALL BOOM",
+                "*::test_2 ERROR*",
+                "*_ ERROR at teardown of test_2 _*",
+                "E * TEARDOWN BOOM",
+                "*::test_3 PASSED*",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*= ERRORS =*")
+        result.stdout.no_fnmatch_line("*= FAILURES =*")
+
+    def test_collection_error(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            test_bad="assert 0, 'COLLECT BOOM'", test_good="def test_ok(): pass"
+        )
+        result = pytester.runpytest(
+            "-v", "--instafail", "--continue-on-collection-errors"
+        )
+        result.stdout.re_match_lines(
+            [
+                r"^_+ ERROR collecting test_bad.py _+$",
+                r"^E .*COLLECT BOOM",
+                r"^collected 1 item / 1 error$",
+                r".*::test_ok PASSED",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*= ERRORS =*")
+
+    def test_captured_output(self, pytester: Pytester) -> None:
+        """Teardown output only exists after the failure was already shown."""
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture
+            def fix():
+                yield
+                print("FROM TEARDOWN")
+
+            def test_fail(fix):
+                print("FROM CALL")
+                assert 0
+
+            def test_pass(fix): pass
+            """
+        )
+        result = pytester.runpytest("-v", "--instafail")
+        result.stdout.fnmatch_lines(
+            [
+                "*_ test_fail _*",
+                "*- Captured stdout call -*",
+                "FROM CALL",
+                "*_ test_fail _*",
+                "*- Captured stdout teardown -*",
+                "FROM TEARDOWN",
+                "*::test_pass PASSED*",
+            ]
+        )
+        assert str(result.stdout).count("FROM TEARDOWN") == 1
+
+        result = pytester.runpytest("-v", "--instafail", "--show-capture=log")
+        result.stdout.no_fnmatch_line("FROM *")
+        assert str(result.stdout).count("_ test_fail _") == 1
+
+    def test_xfail(self, pytester: Pytester) -> None:
+        """Only what counts as a failure is shown instantly."""
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.mark.xfail
+            def test_xfail(): assert 0, "EXPECTED"
+
+            @pytest.mark.xfail(strict=True)
+            def test_xpass(): pass
+
+            def test_after(): pass
+            """
+        )
+        result = pytester.runpytest("-v", "--instafail", "--xfail-tb")
+        result.stdout.fnmatch_lines(
+            [
+                "*::test_xfail XFAIL*",
+                "*::test_xpass FAILED*",
+                "*_ test_xpass _*",
+                "[[]XPASS(strict)[]]*",
+                "*::test_after PASSED*",
+                "*= XFAILURES =*",
+                "E * EXPECTED",
+            ]
+        )
+        assert str(result.stdout).count("_ test_xfail _") == 1
+
+    @pytest.mark.parametrize("args", [(), ("-s",)], ids=["capture", "no-capture"])
+    def test_subtests_fixture(self, pytester: Pytester, args: tuple[str, ...]) -> None:
+        pytester.makepyfile(
+            """
+            def test_sub(subtests):
+                for i in range(2):
+                    with subtests.test(i=i):
+                        assert 0, f"BOOM {i}"
+
+            def test_after(): pass
+            """
+        )
+        result = pytester.runpytest("-v", "--instafail", *args)
+        result.stdout.fnmatch_lines(
+            [
+                "*_ test_sub (i=0) _*",
+                "E * BOOM 0",
+                "*_ test_sub (i=1) _*",
+                "E * BOOM 1",
+                "*::test_after PASSED*",
+            ]
+        )
+        assert str(result.stdout).count("_ test_sub (i=0) _") == 1
+
+    @pytest.mark.parametrize("args", [(), ("-s",)], ids=["capture", "no-capture"])
+    def test_unittest_subtests(self, pytester: Pytester, args: tuple[str, ...]) -> None:
+        pytester.makepyfile(
+            """
+            from unittest import TestCase
+
+            class T(TestCase):
+                def test_sub(self):
+                    for i in range(2):
+                        with self.subTest(i=i):
+                            assert 0, f"BOOM {i}"
+
+                def test_zafter(self): pass
+            """
+        )
+        result = pytester.runpytest("-v", "--instafail", *args)
+        result.stdout.fnmatch_lines(
+            [
+                "*_ T.test_sub (i=0) _*",
+                "E * BOOM 0",
+                "*_ T.test_sub (i=1) _*",
+                "E * BOOM 1",
+                "*::test_zafter PASSED*",
+            ]
+        )
+        assert str(result.stdout).count("_ T.test_sub (i=0) _") == 1
+
+    def test_pdb_shows_failure_once(self, failing_file, pytester: Pytester) -> None:
+        pytester.makeconftest(
+            """
+            import _pytest.debugging
+            _pytest.debugging.post_mortem = lambda tb: None
+            """
+        )
+        result = pytester.runpytest("--instafail", "--pdb")
+        result.stdout.fnmatch_lines(["*> traceback >*", "E * BOOM"])
+        assert str(result.stdout).count('assert 0, "BOOM"') == 1
+
+    def test_pdb_not_entered(self, pytester: Pytester) -> None:
+        """Failures which don't enter the debugger are shown at the end."""
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.mark.xfail(strict=True)
+            def test_xpass(): pass
+            """
+        )
+        result = pytester.runpytest("--instafail", "--pdb")
+        result.stdout.fnmatch_lines(
+            ["*= FAILURES =*", "*_ test_xpass _*", "[[]XPASS(strict)[]]*"]
+        )
+        assert str(result.stdout).count("_ test_xpass _") == 1
+
+    def test_xdist(self, failing_file, pytester: Pytester) -> None:
+        pytest.importorskip("xdist")
+        result = pytester.runpytest("-v", "--instafail", "-n1", "-pxdist")
+        result.stdout.fnmatch_lines(
+            [
+                "*FAILED*::test_fail*",
+                "*_ test_fail _*",
+                "[[]gw0[]] *",
+                "E * BOOM",
+                "*PASSED*::test_after*",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*= FAILURES =*")
