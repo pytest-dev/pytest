@@ -1,0 +1,1 @@
+Honor dynamically added ``xfail`` markers when a fixture fails during setup.

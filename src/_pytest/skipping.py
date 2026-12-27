@@ -20,6 +20,7 @@ from _pytest.mark.structures import Mark
 from _pytest.nodes import Item
 from _pytest.outcomes import fail
 from _pytest.outcomes import skip
+from _pytest.outcomes import TEST_OUTCOME
 from _pytest.outcomes import xfail
 from _pytest.raises import AbstractRaises
 from _pytest.reports import BaseReport
@@ -277,7 +278,7 @@ def evaluate_xfail_marks(item: Item) -> Xfail | None:
     return None
 
 
-# Saves the xfail mark evaluation. Can be refreshed during call if None.
+# Saves the xfail mark evaluation. Can be refreshed during setup/call if None.
 xfailed_key = StashKey[Xfail | None]()
 
 
@@ -290,6 +291,23 @@ def pytest_runtest_setup(item: Item) -> None:
     item.stash[xfailed_key] = xfailed = evaluate_xfail_marks(item)
     if xfailed and not item.config.option.runxfail and not xfailed.run:
         raise xfail.Exception("[NOTRUN] " + xfailed.reason, pytrace=False)
+
+
+@hookimpl(wrapper=True, specname="pytest_runtest_setup")
+def pytest_runtest_setup_xfail(item: Item) -> Generator[None]:
+    try:
+        return (yield)
+    except (skip.Exception, xfail.Exception):
+        raise
+    except TEST_OUTCOME:
+        # A fixture may have added an xfail mark before setup failed.
+        if (
+            not item.config.option.runxfail
+            and xfailed_key in item.stash
+            and item.stash[xfailed_key] is None
+        ):
+            item.stash[xfailed_key] = evaluate_xfail_marks(item)
+        raise
 
 
 @hookimpl(wrapper=True)

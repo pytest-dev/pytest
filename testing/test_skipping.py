@@ -654,6 +654,160 @@ class TestXFail:
         result = pytester.runpytest(p)
         result.stdout.fnmatch_lines(["*1 xfailed*"])
 
+    @pytest.mark.parametrize(
+        "add_marker", ["request.node.add_marker", "request.applymarker"]
+    )
+    @pytest.mark.parametrize("same_fixture", [True, False])
+    @pytest.mark.parametrize(
+        ("mark", "action", "runxfail", "outcome"),
+        [
+            ("pytest.mark.xfail(reason='dynamic reason')", "error", False, "xfailed"),
+            (
+                "pytest.mark.xfail(raises=RuntimeError, reason='dynamic reason')",
+                "error",
+                False,
+                "xfailed",
+            ),
+            (
+                "pytest.mark.xfail(raises=(ValueError, RuntimeError), reason='dynamic reason')",
+                "error",
+                False,
+                "xfailed",
+            ),
+            (
+                "pytest.mark.xfail(raises=pytest.RaisesExc(RuntimeError, match='setup failed'), "
+                "reason='dynamic reason')",
+                "error",
+                False,
+                "xfailed",
+            ),
+            (None, "error", False, "errors"),
+            (
+                "pytest.mark.xfail(False, reason='dynamic reason')",
+                "error",
+                False,
+                "errors",
+            ),
+            (
+                "pytest.mark.xfail(raises=ValueError, reason='dynamic reason')",
+                "error",
+                False,
+                "errors",
+            ),
+            (
+                "pytest.mark.xfail(raises=pytest.RaisesExc(RuntimeError, match='other'), reason='dynamic reason')",
+                "error",
+                False,
+                "errors",
+            ),
+            ("pytest.mark.xfail(reason='dynamic reason')", "error", True, "errors"),
+            ("pytest.mark.xfail(reason='dynamic reason')", "skip", False, "skipped"),
+            (
+                "pytest.mark.xfail(run=False, reason='dynamic reason')",
+                "error",
+                False,
+                "xfailed",
+            ),
+        ],
+    )
+    def test_dynamic_xfail_setup_failure(
+        self,
+        pytester: Pytester,
+        add_marker: str,
+        same_fixture: bool,
+        mark: str | None,
+        action: str,
+        runxfail: bool,
+        outcome: str,
+    ) -> None:
+        """Fixture-added marks also apply when setup never reaches the call phase."""
+        fail = (
+            "raise RuntimeError('setup failed')"
+            if action == "error"
+            else "pytest.skip('skip wins')"
+        )
+        apply = f"{add_marker}({mark})" if mark is not None else "pass"
+        pytester.makepyfile(
+            f"""
+            from pathlib import Path
+            import pytest
+
+            @pytest.fixture
+            def conditional_fxt():
+                return "a"
+
+            @pytest.fixture
+            def mark_xfail_conditionally(request, conditional_fxt):
+                if conditional_fxt == "a":
+                    {apply}
+                {fail if same_fixture else "pass"}
+
+            @pytest.fixture
+            def setup(mark_xfail_conditionally):
+                {fail}
+
+            def test_xfail(setup):
+                Path("body_executed").touch()
+            """
+        )
+        rec = pytester.inline_run("-rx", *(["--runxfail"] if runxfail else []))
+        rec.assertoutcome(
+            failed=int(outcome == "errors"), skipped=int(outcome != "errors")
+        )
+        assert rec.ret == (
+            pytest.ExitCode.TESTS_FAILED if outcome == "errors" else pytest.ExitCode.OK
+        )
+        reports = rec.getreports("pytest_runtest_logreport")
+        assert [report.when for report in reports] == ["setup", "teardown"]
+        setup_report = reports[0]
+        if outcome == "xfailed":
+            assert setup_report.skipped
+            assert setup_report.wasxfail == "dynamic reason"
+        else:
+            assert not hasattr(setup_report, "wasxfail")
+            if outcome == "errors":
+                assert setup_report.failed
+                assert "RuntimeError: setup failed" in str(setup_report.longrepr)
+            else:
+                assert setup_report.skipped
+                assert "skip wins" in str(setup_report.longrepr)
+        assert not pytester.path.joinpath("body_executed").exists()
+
+    @pytest.mark.parametrize("outcome", ["skip", "xfail", "error"])
+    def test_dynamic_xfail_setup_invalid_condition(
+        self, pytester: Pytester, outcome: str
+    ) -> None:
+        """Evaluate late conditions in setup, without overriding explicit outcomes."""
+        action = {
+            "skip": "pytest.skip('explicit outcome')",
+            "xfail": "pytest.xfail('explicit outcome')",
+            "error": "raise RuntimeError('setup failed')",
+        }[outcome]
+        pytester.makepyfile(
+            f"""
+            import pytest
+
+            @pytest.fixture
+            def setup(request):
+                request.applymarker(pytest.mark.xfail("undefined", reason="dynamic"))
+                {action}
+
+            def test_xfail(setup):
+                assert False, "body must not execute"
+            """
+        )
+        result = pytester.runpytest("-rsx")
+        if outcome == "error":
+            result.assert_outcomes(errors=1)
+            assert result.ret == pytest.ExitCode.TESTS_FAILED
+            result.stdout.fnmatch_lines(
+                ["*Error evaluating*xfail*condition*", "*NameError*undefined*"]
+            )
+        else:
+            result.assert_outcomes(**{"skipped" if outcome == "skip" else "xfailed": 1})
+            assert result.ret == pytest.ExitCode.OK
+            result.stdout.fnmatch_lines(["*explicit outcome*"])
+
     def test_dynamic_xfail_set_during_runtest_failed(self, pytester: Pytester) -> None:
         # Issue #7486.
         p = pytester.makepyfile(
