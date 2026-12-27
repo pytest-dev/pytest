@@ -39,7 +39,8 @@ from _pytest.reports import TestReport
 from _pytest.stash import StashKey
 
 
-tmppath_result_key = StashKey[dict[str, bool]]()
+tmppath_result_key = StashKey[dict[str, str]]()
+tmppath_removal_key = StashKey[list[Path]]()
 RetentionType = Literal["all", "failed", "none"]
 
 
@@ -357,16 +358,10 @@ def tmp_path(
     path = _mk_tmp(request, tmp_path_factory)
     yield path
 
-    # Remove the tmpdir if the policy is "failed" and the test passed.
-    policy = tmp_path_factory._retention_policy
-    result_dict = request.node.stash[tmppath_result_key]
-
-    if policy == "failed" and result_dict.get("call", True):
-        # We do a "best effort" to remove files, but it might not be possible due to some leaked resource,
-        # permissions, etc, in which case we ignore it.
-        rm_rf(path, ignore_errors=True)
-
-    del request.node.stash[tmppath_result_key]
+    if tmp_path_factory._retention_policy == "failed":
+        # The outcome of the test is not known yet: teardown has not finished,
+        # so the removal is deferred to pytest_runtest_makereport below.
+        request.node.stash.setdefault(tmppath_removal_key, []).append(path)
 
 
 def pytest_sessionfinish(session, exitstatus: int | ExitCode):
@@ -403,6 +398,22 @@ def pytest_runtest_makereport(
 ) -> Generator[None, TestReport, TestReport]:
     rep = yield
     assert rep.when is not None
-    empty: dict[str, bool] = {}
-    item.stash.setdefault(tmppath_result_key, empty)[rep.when] = rep.passed
+    outcomes = item.stash.setdefault(tmppath_result_key, {})
+    outcomes[rep.when] = rep.outcome
+    if rep.when == "teardown":
+        paths = item.stash.get(tmppath_removal_key, ())
+        if tmppath_removal_key in item.stash:
+            del item.stash[tmppath_removal_key]
+        del item.stash[tmppath_result_key]
+        # With the "failed" policy, remove the tmpdir only if no phase failed.
+        # The call check keeps the directory of an xfail, as it did before.
+        if (
+            paths
+            and not any(outcome == "failed" for outcome in outcomes.values())
+            and outcomes.get("call", "passed") == "passed"
+        ):
+            for path in paths:
+                # We do a "best effort" to remove files, but it might not be possible due to some leaked resource,
+                # permissions, etc, in which case we ignore it.
+                rm_rf(path, ignore_errors=True)
     return rep
