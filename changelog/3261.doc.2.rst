@@ -1,0 +1,1 @@
+Added :ref:`hook-lifecycle`, a page which helps to choose the right hook and explains when each hook is called and when it is not.

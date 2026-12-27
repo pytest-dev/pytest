@@ -10,6 +10,7 @@ Explanation
 
    anatomy
    fixtures
+   hook-lifecycle
    goodpractices
    pythonpath
    types

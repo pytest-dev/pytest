@@ -10,7 +10,8 @@ including third party projects.  Please refer to :ref:`using plugins` if you
 only want to use but not write plugins.
 
 A plugin contains one or multiple hook functions. :ref:`Writing hooks <writinghooks>`
-explains the basics and details of how you can write a hook function yourself.
+explains the basics and details of how you can write a hook function yourself, and
+:ref:`hook-lifecycle` helps to choose the right hook and shows when each one runs.
 ``pytest`` implements all aspects of configuration, collection, running and
 reporting by calling :ref:`well specified hooks <hook-reference>` of the following plugins:
 

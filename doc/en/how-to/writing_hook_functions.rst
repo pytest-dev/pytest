@@ -4,6 +4,8 @@ Writing hook functions
 ======================
 
 
+To find out which hook to use and when it is called, see :ref:`hook-lifecycle`.
+
 .. _validation:
 
 hook function validation and execution

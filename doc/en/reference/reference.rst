@@ -662,6 +662,8 @@ Hooks
 
 **Tutorial**: :ref:`writing-plugins`
 
+**Which hook to use and when it runs**: :ref:`hook-lifecycle`
+
 Reference to all hooks which can be implemented by :ref:`conftest.py files <localplugin>` and :ref:`plugins <plugins>`.
 
 @pytest.hookimpl
