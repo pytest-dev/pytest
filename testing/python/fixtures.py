@@ -765,6 +765,24 @@ class TestFillFixtures:
         )
         result.stdout.no_fnmatch_line("*INTERNAL*")
 
+    def test_funcarg_lookup_error_async(self, pytester: Pytester) -> None:
+        """Only the signature of an async function is shown, not its body."""
+        pytester.makepyfile(
+            """
+            async def test_lookup_error(unknown):
+                value = 1
+        """
+        )
+        result = pytester.runpytest()
+        result.stdout.fnmatch_lines(
+            [
+                "*ERROR at setup of test_lookup_error*",
+                "  async def test_lookup_error(unknown):",
+                "E       fixture 'unknown' not found",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*value = 1*")
+
     def test_fixture_excinfo_leak(self, pytester: Pytester) -> None:
         # on python2 sys.excinfo would leak into fixture executions
         pytester.makepyfile(

@@ -1060,7 +1060,7 @@ class FixtureLookupError(LookupError):
                 for i, line in enumerate(lines):
                     line = line.rstrip()
                     addline("  " + line)
-                    if line.lstrip().startswith("def"):
+                    if line.lstrip().startswith(("def", "async def")):
                         break
 
         if msg is None:
