@@ -1089,7 +1089,7 @@ class TestAssert_reprcompare:
     def test_dict_common_keys_not_sorted_when_omitted(self) -> None:
         class UnorderableKey:
             def __lt__(self, other: object) -> bool:
-                raise ValueError("keys do not define an order")
+                raise ValueError("keys do not define an order")  # pragma: no cover
 
         first = UnorderableKey()
         second = UnorderableKey()
