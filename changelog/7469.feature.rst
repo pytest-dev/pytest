@@ -1,0 +1,1 @@
+Exposed :class:`pytest.NodeId`, the structured form of a node id, and documented the ``id`` property of nodes and reports that returns it.

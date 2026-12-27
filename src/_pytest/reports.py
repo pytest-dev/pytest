@@ -84,10 +84,7 @@ class BaseReport:
 
     @property
     def id(self) -> NodeId:
-        """The structured (non-string) form of ``nodeid``.
-
-        :meta private:
-        """
+        """The structured (non-string) form of ``nodeid``."""
         return self._id
 
     if TYPE_CHECKING:

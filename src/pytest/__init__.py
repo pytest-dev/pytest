@@ -44,6 +44,7 @@ from _pytest.mark import MarkGenerator
 from _pytest.mark import param
 from _pytest.mark import ParameterSet
 from _pytest.monkeypatch import MonkeyPatch
+from _pytest.nodeid import NodeId
 from _pytest.nodes import Collector
 from _pytest.nodes import Directory
 from _pytest.nodes import File
@@ -131,6 +132,7 @@ __all__ = [
     "Metafunc",
     "Module",
     "MonkeyPatch",
+    "NodeId",
     "OptionGroup",
     "Package",
     "ParameterSet",
