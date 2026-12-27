@@ -1,0 +1,1 @@
+``tmp_path_retention_policy = "failed"`` now keeps the temporary directory of a test that errors in fixture setup or teardown, as documented, instead of keeping it only when the test itself failed.
