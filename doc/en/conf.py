@@ -117,6 +117,7 @@ nitpick_ignore = [
     ("py:class", "_pytest.recwarn.T"),
     ("py:class", "_pytest.runner.TResult"),
     ("py:obj", "_pytest.fixtures.FixtureValue"),
+    ("py:class", "_pytest.fixtures._T"),
     ("py:obj", "_pytest.stash.T"),
     ("py:class", "ScopeName"),
     ("py:class", "BaseExcT_1"),

@@ -1609,7 +1609,7 @@ class FixtureFunctionDefinition(Generic[FixtureFunctionValue]):
 
     # Hidden from type checkers so that calling a fixture directly is reported
     # as an error at the call site.
-    if not TYPE_CHECKING:
+    if not TYPE_CHECKING:  # pragma: no branch
 
         def __call__(self, *args: Any, **kwds: Any) -> Any:
             message = (
