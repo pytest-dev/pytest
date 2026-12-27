@@ -544,7 +544,7 @@ class DoctestModule(Module):
 
                     if hasattr(obj, "__wrapped__"):
                         # Get the main obj in case of it being wrapped
-                        obj = inspect.unwrap(cast(Callable[..., Any], obj))
+                        obj = inspect.unwrap(obj)
 
                     # Type ignored because this is a private function.
                     return super()._find_lineno(  # type:ignore[misc]
