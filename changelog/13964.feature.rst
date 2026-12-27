@@ -1,0 +1,3 @@
+Added the ``strict_warnings`` configuration option and the ``--strict-warnings`` command-line option.
+
+When enabled (directly or via ``strict=true``), pytest's own warnings (``pytest.PytestWarning`` and subclasses, such as ``PytestCollectionWarning``) are raised as errors instead of being recorded in the warnings summary.

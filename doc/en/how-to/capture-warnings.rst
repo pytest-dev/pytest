@@ -578,6 +578,19 @@ defines an ``__init__`` constructor, as this prevents the class from being insta
 
 These warnings might be filtered using the same builtin mechanisms used to filter other types of warnings.
 
+To treat all of pytest's own warnings as errors with a single setting, enable the
+:confval:`strict_warnings` configuration option (or the ``--strict-warnings`` command-line option, or
+``strict=true``, which enables it along with the other strictness options):
+
+.. code-block:: toml
+
+    [tool.pytest.ini_options]
+    strict_warnings = true
+
+When enabled, ``pytest.PytestWarning`` and its subclasses are raised as errors during configuration,
+collection, and test execution instead of being recorded in the warnings summary. A
+:ref:`filterwarnings mark <pytest-mark-filterwarnings>` on a specific test can still opt that test out.
+
 Please read our :ref:`backwards-compatibility` to learn how we proceed about deprecating and eventually removing
 features.
 

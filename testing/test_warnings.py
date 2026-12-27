@@ -107,6 +107,121 @@ def test_as_errors(pytester: Pytester, pyfile_with_warnings, method) -> None:
     )
 
 
+def test_strict_warnings_collection_warning(pytester: Pytester) -> None:
+    """strict_warnings turns a PytestCollectionWarning into an error (#13964)."""
+    pytester.makeini(
+        """
+        [pytest]
+        strict_warnings=true
+        """
+    )
+    pytester.makepyfile(
+        """
+        class TestFoo:
+            def __new__(cls): ...
+        """
+    )
+    result = pytester.runpytest("--collectonly")
+    assert result.ret != 0
+    result.stdout.fnmatch_lines(
+        ["*PytestCollectionWarning: cannot collect test class 'TestFoo'*"]
+    )
+
+
+@pytest.mark.parametrize(
+    "args,ini",
+    [
+        (["--strict-warnings"], ""),
+        ([], "[pytest]\nstrict=true\n"),
+    ],
+)
+def test_strict_warnings_cmdline_and_strict_fallback(
+    pytester: Pytester, args, ini
+) -> None:
+    """--strict-warnings and the `strict` fallback both enable strict warnings."""
+    if ini:
+        pytester.makeini(ini)
+    pytester.makepyfile(
+        """
+        class TestFoo:
+            def __new__(cls): ...
+        """
+    )
+    result = pytester.runpytest("--collectonly", *args)
+    assert result.ret != 0
+    result.stdout.fnmatch_lines(
+        ["*PytestCollectionWarning: cannot collect test class 'TestFoo'*"]
+    )
+
+
+def test_strict_warnings_false_overrides_strict(pytester: Pytester) -> None:
+    """An explicit strict_warnings=false wins over strict=true."""
+    pytester.makeini(
+        """
+        [pytest]
+        strict=true
+        strict_warnings=false
+        """
+    )
+    pytester.makepyfile(
+        """
+        class TestFoo:
+            def __new__(cls): ...
+        """
+    )
+    # Use a subprocess: in-process runs share global warnings filter state.
+    result = pytester.runpytest_subprocess("--collectonly")
+    result.stdout.fnmatch_lines(
+        ["*PytestCollectionWarning: cannot collect test class 'TestFoo'*"]
+    )
+    assert "1 error" not in result.stdout.str()
+
+
+def test_strict_warnings_runtest(pytester: Pytester) -> None:
+    """A PytestWarning raised during a test is an error under strict_warnings."""
+    pytester.makeini(
+        """
+        [pytest]
+        strict_warnings=true
+        """
+    )
+    pytester.makepyfile(
+        """
+        import warnings
+        import pytest
+
+
+        def test_foo():
+            warnings.warn(pytest.PytestWarning("strict warning"))
+        """
+    )
+    result = pytester.runpytest()
+    result.stdout.fnmatch_lines(["*PytestWarning: strict warning*", "* 1 failed in *"])
+
+
+def test_strict_warnings_filterwarnings_mark_opt_out(pytester: Pytester) -> None:
+    """A filterwarnings mark can still opt an item out of strict_warnings."""
+    pytester.makeini(
+        """
+        [pytest]
+        strict_warnings=true
+        """
+    )
+    pytester.makepyfile(
+        """
+        import warnings
+        import pytest
+
+
+        @pytest.mark.filterwarnings("ignore::pytest.PytestWarning")
+        def test_foo():
+            warnings.warn(pytest.PytestWarning("strict warning"))
+        """
+    )
+    result = pytester.runpytest()
+    result.stdout.fnmatch_lines(["* 1 passed in *"])
+
+
 @pytest.mark.parametrize("method", ["cmdline", "ini"])
 def test_ignore(pytester: Pytester, pyfile_with_warnings, method) -> None:
     args = ("-W", "ignore") if method == "cmdline" else ()

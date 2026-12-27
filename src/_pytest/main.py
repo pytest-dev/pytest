@@ -95,6 +95,13 @@ def pytest_addoption(parser: Parser) -> None:
         ini_value="true",
         help="Enables the strict option",
     )
+    group.addoption(
+        "--strict-warnings",
+        action=OverrideIniAction,
+        ini_option="strict_warnings",
+        ini_value="true",
+        help="Enables the strict_warnings option",
+    )
     parser.addini(
         "strict_config",
         "Any warnings encountered while parsing the `pytest` section of the "
@@ -112,9 +119,17 @@ def pytest_addoption(parser: Parser) -> None:
         default=None,
     )
     parser.addini(
+        "strict_warnings",
+        "pytest warnings (PytestWarning and subclasses) raise errors",
+        type="bool",
+        # None => fallback to `strict`.
+        default=None,
+    )
+    parser.addini(
         "strict",
         "Enables all strictness options, currently: "
-        "strict_config, strict_markers, strict_xfail, strict_parametrization_ids",
+        "strict_config, strict_markers, strict_warnings, strict_xfail, "
+        "strict_parametrization_ids",
         type="bool",
         default=False,
     )

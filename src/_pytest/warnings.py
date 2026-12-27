@@ -32,6 +32,16 @@ def catch_warnings_for_item(
     Each warning captured triggers the ``pytest_warning_recorded`` hook.
     """
     with config._catch_configured_warnings(record=record) as log:
+        # Strict warnings: turn pytest's own warnings into errors. Applied
+        # after the configured filters so it takes precedence over them,
+        # but before "filterwarnings" marks so a mark can still opt out
+        # for a specific item.
+        strict_warnings = config.getini("strict_warnings")
+        if strict_warnings is None:
+            strict_warnings = config.getini("strict")
+        if strict_warnings:
+            warnings.filterwarnings("error", category=pytest.PytestWarning)
+
         # apply filters from "filterwarnings" marks
         nodeid = "" if item is None else item.nodeid
         if item is not None:
