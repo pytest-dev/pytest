@@ -20,6 +20,7 @@ import sys
 import traceback
 import types
 from typing import Any
+from typing import cast
 from typing import TYPE_CHECKING
 import warnings
 
@@ -543,7 +544,7 @@ class DoctestModule(Module):
 
                     if hasattr(obj, "__wrapped__"):
                         # Get the main obj in case of it being wrapped
-                        obj = inspect.unwrap(obj)
+                        obj = inspect.unwrap(cast(Callable[..., Any], obj))
 
                     # Type ignored because this is a private function.
                     return super()._find_lineno(  # type:ignore[misc]
@@ -554,7 +555,7 @@ class DoctestModule(Module):
 
                 def _find_lineno(self, obj, source_lines):
                     if isinstance(obj, FixtureFunctionDefinition):
-                        obj = inspect.unwrap(obj)
+                        obj = inspect.unwrap(cast(Callable[..., Any], obj))
 
                     # Type ignored because this is a private function.
                     return super()._find_lineno(  # type:ignore[misc]

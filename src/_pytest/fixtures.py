@@ -5,6 +5,7 @@ import abc
 from collections import defaultdict
 from collections import deque
 from collections import OrderedDict
+from collections.abc import AsyncIterator
 from collections.abc import Callable
 from collections.abc import Generator
 from collections.abc import Iterable
@@ -96,6 +97,21 @@ if TYPE_CHECKING:
 FixtureValue = TypeVar("FixtureValue", covariant=True)
 # The type of the fixture function (type alias).
 FixtureFunction = Callable[..., object]
+# The value a FixtureFunctionDefinition provides: the return value of the
+# fixture function, or the yielded value for generator fixtures.
+# Its default keeps a bare ``pytest.FixtureFunctionDefinition`` annotation
+# valid under ``--strict``; TypeVar defaults need Python 3.13 at runtime.
+if sys.version_info >= (3, 13):  # pragma: no cover
+    FixtureFunctionValue = TypeVar("FixtureFunctionValue", covariant=True, default=Any)
+elif TYPE_CHECKING:  # pragma: no cover
+    from typing_extensions import TypeVar as _TypeVarWithDefault
+
+    FixtureFunctionValue = _TypeVarWithDefault(
+        "FixtureFunctionValue", covariant=True, default=Any
+    )
+else:  # pragma: no cover
+    FixtureFunctionValue = TypeVar("FixtureFunctionValue", covariant=True)
+_T = TypeVar("_T")
 # The type of a fixture function (type alias generic in fixture value).
 _FixtureFunc = Callable[..., FixtureValue] | Callable[..., Generator[FixtureValue]]
 # The type of FixtureDef.cached_result (type alias generic in fixture value).
@@ -1501,6 +1517,21 @@ class FixtureFunctionMarker:
     def __post_init__(self, _ispytest: bool) -> None:
         check_ispytest(_ispytest)
 
+    @overload
+    def __call__(
+        self, function: Callable[..., AsyncIterator[_T]]
+    ) -> FixtureFunctionDefinition[_T]: ...
+
+    @overload
+    def __call__(
+        self, function: Callable[..., Iterator[_T]]
+    ) -> FixtureFunctionDefinition[_T]: ...
+
+    @overload
+    def __call__(
+        self, function: Callable[..., _T]
+    ) -> FixtureFunctionDefinition[_T]: ...
+
     def __call__(self, function: FixtureFunction) -> FixtureFunctionDefinition:
         if inspect.isclass(function):
             raise ValueError("class fixtures not supported (maybe in the future)")
@@ -1531,10 +1562,13 @@ class FixtureFunctionMarker:
         return fixture_definition
 
 
-# TODO: paramspec/return type annotation tracking and storing
 @final
-class FixtureFunctionDefinition:
-    """The type of a fixture function after decoration by :func:`pytest.fixture`."""
+class FixtureFunctionDefinition(Generic[FixtureFunctionValue]):
+    """The type of a fixture function after decoration by :func:`pytest.fixture`.
+
+    It is generic in the value the fixture provides: the return value of the
+    fixture function, or the yielded value for a generator fixture.
+    """
 
     def __init__(
         self,
@@ -1556,14 +1590,15 @@ class FixtureFunctionDefinition:
             )
         else:
             self._fixture_function = function
-        functools.update_wrapper(self, function)
+        # Not a callable to type checkers, see __call__ below.
+        functools.update_wrapper(cast(Callable[..., Any], self), function)
 
     def __repr__(self) -> str:
         return f"<pytest_fixture({self._fixture_function})>"
 
     def __get__(
         self, instance: object, owner: type | None = None
-    ) -> FixtureFunctionDefinition:
+    ) -> FixtureFunctionDefinition[FixtureFunctionValue]:
         """Behave like a method if the function it was applied to was a method."""
         return FixtureFunctionDefinition(
             function=self._fixture_function,
@@ -1572,29 +1607,62 @@ class FixtureFunctionDefinition:
             _ispytest=True,
         )
 
-    def __call__(self, *args: Any, **kwds: Any) -> Any:
-        message = (
-            f'Fixture "{self.name}" called directly. Fixtures are not meant to be called directly,\n'
-            "but are created automatically when test functions request them as parameters.\n"
-            "See https://docs.pytest.org/en/stable/explanation/fixtures.html for more information about fixtures, and\n"
-            "https://docs.pytest.org/en/stable/deprecations.html#calling-fixtures-directly"
-        )
-        fail(message, pytrace=False)
+    # Hidden from type checkers so that calling a fixture directly is reported
+    # as an error at the call site.
+    if not TYPE_CHECKING:
+
+        def __call__(self, *args: Any, **kwds: Any) -> Any:
+            message = (
+                f'Fixture "{self.name}" called directly. Fixtures are not meant to be called directly,\n'
+                "but are created automatically when test functions request them as parameters.\n"
+                "See https://docs.pytest.org/en/stable/explanation/fixtures.html"
+                " for more information about fixtures, and\n"
+                "https://docs.pytest.org/en/stable/deprecations.html#calling-fixtures-directly"
+            )
+            fail(message, pytrace=False)
 
     def _get_wrapped_function(self) -> Callable[..., Any]:
         return self._fixture_function
 
 
+def _is_exact_fixture_function_definition(obj: object) -> bool:
+    return type(obj) is FixtureFunctionDefinition
+
+
 @overload
 def fixture(
-    fixture_function: Callable[..., object],
+    fixture_function: Callable[..., AsyncIterator[_T]],
     *,
     scope: ScopeName | Callable[[str, Config], ScopeName] = ...,
     params: Iterable[object] | None = ...,
     autouse: bool = ...,
     ids: Sequence[object | None] | Callable[[Any], object | None] | None = ...,
     name: str | None = ...,
-) -> FixtureFunctionDefinition: ...
+) -> FixtureFunctionDefinition[_T]: ...
+
+
+@overload
+def fixture(
+    fixture_function: Callable[..., Iterator[_T]],
+    *,
+    scope: ScopeName | Callable[[str, Config], ScopeName] = ...,
+    params: Iterable[object] | None = ...,
+    autouse: bool = ...,
+    ids: Sequence[object | None] | Callable[[Any], object | None] | None = ...,
+    name: str | None = ...,
+) -> FixtureFunctionDefinition[_T]: ...
+
+
+@overload
+def fixture(
+    fixture_function: Callable[..., _T],
+    *,
+    scope: ScopeName | Callable[[str, Config], ScopeName] = ...,
+    params: Iterable[object] | None = ...,
+    autouse: bool = ...,
+    ids: Sequence[object | None] | Callable[[Any], object | None] | None = ...,
+    name: str | None = ...,
+) -> FixtureFunctionDefinition[_T]: ...
 
 
 @overload
@@ -2291,7 +2359,7 @@ class FixtureManager:
             # isinstance via a broken __class__ (see pytest#4266).
             unwrapped = inspect.unwrap(
                 cast(Callable[..., Any], obj),
-                stop=lambda o: type(o) is FixtureFunctionDefinition,
+                stop=_is_exact_fixture_function_definition,
             )
         except Exception:
             # ValueError for wrapper loops / depth; also "evil objects"

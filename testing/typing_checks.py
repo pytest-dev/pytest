@@ -7,6 +7,9 @@ none of the code triggers any mypy errors.
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from collections.abc import Generator
+from collections.abc import Iterator
 import contextlib
 from pathlib import Path
 from typing import Literal
@@ -87,9 +90,45 @@ def check_local_path_join(tmpdir: LocalPath) -> None:
 
 
 # Issue #14853.
-def check_fixture_factory(value: str) -> pytest.FixtureFunctionDefinition:
+def check_fixture_factory(value: str) -> pytest.FixtureFunctionDefinition[str]:
     @pytest.fixture
     def generated_fixture() -> str:
         return value
 
     return generated_fixture
+
+
+# Issue #14853: a bare annotation defaults the value type to Any.
+def check_fixture_factory_bare(value: str) -> pytest.FixtureFunctionDefinition:
+    return check_fixture_factory(value)
+
+
+@pytest.fixture
+def returning_fixture() -> int:
+    return 1
+
+
+@pytest.fixture(scope="module")
+def yielding_fixture() -> Iterator[str]:
+    yield ""
+
+
+@pytest.fixture
+def generator_fixture() -> Generator[bytes]:
+    yield b""
+
+
+@pytest.fixture
+async def async_yielding_fixture() -> AsyncIterator[float]:
+    yield 1.0
+
+
+def check_fixture_function_definition_value() -> None:
+    assert_type(returning_fixture, pytest.FixtureFunctionDefinition[int])
+    assert_type(yielding_fixture, pytest.FixtureFunctionDefinition[str])
+    assert_type(generator_fixture, pytest.FixtureFunctionDefinition[bytes])
+    assert_type(async_yielding_fixture, pytest.FixtureFunctionDefinition[float])
+
+
+def check_fixture_direct_call_rejected() -> None:
+    returning_fixture()  # type: ignore[operator]

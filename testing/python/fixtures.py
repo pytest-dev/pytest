@@ -4195,7 +4195,7 @@ class TestShowFixtures:
         """Test that applying @pytest.fixture twice generates an error (#2334)."""
         with pytest.raises(ValueError):
 
-            @pytest.fixture
+            @pytest.fixture  # type: ignore[call-overload]
             @pytest.fixture
             def foo():
                 raise NotImplementedError()
@@ -5369,7 +5369,7 @@ def test_call_fixture_function_error():
         raise NotImplementedError()
 
     with pytest.raises(pytest.fail.Exception):
-        assert fix() == 1
+        assert fix() == 1  # type: ignore[operator]
 
 
 def test_fixture_double_decorator(pytester: Pytester) -> None:

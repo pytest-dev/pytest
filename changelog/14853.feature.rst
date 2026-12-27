@@ -1,1 +1,3 @@
-Exposed :class:`pytest.FixtureFunctionDefinition` as the type of a fixture function after decoration by :func:`pytest.fixture`, allowing fixture factories to use it in type annotations.
+Exposed :class:`pytest.FixtureFunctionDefinition`, the type :func:`pytest.fixture` returns, so fixture factories can use it in type annotations.
+It is generic in the value the fixture provides (the yielded value for generator fixtures), for example ``pytest.FixtureFunctionDefinition[str]``; a bare annotation means ``Any``.
+Type checkers now report calling a fixture function directly as an error.
