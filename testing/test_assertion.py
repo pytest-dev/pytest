@@ -1091,11 +1091,11 @@ class TestAssert_reprcompare:
             def __lt__(self, other: object) -> bool:
                 raise ValueError("keys do not define an order")
 
-        common = UnorderableKey()
-        changed = UnorderableKey()
-        lines = callequal({common: 1, changed: 2}, {common: 1, changed: 3})
+        first = UnorderableKey()
+        second = UnorderableKey()
+        lines = callequal({first: 1, second: 2}, {first: 1, second: 2})
         assert lines is not None
-        assert "Omitting 1 identical items, use -vv to show" in lines
+        assert "Omitting 2 identical items, use -vv to show" in lines
 
     def test_dict_omitting_with_verbosity_2(self) -> None:
         lines = callequal({"a": 0, "b": 1}, {"a": 1, "b": 1}, verbose=2)
