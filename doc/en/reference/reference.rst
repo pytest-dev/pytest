@@ -576,6 +576,13 @@ The ``request`` fixture is a special fixture providing information of the reques
 .. autoclass:: pytest.FixtureRequest()
     :members:
 
+In fixture functions, ``request`` is a :class:`pytest.SubRequest`, which adds
+the ``param`` and ``param_index`` of a parametrized fixture.
+
+.. autoclass:: pytest.SubRequest()
+    :members: param_index
+    :show-inheritance:
+
 
 .. fixture:: subtests
 

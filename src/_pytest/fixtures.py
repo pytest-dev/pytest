@@ -965,6 +965,7 @@ class SubRequest(FixtureRequest):
         self._fixturedef: Final[FixtureDef[object]] = fixturedef
         if param is not NOTSET:
             self.param = param
+        #: Index of the current parameter in the fixture's ``params``.
         self.param_index: Final = param_index
         self._scope_field: Final = scope
         if scope is Scope.Function:
