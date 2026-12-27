@@ -1,0 +1,1 @@
+Fixed a ``ValueError`` raised instead of a ``SyntaxError`` for non-decimal digits and oversized integers in marker expression keyword arguments.

@@ -274,6 +274,8 @@ def test_invalid_idents(ident: str) -> None:
             r'escaping with "\\" not supported in marker expression',
         ),
         ("mark(empty_list=[])", r'unexpected character/s "\[\]"'),
+        ("mark(var=²)", r'unexpected character/s "²"'),
+        ("mark(var=" + "9" * 4301 + ")", "integer value is too large"),
         ("'str'", "expected not OR left parenthesis OR identifier; got string literal"),
     ),
 )
