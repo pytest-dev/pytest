@@ -225,6 +225,7 @@ class Node(abc.ABC, metaclass=NodeMeta):
 
         #: The marker objects belonging to this node.
         self.own_markers: list[Mark] = []
+        self._own_markers_loaded = False
 
         #: Extra names for ``-k`` to match this node and its children on.
         self.extra_keyword_matches: set[str] = set()
@@ -383,6 +384,18 @@ class Node(abc.ABC, metaclass=NodeMeta):
         markers landed (e.g. :class:`~pytest.Class`, for its MRO run).
         """
         self.own_markers.extend(marks)
+
+    def _load_own_markers(self) -> Iterable[Mark]:
+        """Return the marks declared on the underlying object."""
+        return ()
+
+    def _ensure_own_markers(self) -> None:
+        """Populate ``own_markers`` and ``keywords`` from the underlying object, once."""
+        if self._own_markers_loaded:
+            return
+        self._own_markers_loaded = True
+        self._extend_own_markers(list(self._load_own_markers()))
+        self.keywords.update((mark.name, mark) for mark in self.own_markers)
 
     def iter_markers(self, name: str | None = None) -> Iterator[Mark]:
         """Iterate over all markers of the node.
@@ -776,6 +789,12 @@ class Item(Node, abc.ABC):
         #: A list of tuples (name, value) that holds user defined properties
         #: for this test.
         self.user_properties: list[tuple[str, object]] = []
+
+        # Load parent marks before collection-time mark consumers read them.
+        parent = self.parent
+        while parent is not None:
+            parent._ensure_own_markers()
+            parent = parent.parent
 
         self._check_item_and_collector_diamond_inheritance()
 

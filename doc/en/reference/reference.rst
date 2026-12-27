@@ -1176,7 +1176,8 @@ Each entry can be the name of an importable module or the entry point name of an
 **Tutorial**: :ref:`scoped-marking`
 
 Can be declared at the **global** level in *test modules* to apply one or more :ref:`marks <marks ref>` to all
-test functions and methods. Can be either a single mark or a list of marks (applied in left-to-right order).
+test functions and methods, or in a package's ``__init__.py`` to apply them to all tests in that package and its
+subdirectories. Can be either a single mark or a list of marks (applied in left-to-right order).
 
 .. code-block:: python
 

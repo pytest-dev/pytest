@@ -2078,3 +2078,109 @@ def test_module_getattr_without_attributeerror(pytester: Pytester) -> None:
     # The module is buggy (__getattr__ returns None for all attributes),
     # so no tests are collected, but pytest should NOT crash with a TypeError.
     assert result.ret != ExitCode.INTERNAL_ERROR
+
+
+class TestPackageMarks:
+    """Tests for package-level ``pytestmark`` (#5830)."""
+
+    def test_skip_package(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            **{
+                "pkg/__init__.py": (
+                    "import pytest\n\npytestmark = pytest.mark.skip(reason='off')"
+                ),
+                "pkg/test_a.py": "def test_a(): assert False",
+                "pkg/sub/__init__.py": "",
+                "pkg/sub/test_b.py": "def test_b(): assert False",
+            }
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(skipped=2)
+        result = pytester.runpytest("pkg/test_a.py")
+        result.assert_outcomes(skipped=1)
+
+    def test_collection_time_marks(self, pytester: Pytester) -> None:
+        pytester.makeconftest("import pytest\n@pytest.fixture\ndef fx(): pass")
+        pytester.makepyfile(
+            **{
+                "pkg/__init__.py": (
+                    "import pytest\n"
+                    "pytestmark = [\n"
+                    "    pytest.mark.parametrize('x', [1, 2]),\n"
+                    "    pytest.mark.usefixtures('fx'),\n"
+                    "]"
+                ),
+                "pkg/test_a.py": (
+                    "def test_a(x, request):\n    assert 'fx' in request.fixturenames\n"
+                ),
+            }
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=2)
+
+    def test_applies_to_all_descendants(self, pytester: Pytester) -> None:
+        pytester.makeini("[pytest]\nmarkers = pkgmark\n")
+        pytester.makepyfile(
+            **{
+                "pkg/__init__.py": "import pytest\npytestmark = pytest.mark.pkgmark",
+                "pkg/test_a.py": "def test_a(): pass",
+                "pkg/sub/__init__.py": "",
+                "pkg/sub/test_sub.py": "def test_sub(): pass",
+                "pkg/plain/test_plain.py": "def test_plain(): pass",
+                "docpkg/__init__.py": (
+                    "import pytest\npytestmark = pytest.mark.pkgmark"
+                ),
+            }
+        )
+        pytester.makefile(
+            ".txt",
+            **{
+                "pkg/test_doc": ">>> 1\n1",
+                "docpkg/test_doc": ">>> 2\n2",
+            },
+        )
+        result = pytester.runpytest("--doctest-glob=*.txt")
+        result.assert_outcomes(passed=5)
+        result = pytester.runpytest("--doctest-glob=*.txt", "-m", "not pkgmark")
+        result.assert_outcomes(deselected=5)
+        result = pytester.runpytest("--doctest-glob=*.txt", "-k", "pkgmark")
+        result.assert_outcomes(passed=5)
+
+    def test_init_module_does_not_duplicate(self, pytester: Pytester) -> None:
+        pytester.makeini("[pytest]\npython_files = *.py\nmarkers = pkgmark\n")
+        pytester.makepyfile(
+            **{
+                "pkg/__init__.py": (
+                    "import pytest\n"
+                    "pytestmark = pytest.mark.pkgmark\n"
+                    "def test_in_init(): pass"
+                ),
+            }
+        )
+        (item,) = pytester.inline_genitems("pkg")[0]
+        found = list(item.iter_markers_with_node("pkgmark"))
+        assert len(found) == 1
+        assert isinstance(found[0][0], pytest.Package)
+
+    def test_marks_loaded_once(self, pytester: Pytester) -> None:
+        pytester.makeini("[pytest]\nmarkers = pkgmark\n")
+        pytester.makepyfile(
+            **{
+                "pkg/__init__.py": "import pytest\npytestmark = pytest.mark.pkgmark",
+                "pkg/test_a.py": "def test_a(): pass",
+                "pkg/test_b.py": "def test_b(): pass",
+            }
+        )
+        items, _ = pytester.inline_genitems("pkg/test_a.py", "pkg/test_b.py")
+        assert len(items) == 2
+        for item in items:
+            assert len(list(item.iter_markers("pkgmark"))) == 1, item.nodeid
+
+        items = pytester.getitems(pytester.path / "pkg")
+        (package,) = (
+            node for node in items[0].iter_parents() if isinstance(node, pytest.Package)
+        )
+        list(package.collect())
+        list(package.collect())
+        assert [mark.name for mark in package.own_markers] == ["pkgmark"]
+        assert len(list(items[0].iter_markers("pkgmark"))) == 1

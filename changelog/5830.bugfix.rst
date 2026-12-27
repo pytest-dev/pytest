@@ -1,0 +1,1 @@
+:globalvar:`pytestmark` in a package's ``__init__.py`` now applies to all tests in that package.
