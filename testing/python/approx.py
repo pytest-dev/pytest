@@ -1826,6 +1826,60 @@ class TestApproxDatetime:
             {"t": datetime(2024, 1, 1, 12, 0, 0)}, abs=timedelta(seconds=1)
         )
 
+    def test_timedelta_rel_tolerance_floors_microseconds(self):
+        from datetime import timedelta
+
+        # 600us * 0.001 = 0.6us -> floors to 0us, matching numeric approx(600).
+        assert timedelta(microseconds=601) != approx(
+            timedelta(microseconds=600), rel=0.001
+        )
+        assert timedelta(microseconds=600) == approx(
+            timedelta(microseconds=600), rel=0.001
+        )
+        assert 601 != approx(600, rel=0.001)
+
+        # 15us * 0.1 = 1.5us -> timedelta * float rounded half-to-even to 2us.
+        assert timedelta(microseconds=17) != approx(timedelta(microseconds=15), rel=0.1)
+        assert timedelta(microseconds=16) == approx(timedelta(microseconds=15), rel=0.1)
+        assert 17 != approx(15, rel=0.1)
+
+        # 10us * 0.3 == 3.0us must continue passing (#15779).
+        assert timedelta(microseconds=13) == approx(timedelta(microseconds=10), rel=0.3)
+        assert timedelta(microseconds=14) != approx(timedelta(microseconds=10), rel=0.3)
+        assert 13 == approx(10, rel=0.3)
+
+        # Negative expected timedeltas apply tolerance symmetrically.
+        assert timedelta(microseconds=-601) != approx(
+            timedelta(microseconds=-600), rel=0.001
+        )
+        assert timedelta(microseconds=-17) != approx(
+            timedelta(microseconds=-15), rel=0.1
+        )
+        assert timedelta(microseconds=-13) == approx(
+            timedelta(microseconds=-10), rel=0.3
+        )
+
+        # Combining abs and rel takes max(abs_tolerance, floored rel_tolerance).
+        assert timedelta(microseconds=601) == approx(
+            timedelta(microseconds=600), rel=0.001, abs=timedelta(microseconds=1)
+        )
+        assert timedelta(microseconds=602) != approx(
+            timedelta(microseconds=600), rel=0.001, abs=timedelta(microseconds=1)
+        )
+
+        # Larger timedeltas match plain microsecond count comparisons.
+        expected_td = timedelta(days=1000)
+        expected_us = expected_td // timedelta(microseconds=1)
+        # 86_400_000_000_000 * 1e-12 = 86.4 -> floors to 86us.
+        assert expected_td + timedelta(microseconds=86) == approx(
+            expected_td, rel=1e-12
+        )
+        assert expected_td + timedelta(microseconds=87) != approx(
+            expected_td, rel=1e-12
+        )
+        assert expected_us + 86 == approx(expected_us, rel=1e-12)
+        assert expected_us + 87 != approx(expected_us, rel=1e-12)
+
 
 class MyVec3:  # incomplete
     """sequence like"""

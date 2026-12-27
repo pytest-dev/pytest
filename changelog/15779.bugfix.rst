@@ -1,0 +1,1 @@
+:func:`pytest.approx` on ``datetime.timedelta`` values now floors the relative tolerance to whole microseconds instead of rounding to the nearest microsecond, matching numeric comparisons on microsecond counts.
