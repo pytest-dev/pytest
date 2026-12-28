@@ -1,1 +1,0 @@
-Fix ``TestAssertionRewrite.test_len`` when running with ``-vv`` or higher verbosity.
