@@ -233,6 +233,9 @@ def showhelp(config: Config) -> None:
         ("PYTEST_DEBUG_TEMPROOT", "Override the system temporary directory"),
         ("PYTEST_THEME", "The Pygments style to use for code output"),
         ("PYTEST_THEME_MODE", "Set the PYTEST_THEME to be either 'dark' or 'light'"),
+        ("PY_COLORS", "Set to 1 to use color, or 0 to disable color in output"),
+        ("NO_COLOR", "Set to a non-empty value to disable color in terminal output"),
+        ("FORCE_COLOR", "Set to a non-empty value to use color in terminal output"),
     ]
     for name, help in vars:
         tw.line(f"  {name:<24} {help}")

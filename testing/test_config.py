@@ -10,9 +10,11 @@ from pathlib import Path
 import re
 import sys
 import textwrap
+from types import TracebackType
 from typing import Any
 from typing import cast
 from typing import Literal
+import warnings
 
 import _pytest._code
 from _pytest.assertion.rewrite import AssertionRewritingHook
@@ -132,6 +134,16 @@ class TestParseIni:
         result.stderr.fnmatch_lines(
             ["*tox.ini: 'minversion' requires pytest-999.0, actual pytest-*"]
         )
+
+    def test_ini_invalid_minversion(self, pytester: Pytester) -> None:
+        """An unparsable minversion is a usage error, not a traceback."""
+        pytester.makeini("[pytest]\nminversion = abc\n")
+        result = pytester.runpytest()
+        assert result.ret == pytest.ExitCode.USAGE_ERROR
+        result.stderr.fnmatch_lines(
+            ["*tox.ini: 'minversion' expects a version number, got 'abc'"]
+        )
+        result.stderr.no_fnmatch_line("*InvalidVersion*")
 
     @pytest.mark.parametrize(
         "section, name",
@@ -1180,6 +1192,43 @@ class TestConfigAPI:
         ):
             result = config.getini("myname")
         assert result == ["value1", "value2"]
+
+    def test_addini_string_non_str_warning_not_shared_across_raises(
+        self, pytester: Pytester
+    ) -> None:
+        """Each raise must use a fresh warning instance (#15565)."""
+        pytester.makeconftest(
+            """
+            def pytest_addoption(parser):
+                parser.addini("myname", "", type="string")
+            """
+        )
+        pytester.makepyprojecttoml(
+            """
+            [tool.pytest.ini_options]
+            myname = ["value1", "value2"]
+            """
+        )
+        config = pytester.parseconfig()
+
+        def count_frames(tb: TracebackType | None) -> int:
+            n = 0
+            while tb is not None:
+                n += 1
+                tb = tb.tb_next
+            return n
+
+        def raise_and_capture() -> pytest.PytestRemovedIn10Warning:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", pytest.PytestRemovedIn10Warning)
+                with pytest.raises(pytest.PytestRemovedIn10Warning) as excinfo:
+                    config.getini("myname")
+            return excinfo.value
+
+        exc1 = raise_and_capture()
+        exc2 = raise_and_capture()
+        assert exc1 is not exc2
+        assert count_frames(exc2.__traceback__) <= count_frames(exc1.__traceback__)
 
     UNION_CONFTEST = """
         def pytest_addoption(parser):
@@ -3630,7 +3679,6 @@ class TestNativeTomlOptionTypes:
     @pytest.mark.parametrize(
         ("name", "value"),
         [
-            ("verbosity_assertions", '"loud"'),
             ("log_file_mode", '"x"'),
             ("parametrize_long_str_id_strategy", '"bogus"'),
         ],
@@ -3645,3 +3693,36 @@ class TestNativeTomlOptionTypes:
         pytester.maketoml("[pytest]\nverbosity_assertions = 2\n")
         config = pytester.parseconfig()
         assert config.get_verbosity(Config.VERBOSITY_ASSERTIONS) == 2
+
+    def test_get_verbosity_numeric_string_deprecated(self, pytester: Pytester) -> None:
+        pytester.maketoml('[pytest]\nverbosity_assertions = "2"\n')
+        pytester.makepyfile(
+            """
+            from pytest import Config
+
+            def test_a(pytestconfig):
+                assert pytestconfig.get_verbosity(Config.VERBOSITY_ASSERTIONS) == 2
+
+            def test_b(pytestconfig):
+                assert pytestconfig.get_verbosity(Config.VERBOSITY_ASSERTIONS) == 2
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=2, warnings=1)
+        result.stdout.fnmatch_lines(
+            ["*PytestRemovedIn10Warning: verbosity_assertions = '2' in TOML*"]
+        )
+
+    def test_get_verbosity_ini_numeric_string(self, pytester: Pytester) -> None:
+        pytester.makeini("[pytest]\nverbosity_assertions = 2\n")
+        config = pytester.parseconfig()
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            assert config.get_verbosity(Config.VERBOSITY_ASSERTIONS) == 2
+
+    @pytest.mark.parametrize("toml_value", ['"loud"', "true", "2.5"])
+    def test_get_verbosity_invalid(self, pytester: Pytester, toml_value: str) -> None:
+        pytester.maketoml(f"[pytest]\nverbosity_assertions = {toml_value}\n")
+        config = pytester.parseconfig()
+        with pytest.raises(UsageError, match="verbosity_assertions"):
+            config.get_verbosity(Config.VERBOSITY_ASSERTIONS)
