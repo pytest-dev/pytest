@@ -1029,20 +1029,14 @@ def test_pytester_subprocess_with_non_string_plugins(pytester: Pytester) -> None
 
 def test_pytester_plugins_inprocess_deprecated(pytester: Pytester) -> None:
     """In-process runs ignore `.plugins` and warn about it (#2126)."""
-    configured = []
-
-    class MyPlugin:
-        def pytest_configure(self, config: pytest.Config) -> None:
-            configured.append(config)
-
     pytester.makepyfile("def test_x(): pass")
-    pytester.plugins = [MyPlugin()]
+    # Would fail the run with a usage error if it were loaded.
+    pytester.plugins = ["pytester_2126_no_such_plugin"]
     with pytest.warns(
         pytest.PytestRemovedIn11Warning, match=r"pytester\.plugins is ignored"
     ):
         reprec = pytester.inline_run()
     reprec.assertoutcome(passed=1)
-    assert configured == []
 
 
 def test_pytester_runpytest_plugins_argument_both_modes(pytester: Pytester) -> None:
