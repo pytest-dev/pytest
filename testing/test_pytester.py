@@ -538,6 +538,9 @@ def test_linematcher_regex_does_not_treat_pattern_as_exact(method: str) -> None:
     with pytest.raises(pytest.fail.Exception):
         getattr(lm, method)(["^ready$"])
 
+    lm = LineMatcher(["ready"])
+    getattr(lm, method)(["ready"])
+
 
 def test_linematcher_consecutive() -> None:
     lm = LineMatcher(["1", "", "2"])
