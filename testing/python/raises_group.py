@@ -436,6 +436,19 @@ def test_check() -> None:
         raise ExceptionGroup("", (ValueError(),))
 
 
+def test_check_exception_on_contained_exception_does_not_escape() -> None:
+    def check_group(e: ExceptionGroup[ValueError]) -> bool:
+        return len(e.exceptions) > 1
+
+    with (
+        fails_raises_group(
+            f"check {check_group!r} did not return True on the ExceptionGroup"
+        ),
+        RaisesGroup(ValueError, check=check_group),
+    ):
+        raise ExceptionGroup("", (ValueError(),))
+
+
 def test_unwrapped_match_check() -> None:
     def my_check(e: object) -> bool:  # pragma: no cover
         return True

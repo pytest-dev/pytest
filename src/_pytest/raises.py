@@ -1207,7 +1207,10 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
                 len(actual_exceptions) == len(self.expected_exceptions) == 1
                 and isinstance(expected := self.expected_exceptions[0], type)
                 # we explicitly break typing here :)
-                and self._check_check(actual_exceptions[0])  # type: ignore[arg-type]
+                # The check is intended for the exception group. It may therefore
+                # raise when called with the contained exception during this
+                # diagnostic-only suggestion.
+                and self._check_check_for_suggestion(actual_exceptions[0])
             ):
                 self._fail_reason = reason + (
                     f", but did return True for the expected {self._repr_expected(expected)}."
@@ -1218,6 +1221,13 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
             return False
 
         return True
+
+    def _check_check_for_suggestion(self, exception: BaseException) -> bool:
+        """Run ``check`` for the diagnostic suggestion without leaking user errors."""
+        try:
+            return self._check_check(exception)
+        except Exception:
+            return False
 
     @staticmethod
     def _check_expected(

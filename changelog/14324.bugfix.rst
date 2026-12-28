@@ -1,0 +1,1 @@
+RaisesGroup no longer lets an exception raised by its diagnostic ``check`` call on a contained exception escape.
