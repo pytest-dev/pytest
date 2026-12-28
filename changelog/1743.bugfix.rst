@@ -1,0 +1,1 @@
+:meth:`Config.fromdictargs <pytest.Config.fromdictargs>` now applies ``option_dict`` during config construction (before importing default plugins) and processes ``option_dict["plugins"]`` before command-line argument parsing so disabled default plugins are never imported and enabled plugins' options are recognized during parsing.

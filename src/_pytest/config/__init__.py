@@ -386,6 +386,7 @@ def get_config(
     plugins: Sequence[str | _PluggyPlugin] | None = None,
     *,
     prog: str | None = None,
+    option_dict: Mapping[str, Any] | None = None,
 ) -> Config:
     # Subsequent calls to main will create a fresh instance.
     pluginmanager = PytestPluginManager()
@@ -395,6 +396,15 @@ def get_config(
         dir=pathlib.Path.cwd(),
     )
     config = Config(pluginmanager, invocation_params=invocation_params, prog=prog)
+
+    if option_dict:
+        config.option.__dict__.update(option_dict)
+        # Handle any "no:plugin" entries from option_dict["plugins"] before
+        # importing default_plugins, mirroring consider_preparse(..., exclude_only=True).
+        for plugin in option_dict.get("plugins") or ():
+            plugin = plugin.strip()
+            if plugin.startswith("no:"):
+                pluginmanager.consider_pluginarg(plugin)
 
     if invocation_params.args:
         # Handle any "-p no:plugin" args.
@@ -1473,11 +1483,8 @@ class Config:
     @classmethod
     def fromdictargs(cls, option_dict: Mapping[str, Any], args: list[str]) -> Config:
         """Constructor usable for subprocesses."""
-        config = get_config(args)
-        config.option.__dict__.update(option_dict)
+        config = get_config(args, option_dict=option_dict)
         config.parse(args, addopts=False)
-        for x in config.option.plugins:
-            config.pluginmanager.consider_pluginarg(x)
         return config
 
     def _processopt(self, opt: Argument) -> None:
@@ -1794,6 +1801,8 @@ class Config:
             if warnings_plugin_enabled
             else contextlib.nullcontext()
         ):
+            for plugin in self.option.plugins or ():
+                self.pluginmanager.consider_pluginarg(plugin.strip())
             self.pluginmanager.consider_preparse(args, exclude_only=False)
             if (
                 not os.environ.get("PYTEST_DISABLE_PLUGIN_AUTOLOAD")

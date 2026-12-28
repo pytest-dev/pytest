@@ -1906,6 +1906,49 @@ class TestConfigFromdictargs:
         )
         assert config._inicfg.get("should_not_be_set") is None
 
+    def test_plugin_disabled_in_option_dict(self, _sys_snapshot) -> None:
+        """Plugins disabled in option_dict['plugins'] must be blocked before
+        default plugins are imported (#1743)."""
+        config = Config.fromdictargs(
+            {"plugins": ["no:cacheprovider"], "capture": "no"}, []
+        )
+        assert not config.pluginmanager.hasplugin("cacheprovider")
+        assert not hasattr(config.option, "cacheclear")
+
+    def test_plugin_enabled_in_option_dict_addoption(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch, _sys_snapshot
+    ) -> None:
+        """Plugins listed in option_dict['plugins'] must be loaded before
+        command-line parsing so their options are recognized (#1743)."""
+        plugin_file = tmp_path / "my_fromdict_plugin.py"
+        plugin_file.write_text(
+            textwrap.dedent(
+                """\
+                def pytest_addoption(parser):
+                    parser.addoption("--my-fromdict-opt", default="default")
+                """
+            ),
+            encoding="utf-8",
+        )
+        monkeypatch.syspath_prepend(str(tmp_path))
+        config = Config.fromdictargs(
+            {"plugins": ["my_fromdict_plugin"], "capture": "no"},
+            ["--my-fromdict-opt=hello"],
+        )
+        assert config.pluginmanager.hasplugin("my_fromdict_plugin")
+        assert config.option.my_fromdict_opt == "hello"
+
+    def test_plugin_reenabled_in_args_overrides_option_dict(
+        self, _sys_snapshot
+    ) -> None:
+        """CLI -p args can re-enable a plugin disabled in option_dict (#1743)."""
+        config = Config.fromdictargs(
+            {"plugins": ["no:cacheprovider"], "capture": "no"},
+            ["-p", "cacheprovider"],
+        )
+        assert config.pluginmanager.hasplugin("cacheprovider")
+        assert hasattr(config.option, "cacheclear")
+
 
 def test_options_on_small_file_do_not_blow_up(pytester: Pytester) -> None:
     def runfiletest(opts: Sequence[str]) -> None:
