@@ -80,6 +80,7 @@ def getmsg(
                 pytest.fail("function didn't raise at all")
             return None
 
+
 class TestAssertionRewrite:
     def test_place_initial_imports(self) -> None:
         s = """'Doc string'\nother = stuff"""
@@ -433,20 +434,20 @@ class TestAssertionRewrite:
         assert lines == ["assert cls == 42"]
 
     @pytest.mark.parametrize(
-            ("verbosity", "expected_line"),
-            [
-                (
-                    0,
-                    "assert '123456789012...901234567890A' "
-                    "== '123456789012...901234567890B'",
-                ),
-                (
-                    2,
-                    "assert '12345678901234567890123456789012345678901234567890A' "
-                    "== '12345678901234567890123456789012345678901234567890B'",
-                ),
-            ],
-        )
+        ("verbosity", "expected_line"),
+        [
+            (
+                0,
+                "assert '123456789012...901234567890A' "
+                "== '123456789012...901234567890B'",
+            ),
+            (
+                2,
+                "assert '12345678901234567890123456789012345678901234567890A' "
+                "== '12345678901234567890123456789012345678901234567890B'",
+            ),
+        ],
+    )
     def test_assertrepr_compare_same_width(
         self, verbosity: int, expected_line: str
     ) -> None:
