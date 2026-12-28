@@ -67,6 +67,30 @@ def test_fixtures_return_annotation(pytester: Pytester) -> None:
     )
 
 
+def test_fixtures_return_annotation_autouse(pytester: Pytester) -> None:
+    p = pytester.makepyfile(
+        '''
+        import pytest
+        @pytest.fixture(autouse=True)
+        def auto() -> int:
+            """auto docstring"""
+        def test_one():
+            pass
+    '''
+    )
+
+    result = pytester.runpytest("--fixtures-per-test", p)
+    assert result.ret == 0
+
+    result.stdout.fnmatch_lines(
+        [
+            "*fixtures used by test_one*",
+            "auto -> int [[]autouse[]] -- test_fixtures_return_annotation_autouse.py:2",
+            "    auto docstring",
+        ]
+    )
+
+
 def test_fixtures_in_conftest(pytester: Pytester) -> None:
     pytester.makeconftest(
         '''
