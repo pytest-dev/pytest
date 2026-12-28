@@ -2296,7 +2296,7 @@ def _exceptiongroup_common(
         match_lines.append(r"SyntaxError: <no detail available>")
 
     match_lines += [
-        r"  + Exception Group Traceback (most recent call last):",
+        r"  \+ Exception Group Traceback \(most recent call last\):",
         rf"  \| {pre_catch}BaseExceptionGroup: Oops \(2 sub-exceptions\)",
         r"    \| ValueError: From f\(\)",
         r"    \| BaseException: From g\(\)",
