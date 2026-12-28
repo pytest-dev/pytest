@@ -1193,7 +1193,9 @@ def test_RaisesExc_check() -> None:
 
 
 @pytest.mark.parametrize("values", [("first", "second"), ("second", "first")])
-def test_RaisesExc_check_assertion_tries_other_exception(values: tuple[str, str]) -> None:
+def test_RaisesExc_check_assertion_tries_other_exception(
+    values: tuple[str, str],
+) -> None:
     def check_first(exc: ValueError) -> bool:
         assert exc.args == ("first",)
         return True
