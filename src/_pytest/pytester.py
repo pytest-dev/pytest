@@ -1420,6 +1420,7 @@ class Pytester:
             popen.stdin.close()
         elif isinstance(stdin, bytes):
             assert popen.stdin is not None
+
             # Write in a thread so a child which exits early or never reads
             # stdin cannot raise BrokenPipeError or block the caller (#15472).
             def write_stdin() -> None:
