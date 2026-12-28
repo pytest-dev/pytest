@@ -82,8 +82,6 @@ def getmsg(
         pytest.fail("function didn't raise at all")
 
 
-
-
 class TestAssertionRewrite:
     def test_place_initial_imports(self) -> None:
         s = """'Doc string'\nother = stuff"""
