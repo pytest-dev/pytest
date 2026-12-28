@@ -1360,11 +1360,13 @@ class FixtureDef(Generic[FixtureValue]):
             result: FixtureValue = ihook.pytest_fixture_setup(
                 fixturedef=self, request=request
             )
-        except TEST_OUTCOME as e:
+        except BaseException as e:
             if self.cached_result is None:
                 # Another hook can fail before the default setup hook caches
-                # its result. Cache that failure too, so finalization and
-                # parameter changes follow the normal fixture lifecycle.
+                # its result, and the default hook doesn't cache exceptions
+                # like KeyboardInterrupt or SystemExit (#15067). Cache those
+                # failures too, so finalization and parameter changes follow
+                # the normal fixture lifecycle.
                 self.cached_result = (
                     None,
                     self.cache_key(request),

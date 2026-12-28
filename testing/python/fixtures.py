@@ -4701,6 +4701,57 @@ def test_fixture_setup_hook_failure_finalizes(
     )
 
 
+def test_fixture_setup_keyboard_interrupt_runs_finalizers(pytester: Pytester) -> None:
+    """Finalizers added before setup is interrupted still run (#15067)."""
+    pytester.makepyfile(
+        """
+        import pytest
+
+        @pytest.fixture
+        def resource(request):
+            request.addfinalizer(lambda: print("finalizer ran"))
+            raise KeyboardInterrupt
+
+        def test_it(resource):
+            pass
+        """
+    )
+    result = pytester.runpytest_subprocess("-s")
+    assert result.ret == ExitCode.INTERRUPTED
+    result.stdout.fnmatch_lines(["*finalizer ran*"])
+
+
+@pytest.mark.parametrize("scope, setups", [("function", 2), ("module", 1)])
+def test_fixture_setup_system_exit_is_cached(
+    pytester: Pytester, scope: str, setups: int
+) -> None:
+    """SystemExit in setup doesn't stop the session, so later tests must see
+    it too, not an internal error (#15067)."""
+    pytester.makepyfile(
+        f"""
+        import pytest
+
+        @pytest.fixture(scope={scope!r})
+        def resource(request):
+            request.addfinalizer(lambda: print("FIN"))
+            raise SystemExit("setup failed")
+
+        def test_1(resource):
+            pass
+
+        def test_2(resource):
+            pass
+        """
+    )
+    result = pytester.runpytest("-s")
+    result.assert_outcomes(errors=2)
+    output = result.stdout.str()
+    assert output.count("E       SystemExit: setup failed") == 2
+    # Match whole lines, since the traceback shows the fixture source too.
+    finalizer_runs = [line for line in result.outlines if line.endswith("FIN")]
+    assert len(finalizer_runs) == setups
+
+
 def test_fixture_post_finalizer_hook_exception(pytester: Pytester) -> None:
     """Test that exceptions in pytest_fixture_post_finalizer hook are caught.
 
