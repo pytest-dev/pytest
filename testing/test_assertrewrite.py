@@ -19,6 +19,7 @@ import py_compile
 import re
 import stat
 import sys
+from tabnanny import verbose
 import textwrap
 from typing import cast
 from unittest import mock
@@ -440,7 +441,7 @@ class TestAssertionRewrite:
                 0,
                 "assert '123456789012...901234567890A' "
                 "== '123456789012...901234567890B'",
-                id="",
+                id="default",
             ),
             pytest.param(
                 2,
@@ -976,12 +977,12 @@ class TestAssertionRewrite:
         getmsg(f5, must_pass=True)
 
     @pytest.mark.parametrize(
-        ("verbose", "expected"),
+        ("verbosity", "expected"),
         [
             pytest.param(
                 0,
                 "assert 10 == 11\n +  where 10 = len([0, 1, 2, 3, 4, 5, ...])",
-                id="",
+                id="default",
             ),
             pytest.param(
                 2,
@@ -990,12 +991,12 @@ class TestAssertionRewrite:
             ),
         ],
     )
-    def test_len(self, verbose, expected):
+    def test_len(self, verbosity, expected):
         def f():
             values = list(range(10))
             assert len(values) == 11
 
-        assert getmsg(f, verbosity=verbose) == expected
+        assert getmsg(f, verbosity=verbosity) == expected
 
     def test_custom_reprcompare(self, monkeypatch) -> None:
         def my_reprcompare1(op, left, right) -> str:
