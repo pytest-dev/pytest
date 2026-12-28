@@ -967,7 +967,13 @@ class TestAssertionRewrite:
             assert len(values) == 11
 
         msg = getmsg(f)
-        assert msg == "assert 10 == 11\n +  where 10 = len([0, 1, 2, 3, 4, 5, ...])"
+
+        if request.config.getoption("verbose") > 1:
+            where = " +  where 10 = len([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])"
+        else:
+            where = " +  where 10 = len([0, 1, 2, 3, 4, 5, ...])"
+
+        assert msg == "assert 10 == 11\n" + where
 
     def test_custom_reprcompare(self, monkeypatch) -> None:
         def my_reprcompare1(op, left, right) -> str:
