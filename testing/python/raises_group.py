@@ -1259,7 +1259,10 @@ def test_RaisesExc_check_assertion_failure_message() -> None:
         return True
 
     with pytest.raises(Failed) as excinfo:
-        with RaisesGroup(RaisesExc(ValueError, check=check_first), TypeError):
+        with RaisesGroup(
+            RaisesExc(ValueError, check=check_first),  # type: ignore[arg-type]
+            TypeError,
+        ):
             raise ExceptionGroup("", [ValueError("second"), TypeError()])
 
     assert "check raised AssertionError" in str(excinfo.value)
