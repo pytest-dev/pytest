@@ -1,0 +1,1 @@
+Fixed ``pytester.run()`` and ``pytester.popen()`` raising ``BrokenPipeError`` or blocking when the child process exits without reading a large ``stdin`` given as bytes.
