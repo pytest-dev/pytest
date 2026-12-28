@@ -470,11 +470,22 @@ class AbstractRaises(ABC, Generic[BaseExcT_co]):
     def _check_check(
         self: AbstractRaises[BaseExcT_1],
         exception: BaseExcT_1,
+        *,
+        allow_assert: bool = False,
     ) -> bool:
         if self.check is None:
             return True
 
-        if self.check(exception):
+        try:
+            check_result = self.check(exception)
+        except AssertionError as exc:
+            if not allow_assert:
+                raise
+            message = str(exc) or repr(exc)
+            self._fail_reason = f"check raised AssertionError: {message}"
+            return False
+
+        if check_result:
             return True
 
         check_repr = "" if self._nested else " " + repr_callable(self.check)
@@ -528,7 +539,10 @@ class AbstractRaises(ABC, Generic[BaseExcT_co]):
 
     @abstractmethod
     def matches(
-        self: AbstractRaises[BaseExcT_1], exception: BaseException
+        self: AbstractRaises[BaseExcT_1],
+        exception: BaseException,
+        *,
+        _allow_assert: bool = False,
     ) -> TypeGuard[BaseExcT_1]:
         """Check if an exception matches the requirements of this AbstractRaises.
         If it fails, :meth:`AbstractRaises.fail_reason` should be set.
@@ -638,6 +652,8 @@ class RaisesExc(AbstractRaises[BaseExcT_co_default]):
     def matches(
         self,
         exception: BaseException | None,
+        *,
+        _allow_assert: bool = False,
     ) -> TypeGuard[BaseExcT_co_default]:
         """Check if an exception matches the requirements of this :class:`RaisesExc`.
         If it fails, :attr:`RaisesExc.fail_reason` will be set.
@@ -668,7 +684,7 @@ class RaisesExc(AbstractRaises[BaseExcT_co_default]):
         if not self._check_match(exception):
             return False
 
-        return self._check_check(exception)
+        return self._check_check(exception, allow_assert=_allow_assert)
 
     def __repr__(self) -> str:
         parameters = []
@@ -1089,16 +1105,22 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
     def matches(
         self: RaisesGroup[ExcT_1],
         exception: BaseException | None,
+        *,
+        _allow_assert: bool = False,
     ) -> TypeGuard[ExceptionGroup[ExcT_1]]: ...
     @overload
     def matches(
         self: RaisesGroup[BaseExcT_1],
         exception: BaseException | None,
+        *,
+        _allow_assert: bool = False,
     ) -> TypeGuard[BaseExceptionGroup[BaseExcT_1]]: ...
 
     def matches(
         self,
         exception: BaseException | None,
+        *,
+        _allow_assert: bool = False,
     ) -> bool:
         """Check if an exception matches the requirements of this RaisesGroup.
         If it fails, `RaisesGroup.fail_reason` will be set.
@@ -1127,7 +1149,9 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
                 return False
             # if we have 1 expected exception, check if it would work even if
             # allow_unwrapped is not set
-            res = self._check_expected(self.expected_exceptions[0], exception)
+            res = self._check_expected(
+                self.expected_exceptions[0], exception, allow_assert=_allow_assert
+            )
             if res is None and self.allow_unwrapped:
                 return True
 
@@ -1170,6 +1194,7 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
         if not self._check_exceptions(
             exception,
             actual_exceptions,
+            allow_assert=_allow_assert,
         ):
             self._fail_reason = cast(str, self._fail_reason)
             assert self._fail_reason is not None
@@ -1185,6 +1210,7 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
                 and self._check_exceptions(
                     exception,
                     self._unroll_exceptions(exception.exceptions),
+                    allow_assert=_allow_assert,
                 )
             ):
                 # only indent if it's a single-line reason. In a multi-line there's already
@@ -1199,7 +1225,7 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
             return False
 
         # Only run `self.check` once we know `exception` is of the correct type.
-        if not self._check_check(exception):
+        if not self._check_check(exception, allow_assert=_allow_assert):
             reason = (
                 cast(str, self._fail_reason) + f" on the {type(exception).__name__}"
             )
@@ -1207,7 +1233,7 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
                 len(actual_exceptions) == len(self.expected_exceptions) == 1
                 and isinstance(expected := self.expected_exceptions[0], type)
                 # we explicitly break typing here :)
-                and self._check_check(actual_exceptions[0])  # type: ignore[arg-type]
+                and self._check_check(actual_exceptions[0])
             ):
                 self._fail_reason = reason + (
                     f", but did return True for the expected {self._repr_expected(expected)}."
@@ -1225,12 +1251,14 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
             type[BaseException] | RaisesExc[BaseException] | RaisesGroup[BaseException]
         ),
         exception: BaseException,
+        *,
+        allow_assert: bool = False,
     ) -> str | None:
         """Helper method for `RaisesGroup.matches` and `RaisesGroup._check_exceptions`
         to check one of potentially several expected exceptions."""
         if isinstance(expected_type, type):
             return _check_raw_type(expected_type, exception)
-        res = expected_type.matches(exception)
+        res = expected_type.matches(exception, _allow_assert=allow_assert)
         if res:
             return None
         assert expected_type.fail_reason is not None
@@ -1263,9 +1291,15 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
         self,
         _exception: BaseException,
         actual_exceptions: Sequence[BaseException],
+        *,
+        allow_assert: bool = False,
     ) -> bool:
         """Helper method for RaisesGroup.matches that attempts to pair up expected and actual exceptions"""
         # The _exception parameter is not used, but necessary for the TypeGuard
+
+        allow_assert = allow_assert or not (
+            1 == len(actual_exceptions) == len(self.expected_exceptions)
+        )
 
         # full table with all results
         results = ResultHolder(self.expected_exceptions, actual_exceptions)
@@ -1280,7 +1314,11 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
         # loop over expected exceptions first to get a more predictable result
         for i_exp, expected in enumerate(self.expected_exceptions):
             for i_rem in remaining_actual:
-                res = self._check_expected(expected, actual_exceptions[i_rem])
+                res = self._check_expected(
+                    expected,
+                    actual_exceptions[i_rem],
+                    allow_assert=allow_assert,
+                )
                 results.set_result(i_exp, i_rem, res)
                 if res is None:
                     remaining_actual.remove(i_rem)
@@ -1306,7 +1344,9 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
                 if results.has_result(i_exp, i_actual):
                     continue
                 results.set_result(
-                    i_exp, i_actual, self._check_expected(expected, actual)
+                    i_exp,
+                    i_actual,
+                    self._check_expected(expected, actual, allow_assert=allow_assert),
                 )
 
         successful_str = (

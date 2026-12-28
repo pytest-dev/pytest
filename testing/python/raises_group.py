@@ -1192,6 +1192,89 @@ def test_RaisesExc_check() -> None:
         raise ExceptionGroup("", [ExceptionGroup("", [OSError(6, "")])])
 
 
+@pytest.mark.parametrize("values", [("first", "second"), ("second", "first")])
+def test_RaisesExc_check_assertion_tries_other_exception(values: tuple[str, str]) -> None:
+    def check_first(exc: ValueError) -> bool:
+        assert exc.args == ("first",)
+        return True
+
+    def check_second(exc: ValueError) -> bool:
+        assert exc.args == ("second",)
+        return True
+
+    with RaisesGroup(
+        RaisesExc(ValueError, check=check_first),
+        RaisesExc(ValueError, check=check_second),
+    ):
+        raise ExceptionGroup("", [ValueError(values[0]), ValueError(values[1])])
+
+
+def test_RaisesExc_check_assertion_in_nested_group() -> None:
+    def check_first(exc: ValueError) -> bool:
+        assert exc.args == ("first",)
+        return True
+
+    def check_second(exc: ValueError) -> bool:
+        assert exc.args == ("second",)
+        return True
+
+    with RaisesGroup(
+        RaisesGroup(
+            RaisesExc(ValueError, check=check_first),
+            RaisesExc(ValueError, check=check_second),
+        )
+    ):
+        raise ExceptionGroup(
+            "", [ExceptionGroup("", [ValueError("second"), ValueError("first")])]
+        )
+
+
+def test_RaisesExc_check_assertion_tries_other_nested_group() -> None:
+    def check_first(exc: ValueError) -> bool:
+        assert exc.args == ("first",)
+        return True
+
+    def check_second(exc: ValueError) -> bool:
+        assert exc.args == ("second",)
+        return True
+
+    with RaisesGroup(
+        RaisesGroup(RaisesExc(ValueError, check=check_first)),
+        RaisesGroup(RaisesExc(ValueError, check=check_second)),
+    ):
+        raise ExceptionGroup(
+            "",
+            [
+                ExceptionGroup("", [ValueError("second")]),
+                ExceptionGroup("", [ValueError("first")]),
+            ],
+        )
+
+
+def test_RaisesExc_check_assertion_failure_message() -> None:
+    def check_first(exc: ValueError) -> bool:
+        assert exc.args == ("first",)
+        return True
+
+    with pytest.raises(Failed) as excinfo:
+        with RaisesGroup(RaisesExc(ValueError, check=check_first), TypeError):
+            raise ExceptionGroup("", [ValueError("second"), TypeError()])
+
+    assert "check raised AssertionError" in str(excinfo.value)
+    assert "('second',) == ('first',)" in str(excinfo.value)
+
+
+def test_RaisesExc_check_assertion_propagates_for_single_pair() -> None:
+    def check_first(exc: ValueError) -> bool:
+        assert exc.args == ("first",)
+        return True
+
+    with pytest.raises(AssertionError, match=r"\('second',\) == \('first',\)"):
+        RaisesGroup(RaisesExc(ValueError, check=check_first)).matches(
+            ExceptionGroup("", [ValueError("second")])
+        )
+
+
 def test_raisesexc_tostring() -> None:
     assert str(RaisesExc(ValueError)) == "RaisesExc(ValueError)"
     assert str(RaisesExc(match="[a-z]")) == "RaisesExc(match='[a-z]')"

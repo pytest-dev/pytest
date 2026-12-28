@@ -1,0 +1,1 @@
+``RaisesGroup`` now treats an ``AssertionError`` raised by a nested ``check`` as a failed pairing and includes its message in the failure report, allowing the matcher to try another raised exception.
