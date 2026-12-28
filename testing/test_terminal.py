@@ -4171,13 +4171,10 @@ class TestInstafail:
         )
         assert str(result.stdout).count("_ T.test_sub (i=0) _") == 1
 
-    def test_pdb_shows_failure_once(self, failing_file, pytester: Pytester) -> None:
-        pytester.makeconftest(
-            """
-            import _pytest.debugging
-            _pytest.debugging.post_mortem = lambda tb: None
-            """
-        )
+    def test_pdb_shows_failure_once(
+        self, failing_file, pytester: Pytester, monkeypatch: MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr("_pytest.debugging.post_mortem", lambda tb: None)
         result = pytester.runpytest("--instafail", "--pdb")
         result.stdout.fnmatch_lines(["*> traceback >*", "E * BOOM"])
         assert str(result.stdout).count('assert 0, "BOOM"') == 1
