@@ -796,12 +796,10 @@ class AssertionRewriter(ast.NodeVisitor):
         nodes: list[tuple[ast.AST, bool]] = [(mod, False)]
         while nodes:
             node, in_class = nodes.pop()
-            if isinstance(node, ast.ClassDef):
-                in_class = True
-            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
                 if self.is_rewrite_disabled(ast.get_docstring(node, clean=False) or ""):
                     continue
-                in_class = False
+                in_class = isinstance(node, ast.ClassDef)
             for name, field in ast.iter_fields(node):
                 if isinstance(field, list):
                     new: list[ast.AST] = []

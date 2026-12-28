@@ -1,1 +1,1 @@
-Adding ``PYTEST_DONT_REWRITE`` to a function's docstring now disables assertion rewriting for that function and any functions nested inside it.
+``PYTEST_DONT_REWRITE`` in a function or class docstring now disables assertion rewriting in that scope, including nested functions and methods.

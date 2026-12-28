@@ -597,6 +597,9 @@ You can control which assertions pytest rewrites.
   nested inside it. Other functions in the module still get detailed
   assertion explanations.
 
+* To disable rewriting for all methods of a class, add
+  ``PYTEST_DONT_REWRITE`` to the class docstring.
+
 * Disable rewriting for a specific module by adding the string
   ``PYTEST_DONT_REWRITE`` to its docstring.
 
