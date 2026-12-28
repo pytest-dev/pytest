@@ -436,15 +436,17 @@ class TestAssertionRewrite:
     @pytest.mark.parametrize(
         ("verbosity", "expected_line"),
         [
-            (
+            pytest.param(
                 0,
                 "assert '123456789012...901234567890A' "
                 "== '123456789012...901234567890B'",
+                id="",
             ),
-            (
+            pytest.param(
                 2,
                 "assert '12345678901234567890123456789012345678901234567890A' "
                 "== '12345678901234567890123456789012345678901234567890B'",
+                id="vv",
             ),
         ],
     )
@@ -979,7 +981,7 @@ class TestAssertionRewrite:
             pytest.param(
                 0,
                 "assert 10 == 11\n +  where 10 = len([0, 1, 2, 3, 4, 5, ...])",
-                id="v",
+                id="",
             ),
             pytest.param(
                 2,
