@@ -26,6 +26,7 @@ import shutil
 import site
 import subprocess
 import sys
+import threading
 import traceback
 from typing import Any
 from typing import Final
@@ -1419,7 +1420,21 @@ class Pytester:
             popen.stdin.close()
         elif isinstance(stdin, bytes):
             assert popen.stdin is not None
-            popen.stdin.write(stdin)
+            # Write in a thread so a child which exits early or never reads
+            # stdin cannot raise BrokenPipeError or block the caller (#15472).
+            def write_stdin() -> None:
+                assert popen.stdin is not None
+                try:
+                    popen.stdin.write(stdin)
+                except (BrokenPipeError, OSError):
+                    pass
+                finally:
+                    try:
+                        popen.stdin.close()
+                    except (BrokenPipeError, OSError):
+                        pass
+
+            threading.Thread(target=write_stdin, daemon=True).start()
 
         return popen
 
@@ -1476,7 +1491,8 @@ class Pytester:
                 stdout=f1,
                 stderr=f2,
             )
-            if popen.stdin is not None:
+            if popen.stdin is not None and not isinstance(stdin, bytes):
+                # For bytes stdin, the writer thread in popen() closes it.
                 popen.stdin.close()
 
             def handle_timeout() -> None:
