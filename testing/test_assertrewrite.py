@@ -38,8 +38,6 @@ from _pytest.assertion.rewrite import PYTEST_TAG
 from _pytest.assertion.rewrite import rewrite_asserts
 from _pytest.config import Config
 from _pytest.config import ExitCode
-from _pytest.fixtures import pytestconfig
-from _pytest.monkeypatch import monkeypatch
 from _pytest.pathlib import make_numbered_dir
 from _pytest.pytester import Pytester
 import pytest
@@ -56,7 +54,6 @@ def getmsg(
     extra_ns: Mapping[str, object] | None = None,
     *,
     must_pass: bool = False,
-
 ) -> str | None:
     """Rewrite the assertions in f, run it, and get the failure message."""
     src = "\n".join(_pytest._code.Code.from_function(f).source().lines)
@@ -434,7 +431,6 @@ class TestAssertionRewrite:
         lines = msg.splitlines()
         assert lines == ["assert cls == 42"]
 
-
     @pytest.mark.parametrize(
         ("verbosity", "expected_line"),
         [
@@ -451,7 +447,6 @@ class TestAssertionRewrite:
                 id="vv",
             ),
         ],
-
     )
     def test_assertrepr_compare_same_width(
         self, pytestconfig, monkeypatch, verbosity: int, expected_line: str
@@ -465,7 +460,6 @@ class TestAssertionRewrite:
         msg = getmsg(f)
         assert msg is not None
         assert msg.splitlines()[0] == expected_line
-
 
     def test_dont_rewrite_if_hasattr_fails(self, request) -> None:
         class Y:
@@ -995,13 +989,7 @@ class TestAssertionRewrite:
             ),
         ],
     )
-    def test_len(
-        self,
-        monkeypatch,
-        pytestconfig,
-        verbose: int,
-        expected: str
-    ) -> None:
+    def test_len(self, monkeypatch, pytestconfig, verbose: int, expected: str) -> None:
         def f():
             values = list(range(10))
             assert len(values) == 11
