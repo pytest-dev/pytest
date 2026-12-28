@@ -2651,6 +2651,53 @@ class TestRootdir:
         assert rootpath == tmp_path / "myproject"
         assert inipath == tmp_path / "myproject" / "setup.cfg"
 
+    def test_pyargs_does_not_use_local_dir_inifile(
+        self, pytester: Pytester, tmp_path: Path
+    ) -> None:
+        """With --pyargs, do not look for config files in a local directory
+        that happens to share the name of an importable package (#2820)."""
+        site_packages = tmp_path / "site_packages"
+        pkg = site_packages / "mypkg"
+        pkg.mkdir(parents=True)
+        (pkg / "__init__.py").write_text("", encoding="utf-8")
+        (pkg / "test_ok.py").write_text("def test_ok(): pass\n", encoding="utf-8")
+        pytester.syspathinsert(site_packages)
+
+        local_dir = pytester.mkdir("mypkg")
+        (local_dir / "pytest.ini").write_text(
+            "[pytest]\naddopts = --unknown-option-from-local-dir\n", encoding="utf-8"
+        )
+
+        result = pytester.runpytest("--pyargs", "mypkg")
+        assert result.ret == ExitCode.OK
+        result.stdout.fnmatch_lines(
+            [
+                f"rootdir: {pytester.path}",
+                "*1 passed*",
+            ]
+        )
+
+    def test_pyargs_fallback_to_filesystem_dir_inifile(
+        self, pytester: Pytester
+    ) -> None:
+        """With --pyargs, an argument that does not resolve as a Python module
+        still falls back to filesystem path config discovery (#2820)."""
+        local_dir = pytester.mkdir("not_a_pkg")
+        (local_dir / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+        (local_dir / "test_local.py").write_text(
+            "def test_local(): pass\n", encoding="utf-8"
+        )
+
+        result = pytester.runpytest("--pyargs", "not_a_pkg")
+        assert result.ret == ExitCode.OK
+        result.stdout.fnmatch_lines(
+            [
+                f"rootdir: {local_dir}",
+                "configfile: pytest.ini",
+                "*1 passed*",
+            ]
+        )
+
 
 class TestOverrideIniArgs:
     @pytest.mark.parametrize("name", ["setup.cfg", "tox.ini", "pytest.ini"])

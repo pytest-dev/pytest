@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import KW_ONLY
+import importlib.util
 import os
 from pathlib import Path
 import sys
@@ -352,19 +353,75 @@ def get_common_ancestor(
     return common_ancestor
 
 
-def get_dirs_from_args(args: Iterable[str]) -> list[Path]:
+def search_pypath(
+    module_name: str, *, consider_namespace_packages: bool = False
+) -> str | None:
+    """Search sys.path for the given a dotted module name, and return its file
+    system path if found."""
+    try:
+        spec = importlib.util.find_spec(module_name)
+    # AttributeError: looks like package module, but actually filename
+    # ImportError: module does not exist
+    # ValueError: not a module name
+    except (AttributeError, ImportError, ValueError):
+        return None
+
+    if spec is None:
+        return None
+
+    if (
+        spec.submodule_search_locations is None
+        or len(spec.submodule_search_locations) == 0
+    ):
+        # Must be a simple module.
+        return spec.origin
+
+    if consider_namespace_packages:
+        # If submodule_search_locations is set, it's a package (regular or namespace).
+        # Typically there is a single entry, but documentation claims it can be empty too
+        #  (e.g. if the package has no physical location).
+        return spec.submodule_search_locations[0]
+
+    if spec.origin is None:
+        # This is only the case for namespace packages
+        return None
+
+    return os.path.dirname(spec.origin)
+
+
+def _is_pypath(module_name: str) -> bool:
+    """Return True if *module_name* resolves as an importable module/package
+    without importing non-package modules (e.g. ``t.py``)."""
+    if "." in module_name:
+        top = module_name.partition(".")[0]
+        try:
+            top_spec = importlib.util.find_spec(top)
+        except (AttributeError, ImportError, ValueError):
+            return False
+        if top_spec is None or not top_spec.submodule_search_locations:
+            return False
+    return search_pypath(module_name) is not None
+
+
+def get_dirs_from_args(args: Iterable[str], *, pyargs: bool = False) -> list[Path]:
     def is_option(x: str) -> bool:
         return x.startswith("-")
 
     def get_dir_from_path(path: Path) -> Path:
         return path if path.is_dir() else path.parent
 
-    # These look like paths but may not exist
-    possible_paths = (
-        absolutepath(NodeId.parse(arg).path) for arg in args if not is_option(arg)
-    )
-
-    return [get_dir_from_path(path) for path in possible_paths if safe_exists(path)]
+    dirs: list[Path] = []
+    for arg in args:
+        if is_option(arg):
+            continue
+        strpath = NodeId.parse(arg).path
+        path = absolutepath(strpath)
+        if not safe_exists(path):
+            continue
+        if pyargs and _is_pypath(strpath):
+            continue
+        dirs.append(get_dir_from_path(path))
+    return dirs
 
 
 def parse_override_ini(override_ini: Sequence[str] | None) -> ConfigDict:
@@ -399,6 +456,7 @@ def determine_setup(
     args: Sequence[str],
     rootdir_cmd_arg: str | None,
     invocation_dir: Path,
+    pyargs: bool = False,
 ) -> tuple[Path, Path | None, ConfigDict, Sequence[str]]:
     """Determine the rootdir, inifile and ini configuration values from the
     command line arguments.
@@ -413,11 +471,13 @@ def determine_setup(
         The `--rootdir` command line argument, if given.
     :param invocation_dir:
         The working directory when pytest was invoked.
+    :param pyargs:
+        Whether the ``--pyargs`` option was given.
 
     :raises UsageError:
     """
     rootdir = None
-    dirs = get_dirs_from_args(args)
+    dirs = get_dirs_from_args(args, pyargs=pyargs)
     ignored_config_files: Sequence[str] = []
 
     if inifile:

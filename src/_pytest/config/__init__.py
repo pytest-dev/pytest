@@ -1743,6 +1743,7 @@ class Config:
             args=ns.file_or_dir,
             rootdir_cmd_arg=ns.rootdir or None,
             invocation_dir=self.invocation_params.dir,
+            pyargs=bool(getattr(ns, "pyargs", False)),
         )
         self._rootpath = rootpath
         self._inipath = inipath

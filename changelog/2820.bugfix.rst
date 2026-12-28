@@ -1,0 +1,1 @@
+When ``--pyargs`` is passed, arguments that resolve as importable Python modules or packages are no longer treated as local filesystem paths when searching for ``rootdir`` and configuration files.
