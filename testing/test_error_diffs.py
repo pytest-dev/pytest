@@ -742,3 +742,34 @@ def test_full_diff_folds_dicts() -> None:
         "      ...  # 2 equal items",
         "  }",
     ]
+
+
+def test_ndiff_skips_intraline_hints_for_large_blocks() -> None:
+    """Large replaced blocks are shown line by line without the quadratic
+    intraline pass; small ones keep ndiff's output (#7206)."""
+    import difflib
+
+    from _pytest.assertion.compare_text import _ndiff_lines as _ndiff
+
+    small_a = ["spam", "eggs", "ham"]
+    small_b = ["spam", "eggz", "ham"]
+    assert list(_ndiff(small_a, small_b)) == list(difflib.ndiff(small_a, small_b))
+
+    a = [f"line {i:03}" for i in range(40)] + ["same"] + ["value 1", "y"]
+    b = [f"line {i:03}!" for i in range(41)] + ["same"] + ["value 2", "y"]
+    out = list(_ndiff(a, b))
+    # The 40x41 block: every line shown, removed side first as it is shorter.
+    assert out[:40] == [f"- line {i:03}" for i in range(40)]
+    assert out[40:81] == [f"+ line {i:03}!" for i in range(41)]
+    # Equal lines and a small replaced block after it are as ndiff shows them.
+    assert out[81:] == [
+        "  same",
+        "- value 1",
+        "?       ^\n",
+        "+ value 2",
+        "?       ^\n",
+        "  y",
+    ]
+
+    out = list(_ndiff([f"{i}" for i in range(41)], [f"{i}!" for i in range(40)]))
+    assert out[0] == "+ 0!"  # the shorter block first, like ndiff

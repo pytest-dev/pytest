@@ -1,0 +1,1 @@
+Large assertion diffs, such as two big ``bytes`` objects compared at ``-vv``, no longer take minutes: for large changed blocks the diff skips ndiff's character-level ``?`` hints and shows every line as removed or added.
