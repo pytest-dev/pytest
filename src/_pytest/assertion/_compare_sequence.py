@@ -148,8 +148,10 @@ class _StructuralDiff:
     def diff(self, left: object, right: object) -> Iterator[str]:
         yield from self._diff(left, right, 0, "", "", 0, known_unequal=False)
 
-    def _lines(self, obj: object, indent: int, head: str, tail: str) -> list[str]:
-        chunks = self._pp._format(obj, indent, 1, set(), 0)
+    def _lines(
+        self, obj: object, indent: int, head: str, tail: str, level: int = 0
+    ) -> list[str]:
+        chunks = self._pp._format(obj, indent, 1, set(), level)
         if self._max_lines is None and self._max_chars is None:
             body = "".join(chunks)
         else:
@@ -210,10 +212,38 @@ class _StructuralDiff:
             finally:
                 self._active.discard(id(right))
             return
-        yield from _ndiff(
-            self._lines(right, indent, head, tail),
-            self._lines(left, indent, head, tail),
-        )
+        right_lines = self._lines(right, indent, head, tail)
+        left_lines = self._lines(left, indent, head, tail)
+        if (
+            isinstance(left, (bytes, bytearray))
+            and isinstance(right, (bytes, bytearray))
+            and type(left) is not type(right)
+            and (len(left_lines) > 1 or len(right_lines) > 1)
+        ):
+            # bytes and bytearray wrap their content at different widths, so
+            # every line would differ; lay both out the same way (#7206).
+            right_lines = self._bytes_lines(right, indent, head, tail)
+            left_lines = self._bytes_lines(left, indent, head, tail)
+            # The type lines always differ; diff the content on its own so
+            # equal leading and trailing content lines stay unchanged.
+            yield from _ndiff(right_lines[:1], left_lines[:1])
+            yield from _ndiff(right_lines[1:-1], left_lines[1:-1])
+            yield from _ndiff(right_lines[-1:], left_lines[-1:])
+            return
+        yield from _ndiff(right_lines, left_lines)
+
+    def _bytes_lines(
+        self, obj: bytes | bytearray, indent: int, head: str, tail: str
+    ) -> list[str]:
+        """``obj`` as ``<type>(`` + its content as bytes lines + ``)``, so two
+        bytes-like objects of different types line up by content."""
+        pad = " " * indent
+        content = self._lines(bytes(obj), indent + self._step, "", "", level=1)
+        return [
+            pad + head + type(obj).__name__ + "(",
+            *(" " * (indent + self._step) + line.lstrip() for line in content),
+            pad + ")" + tail,
+        ]
 
     def _context_lines(self, obj: object, indent: int, head: str) -> list[str]:
         """Lines of an equal item; folded to one line if it is long."""

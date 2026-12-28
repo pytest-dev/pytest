@@ -30,22 +30,34 @@ def _ndiff_lines(a: list[str], b: list[str]) -> Iterator[str]:
     if len(a) * len(b) <= _NDIFF_MAX_REPLACE_PAIRS:
         yield from difflib.ndiff(a, b)
         return
-    matcher = difflib.SequenceMatcher(None, a, b)
+    # Equal leading and trailing lines first: SequenceMatcher treats lines
+    # repeated many times (e.g. runs of zero bytes) as junk and would
+    # otherwise mark them all as changed.
+    start = 0
+    while start < min(len(a), len(b)) and a[start] == b[start]:
+        start += 1
+    end = 0
+    while end < min(len(a), len(b)) - start and a[-1 - end] == b[-1 - end]:
+        end += 1
+    yield from ("  " + line for line in a[:start])
+    a_mid, b_mid = a[start : len(a) - end], b[start : len(b) - end]
+    matcher = difflib.SequenceMatcher(None, a_mid, b_mid)
     for op, i1, i2, j1, j2 in matcher.get_opcodes():
         if op == "equal":
-            yield from ("  " + line for line in a[i1:i2])
+            yield from ("  " + line for line in a_mid[i1:i2])
         elif op == "replace" and (i2 - i1) * (j2 - j1) <= _NDIFF_MAX_REPLACE_PAIRS:
-            yield from difflib.ndiff(a[i1:i2], b[j1:j2])
+            yield from difflib.ndiff(a_mid[i1:i2], b_mid[j1:j2])
         else:
             # Like ndiff's own plain replace: the shorter block first.
-            removed = ["- " + line for line in a[i1:i2]]
-            added = ["+ " + line for line in b[j1:j2]]
+            removed = ["- " + line for line in a_mid[i1:i2]]
+            added = ["+ " + line for line in b_mid[j1:j2]]
             if len(added) < len(removed):
                 yield from added
                 yield from removed
             else:
                 yield from removed
                 yield from added
+    yield from ("  " + line for line in a[len(a) - end :])
 
 
 def _compare_eq_text(

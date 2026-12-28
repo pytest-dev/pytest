@@ -773,3 +773,46 @@ def test_ndiff_skips_intraline_hints_for_large_blocks() -> None:
 
     out = list(_ndiff([f"{i}" for i in range(41)], [f"{i}!" for i in range(40)]))
     assert out[0] == "+ 0!"  # the shorter block first, like ndiff
+
+
+def test_mixed_bytes_and_bytearray_line_up_by_content() -> None:
+    """A long bytes/bytearray pair only marks the lines whose bytes differ;
+    a short pair keeps the plain repr diff (#7206)."""
+    out = _structural_diff(b"x" * 150 + b"y", bytearray(b"x" * 150 + b"q"))
+    assert [line for line in out if line[:1] in "-+"] == [
+        "- bytearray(",
+        "+ bytes(",
+        "-     b'xxxxxxq'",
+        "+     b'xxxxxxy'",
+    ]
+    assert out[-1] == "  )"
+
+    assert _structural_diff(b"spam", bytearray(b"eggs")) == [
+        "- bytearray(b'eggs')",
+        "+ b'spam'",
+    ]
+
+
+def test_ndiff_keeps_repeated_equal_lines_in_large_input() -> None:
+    """Lines repeated many times are junk to SequenceMatcher; equal leading
+    and trailing ones still show as unchanged (#7206)."""
+    from _pytest.assertion.compare_text import _ndiff_lines as _ndiff
+
+    a = ["zero"] * 300 + ["one"] + ["zero"] * 300
+    b = ["zero"] * 300 + ["two"] + ["zero"] * 300
+    out = list(_ndiff(a, b))
+    assert [line for line in out if line[:1] in "-+"] == ["- one", "+ two"]
+    assert len(out) == 602
+
+
+def test_issue_7206_example_shows_only_the_changed_line() -> None:
+    """The #7206 example: a 64 KiB bytes/bytearray pair at -vv shows the type
+    line and the one changed content line, quickly."""
+    out = _structural_diff(b"\x00" * 0xFFFF + b"\x01", bytearray(0x10000))
+    changed = [line for line in out if line[:1] in "-+"]
+    assert changed == [
+        "- bytearray(",
+        "+ bytes(",
+        "-     b'" + "\\x00" * 16 + "'",
+        "+     b'" + "\\x00" * 15 + "\\x01'",
+    ]
