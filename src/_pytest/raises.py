@@ -1279,12 +1279,16 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
         self: RaisesGroup[ExcT_1],
         _exception: Exception,
         actual_exceptions: Sequence[Exception],
+        *,
+        allow_assert: bool = False,
     ) -> TypeGuard[ExceptionGroup[ExcT_1]]: ...
     @overload
     def _check_exceptions(
         self: RaisesGroup[BaseExcT_1],
         _exception: BaseException,
         actual_exceptions: Sequence[BaseException],
+        *,
+        allow_assert: bool = False,
     ) -> TypeGuard[BaseExceptionGroup[BaseExcT_1]]: ...
 
     def _check_exceptions(
