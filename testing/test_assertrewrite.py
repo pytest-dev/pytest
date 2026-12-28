@@ -19,7 +19,6 @@ import py_compile
 import re
 import stat
 import sys
-from tabnanny import verbose
 import textwrap
 from typing import cast
 from unittest import mock
