@@ -1194,9 +1194,21 @@ def test_serialization() -> None:
     _ = json.dumps(data)
     new_report = pytest_report_from_serializable(data)
     assert new_report is not None
-    assert new_report.context == SubtestContext(
-        msg="custom message", kwargs=dict(i=saferepr(10), a=saferepr(MyEnum.A))
-    )
+    assert new_report.context == report.context
+    assert new_report.context.kwargs == {
+        "i": saferepr(10),
+        "a": saferepr(MyEnum.A),
+    }
+
+
+def test_serialization_string_kwargs() -> None:
+    """String kwargs must not be quoted a second time by _from_json()."""
+    from _pytest.subtests import SubtestContext
+
+    context = SubtestContext(msg="m", kwargs={"i": 10, "s": "hello"})
+    restored = SubtestContext._from_json(context._to_json())
+    assert restored == context
+    assert restored.kwargs == {"i": "10", "s": "'hello'"}
 
 
 def test_serialization_xdist(pytester: pytest.Pytester) -> None:  # pragma: no cover

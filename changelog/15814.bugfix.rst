@@ -1,0 +1,1 @@
+Fixed ``SubtestContext`` deserialization applying ``saferepr()`` twice to kwargs under ``pytest-xdist``.
