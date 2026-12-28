@@ -1,0 +1,3 @@
+An :ref:`xfail <pytest.mark.xfail ref>` mark added dynamically by a fixture now also applies when setup fails afterwards; previously the test was reported as an error.
+
+An invalid condition in a dynamically added xfail mark no longer replaces an explicit :func:`pytest.skip`, :func:`pytest.xfail` or :func:`pytest.exit` in the test.
