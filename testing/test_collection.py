@@ -973,6 +973,16 @@ class TestNodeKeywords:
         assert "bar" not in mod.keywords
         assert "baz" not in mod.keywords
 
+    def test_added_marks_added_to_keywords(self, pytester: Pytester) -> None:
+        """Dynamically added marks land in keywords as Mark objects, same as
+        marks applied during collection (#4569)."""
+        item = pytester.getitem("def test_method(): pass", "test_method")
+        item.add_marker("foo")
+        item.add_marker(pytest.mark.bar("arg", kwarg=1))
+
+        assert item.keywords["foo"] == pytest.mark.foo.mark
+        assert item.keywords["bar"] == pytest.mark.bar("arg", kwarg=1).mark
+
 
 class TestCollectDirectoryHook:
     def test_custom_directory_example(self, pytester: Pytester) -> None:
@@ -1346,7 +1356,9 @@ def test_collect_pyargs_with_testpaths(
         ),
         encoding="utf-8",
     )
-    monkeypatch.setenv("PYTHONPATH", str(pytester.path), prepend=os.pathsep)
+    monkeypatch.setenv(
+        "PYTHONPATH", str(pytester.path), prepend=os.pathsep, empty="skip"
+    )
     with monkeypatch.context() as mp:
         mp.chdir(root)
         result = pytester.runpytest_subprocess()
@@ -1401,6 +1413,31 @@ def test_large_option_breaks_initial_conftests(pytester: Pytester) -> None:
     )
     result = pytester.runpytest(f"--xx={option_value}")
     assert result.ret == 0
+
+
+@pytest.mark.parametrize(
+    ("arg", "hint"),
+    [
+        ("Suite/test_sample.py::test_sample", " (use 'suite' instead of 'Suite')"),
+        (
+            "suite/TEST_sample.py::test_sample",
+            " (use 'test_sample.py' instead of 'TEST_sample.py')",
+        ),
+        ("suite/test_sample.py::missing", ""),
+    ],
+)
+def test_collect_path_case_hint(pytester: Pytester, arg: str, hint: str) -> None:
+    pytester.makepyfile(**{"suite/test_sample.py": "def test_sample(): pass"})
+    filename, test_name = arg.split("::")
+    path = pytester.path / filename
+    if hint and (path == pytester.path / "suite/test_sample.py" or not path.exists()):
+        pytest.skip(
+            "requires case-sensitive Path comparison on a case-insensitive filesystem"
+        )
+
+    result = pytester.runpytest(arg)
+    assert result.ret == ExitCode.USAGE_ERROR
+    assert result.stderr.lines[0] == f"ERROR: not found: {path}::{test_name}{hint}"
 
 
 def test_collect_symlink_file_arg(pytester: Pytester) -> None:

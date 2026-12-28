@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import logging
 import os
 import re
 from typing import cast
@@ -9,6 +10,7 @@ from typing import cast
 from _pytest.capture import CaptureManager
 from _pytest.config import ExitCode
 from _pytest.fixtures import FixtureRequest
+from _pytest.monkeypatch import MonkeyPatch
 from _pytest.pytester import Pytester
 from _pytest.terminal import TerminalReporter
 import pytest
@@ -119,6 +121,53 @@ def test_log_cli_level_log_level_interaction(pytester: Pytester) -> None:
         ]
     )
     result.stdout.no_re_match_line("DEBUG")
+
+
+@pytest.mark.parametrize("level", ["20", '"20"', '"INFO"'])
+def test_log_cli_level_toml(pytester: Pytester, level: str) -> None:
+    """log_cli_level accepts a native TOML int as well as strings."""
+    pytester.maketoml(
+        f"""
+        [pytest]
+        log_cli = true
+        log_cli_level = {level}
+        """
+    )
+    pytester.makepyfile(
+        """
+        import logging
+
+        def test_foo():
+            logging.getLogger().debug("debug text")
+            logging.getLogger().info("info text")
+        """
+    )
+    result = pytester.runpytest()
+    assert result.ret == 0
+    result.stdout.fnmatch_lines(["*INFO*info text"])
+    result.stdout.no_fnmatch_line("*debug text*")
+
+
+def test_log_level_toml_zero(pytester: Pytester) -> None:
+    """A native TOML ``log_level = 0`` (NOTSET) counts as set, like ``"0"``."""
+    pytester.maketoml(
+        """
+        [pytest]
+        log_level = 0
+        """
+    )
+    pytester.makepyfile(
+        """
+        import logging
+
+        def test_foo(caplog):
+            assert caplog.handler.level == logging.NOTSET
+            logging.getLogger().debug("debug text")
+            assert caplog.messages == ["debug text"]
+        """
+    )
+    result = pytester.runpytest()
+    assert result.ret == 0
 
 
 def test_setup_logging(pytester: Pytester) -> None:
@@ -1373,6 +1422,34 @@ def test_disable_loggers(pytester: Pytester) -> None:
     result = pytester.runpytest("--log-disable=disabled", "-s")
     assert result.ret == ExitCode.OK
     assert not result.stderr.lines
+
+
+@pytest.mark.parametrize("initially_disabled", [False, True])
+def test_disable_loggers_restores_state(
+    pytester: Pytester, monkeypatch: MonkeyPatch, initially_disabled: bool
+) -> None:
+    logger = logging.getLogger("test_disable_loggers_restores_state")
+    monkeypatch.setattr(logger, "disabled", initially_disabled)
+    pytester.makepyfile(
+        f"""
+        import logging
+
+        def test_logger(caplog, pytestconfig):
+            logger = logging.getLogger("test_disable_loggers_restores_state")
+            logger.warning("test message")
+            if pytestconfig.getoption("--log-disable") or {initially_disabled!r}:
+                assert not caplog.messages
+            else:
+                assert caplog.messages == ["test message"]
+        """
+    )
+
+    disable_option = f"--log-disable={logger.name}"
+    pytester.runpytest_inprocess(disable_option, disable_option).assert_outcomes(
+        passed=1
+    )
+    assert logger.disabled is initially_disabled
+    pytester.runpytest_inprocess().assert_outcomes(passed=1)
 
 
 def test_disable_loggers_does_not_propagate(pytester: Pytester) -> None:

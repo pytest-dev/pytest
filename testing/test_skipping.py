@@ -545,6 +545,72 @@ class TestXFail:
         """
         )
 
+    def test_runxfail_with_empty_parameter_set_mark_xfail(
+        self, pytester: Pytester
+    ) -> None:
+        """--runxfail on an empty xfail set fails cleanly, not crashes."""
+        p = pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.mark.parametrize(("a", "b"), ())
+            def test(a, b):
+                pass
+            """
+        )
+        result = pytester.runpytest(
+            p, "--runxfail", "-o", "empty_parameter_set_mark=xfail"
+        )
+        result.stdout.fnmatch_lines(["*got empty parameter set for*nothing to run*"])
+        result.assert_outcomes(errors=1)
+
+    def test_runxfail_with_empty_indirect_parameter_set(
+        self, pytester: Pytester
+    ) -> None:
+        """An indirect empty set fails cleanly, not with AttributeError."""
+        p = pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture
+            def a(request):
+                return request.param
+
+            @pytest.mark.parametrize("a", (), indirect=True)
+            def test(a):
+                pass
+            """
+        )
+        result = pytester.runpytest(
+            p, "--runxfail", "-o", "empty_parameter_set_mark=xfail"
+        )
+        result.stdout.fnmatch_lines(
+            ["*got empty parameter set for 'a', nothing to run*"]
+        )
+        result.assert_outcomes(errors=1)
+
+    def test_runxfail_with_empty_fixture_params(self, pytester: Pytester) -> None:
+        """A fixture declared with ``params=[]`` also fails cleanly."""
+        p = pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture(params=[])
+            def f(request):
+                return request.param
+
+            def test(f):
+                pass
+            """
+        )
+        result = pytester.runpytest(
+            p, "--runxfail", "-o", "empty_parameter_set_mark=xfail"
+        )
+        result.stdout.fnmatch_lines(
+            ["*got empty parameter set for 'f', nothing to run*"]
+        )
+        result.assert_outcomes(errors=1)
+
     def xtest_dynamic_xfail_set_during_setup(self, pytester: Pytester) -> None:
         p = pytester.makepyfile(
             """
@@ -1054,6 +1120,53 @@ def test_skipif_class(pytester: Pytester) -> None:
     )
     result = pytester.runpytest(p)
     result.stdout.fnmatch_lines(["*2 skipped*"])
+
+
+def test_xfail_subclass_mark_beats_base_class(pytester: Pytester) -> None:
+    """A subclass' ``xfail`` shadows its base class', the way a method's
+    already shadowed its class' (#14329).
+
+    Before #14329 the base class' strict ``xfail`` won, failing the test.
+    """
+    pytester.makepyfile(
+        """
+        import pytest
+
+        @pytest.mark.xfail(strict=True, raises=ValueError)
+        class TestBase:
+            pass
+
+        @pytest.mark.xfail(reason="child")
+        class TestChild(TestBase):
+            def test_unexpected_pass(self):
+                pass
+        """
+    )
+    result = pytester.runpytest("-rX")
+    result.assert_outcomes(xpassed=1)
+    result.stdout.fnmatch_lines(["XPASS*test_unexpected_pass - child"])
+
+
+def test_skipif_subclass_mark_beats_base_class(pytester: Pytester) -> None:
+    """The first ``skipif`` evaluated is the subclass', so its reason is the
+    one reported (#14329)."""
+    pytester.makepyfile(
+        """
+        import pytest
+
+        @pytest.mark.skipif(True, reason="base")
+        class TestBase:
+            pass
+
+        @pytest.mark.skipif(True, reason="child")
+        class TestChild(TestBase):
+            def test_it(self):
+                pass
+        """
+    )
+    result = pytester.runpytest("-rs")
+    result.assert_outcomes(skipped=1)
+    result.stdout.fnmatch_lines(["SKIPPED*child"])
 
 
 def test_skipped_reasons_functional(pytester: Pytester) -> None:
@@ -1567,3 +1680,98 @@ def test_exit_with_reason_works_ok(pytester: Pytester) -> None:
     )
     result = pytester.runpytest(p)
     result.stdout.fnmatch_lines("*_pytest.outcomes.Exit: foo*")
+
+
+SUSPECT_REASONS = [
+    "sys.version_info < (3, 6)",
+    "sys.platform.startswith('win')",
+    "os.name == 'nt'",
+]
+
+
+@pytest.mark.parametrize("reason", SUSPECT_REASONS)
+def test_skip_reason_looks_like_condition_warns(
+    pytester: Pytester,
+    reason: str,
+) -> None:
+    pytester.makepyfile(
+        f"""
+        import pytest
+
+        @pytest.mark.skip({reason!r})
+        def test_func():
+            pass
+        """
+    )
+    result = pytester.runpytest("-W", "default::pytest.PytestWarning")
+    result.stdout.fnmatch_lines(
+        [
+            "*looks like a condition*Did you mean pytest.mark.skipif ?",
+            "*If intentional, pass reason as a keyword argument to disable this warning.",
+        ]
+    )
+    result.assert_outcomes(skipped=1, warnings=1)
+
+
+@pytest.mark.parametrize("reason", SUSPECT_REASONS)
+def test_skip_reason_looks_like_condition_kwarg(
+    pytester: Pytester,
+    reason: str,
+) -> None:
+    pytester.makepyfile(
+        f"""
+        import pytest
+
+        @pytest.mark.skip({reason=!r})
+        def test_func():
+            pass
+        """
+    )
+    result = pytester.runpytest("-W", "default::pytest.PytestWarning")
+    result.assert_outcomes(skipped=1, warnings=0)
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "flaky",
+        "not supported on windows",
+        "nothing in particular",
+        "Test is not isolated",
+    ],
+)
+def test_skip_reason_plain_text_does_not_warn(pytester: Pytester, reason: str) -> None:
+    pytester.makepyfile(
+        f"""
+        import pytest
+
+        @pytest.mark.skip({reason!r})
+        def test_func():
+            pass
+        """
+    )
+    result = pytester.runpytest("-W", "default::pytest.PytestWarning")
+    result.assert_outcomes(skipped=1, warnings=0)
+
+
+def test_skip_reason_looks_like_condition_warns_once_per_reason(
+    pytester: Pytester,
+) -> None:
+    """A module- or class-level mark applies to every item, but warns only once."""
+    pytester.makepyfile(
+        """
+        import pytest
+
+        pytestmark = pytest.mark.skip("sys.platform == 'win32'")
+
+        def test_a(): pass
+        def test_b(): pass
+
+        @pytest.mark.skip("os.name == 'nt'")
+        class TestClass:
+            def test_c(self): pass
+            def test_d(self): pass
+        """
+    )
+    result = pytester.runpytest("-W", "default::pytest.PytestWarning")
+    result.assert_outcomes(skipped=4, warnings=2)

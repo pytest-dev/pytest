@@ -14,6 +14,68 @@ Deprecated Features
 Below is a complete list of all pytest features which are considered deprecated. Using those features will issue
 :class:`~pytest.PytestWarning` or subclasses, which can be filtered using :ref:`standard warning filters <warnings>`.
 
+.. _skip-during-teardown:
+
+Skipping a test during teardown
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. deprecated:: 10.0
+
+Calling :func:`pytest.skip` during teardown, for example after the ``yield``
+of a fixture or in ``teardown_function``, is deprecated.
+
+By the time teardown runs, the test has already been executed, so a skip
+there does not mean the test was skipped: the test is reported as both passed
+and skipped. It issues a :class:`~pytest.PytestRemovedIn11Warning`, and in
+pytest 11 a skip during teardown will be reported as an error.
+
+.. code-block:: python
+
+    @pytest.fixture
+    def resource():
+        yield
+        # Deprecated
+        pytest.skip("resource not available")
+
+Skip during setup (before the ``yield``) or in the test itself instead, where
+the skip prevents the test from running.
+
+
+.. _toml-numeric-strings:
+
+Numeric strings for integer options in TOML
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. deprecated:: 9.2.1
+
+In native TOML configuration, :confval:`verbosity_assertions`,
+:confval:`verbosity_test_cases` and :confval:`verbosity_subtests` take an
+integer or ``"auto"``, and :confval:`tmp_path_retention_count` takes an
+integer. Numeric strings are still accepted for backward
+compatibility, but issue a deprecation warning and will be rejected in pytest 10.
+
+.. code-block:: toml
+
+    # Deprecated
+    verbosity_assertions = "2"
+
+    # Use this instead
+    verbosity_assertions = 2
+
+INI files are not affected, since all their values are strings.
+
+
+.. _terminalreporter-write-line-bytes:
+
+Passing ``bytes`` to ``TerminalReporter.write_line()``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. deprecated:: 9.2
+
+Passing ``bytes`` to ``TerminalReporter.write_line()`` is deprecated. Plugins
+should decode the value themselves and pass a ``str`` instead.
+Support for ``bytes`` will be removed in pytest 10.
+
 
 .. _callspec2-renamed:
 
