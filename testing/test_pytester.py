@@ -1116,3 +1116,16 @@ def test_syspathinsert_multiple_calls(pytester: Pytester, method: str) -> None:
     else:
         result = pytester.runpytest_subprocess()
     result.assert_outcomes(passed=1)
+
+
+def test_run_stdin_bytes_child_exits_without_reading(pytester: Pytester) -> None:
+    # Regression test for #15472: a child which exits without reading a
+    # large stdin must not raise BrokenPipeError or block the caller.
+    result = pytester.run(
+        sys.executable,
+        "-c",
+        "raise SystemExit(7)",
+        stdin=b"x" * 2**20,
+        timeout=10,
+    )
+    assert result.ret == 7
