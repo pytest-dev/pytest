@@ -96,6 +96,11 @@ Verbosity
 
 By default, only **subtest failures** are shown. Higher verbosity levels (:option:`-v`) will also show progress output for **passed** subtests.
 
+Skipped subtests are hidden from the normal progress output. Use :option:`-v`
+to show each skipped subtest, and :option:`-r` with the ``s`` letter to include
+their reasons in the short test summary. The parent test is reported as passed
+when its function completes normally, even if all of its subtests are skipped.
+
 It is possible to control the verbosity of subtests by setting :confval:`verbosity_subtests`.
 
 
