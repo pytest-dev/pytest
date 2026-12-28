@@ -56,9 +56,13 @@ def getmsg(
     extra_ns: Mapping[str, object] | None = None,
     *,
     must_pass: bool = False,
-
+    verbosity: int = 0,
 ) -> str | None:
-    """Rewrite the assertions in f, run it, and get the failure message."""
+    """Rewrite the assertions in f, run it, and get the failure message.
+
+    The assertion verbosity is pinned to ``verbosity`` while f runs, so the
+    message does not depend on how the outer pytest run was invoked.
+    """
     src = "\n".join(_pytest._code.Code.from_function(f).source().lines)
     mod = rewrite(src)
     code = compile(mod, "<test>", "exec")
@@ -68,7 +72,14 @@ def getmsg(
     exec(code, ns)
     func = ns[f.__name__]
     try:
-        func()  # type: ignore[operator]
+        with pytest.MonkeyPatch.context() as mp:
+            assert util._config is not None
+            mp.setattr(
+                util._config,
+                "get_verbosity",
+                lambda verbosity_type=None: verbosity,
+            )
+            func()  # type: ignore[operator]
     except AssertionError:
         if must_pass:
             pytest.fail("shouldn't have raised")
@@ -80,7 +91,6 @@ def getmsg(
         if not must_pass:
             pytest.fail("function didn't raise at all")
         return None
-
 
 class TestAssertionRewrite:
     def test_place_initial_imports(self) -> None:
@@ -434,7 +444,6 @@ class TestAssertionRewrite:
         lines = msg.splitlines()
         assert lines == ["assert cls == 42"]
 
-
     @pytest.mark.parametrize(
         ("verbosity", "expected_line"),
         [
@@ -451,18 +460,16 @@ class TestAssertionRewrite:
                 id="vv",
             ),
         ],
-
     )
     def test_assertrepr_compare_same_width(
-        self, pytestconfig, monkeypatch, verbosity: int, expected_line: str
+        self, verbosity: int, expected_line: str
     ) -> None:
         """Should use same width/truncation with same initial width."""
-        monkeypatch.setattr(pytestconfig.option, "verbose", verbosity)
 
         def f() -> None:
             assert "1234567890" * 5 + "A" == "1234567890" * 5 + "B"
 
-        msg = getmsg(f)
+        msg = getmsg(f, verbosity=verbosity)
         assert msg is not None
         assert msg.splitlines()[0] == expected_line
 
@@ -981,7 +988,7 @@ class TestAssertionRewrite:
         getmsg(f5, must_pass=True)
 
     @pytest.mark.parametrize(
-        ("verbose", "expected"),
+        ("verbosity", "expected"),
         [
             pytest.param(
                 0,
@@ -995,20 +1002,12 @@ class TestAssertionRewrite:
             ),
         ],
     )
-    def test_len(
-        self,
-        monkeypatch,
-        pytestconfig,
-        verbose: int,
-        expected: str
-    ) -> None:
+    def test_len(self, verbosity: int, expected: str) -> None:
         def f():
             values = list(range(10))
             assert len(values) == 11
 
-        monkeypatch.setattr(pytestconfig.option, "verbose", verbose)
-        msg = getmsg(f)
-        assert msg == expected
+        assert getmsg(f, verbosity=verbosity) == expected
 
     def test_custom_reprcompare(self, monkeypatch) -> None:
         def my_reprcompare1(op, left, right) -> str:
