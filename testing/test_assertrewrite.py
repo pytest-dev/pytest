@@ -81,6 +81,8 @@ def getmsg(
     if not must_pass:
         pytest.fail("function didn't raise at all")
 
+    return None
+
 
 class TestAssertionRewrite:
     def test_place_initial_imports(self) -> None:
