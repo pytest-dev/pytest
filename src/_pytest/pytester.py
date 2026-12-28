@@ -1650,16 +1650,24 @@ class LineMatcher:
     def re_match_lines_random(self, lines2: Sequence[str]) -> None:
         """Check lines exist in the output in any order (using :func:`python:re.match`)."""
         __tracebackhide__ = True
-        self._match_lines_random(lines2, lambda name, pat: bool(re.match(pat, name)))
+        self._match_lines_random(
+            lines2,
+            lambda name, pat: bool(re.match(pat, name)),
+            exact_matches_literal=False,
+        )
 
     def _match_lines_random(
-        self, lines2: Sequence[str], match_func: Callable[[str, str], bool]
+        self,
+        lines2: Sequence[str],
+        match_func: Callable[[str, str], bool],
+        *,
+        exact_matches_literal: bool = True,
     ) -> None:
         __tracebackhide__ = True
         lines2 = self._getlines(lines2)
         for line in lines2:
             for x in self.lines:
-                if line == x or match_func(x, line):
+                if (exact_matches_literal and line == x) or match_func(x, line):
                     self._log("matched: ", repr(line))
                     break
             else:
@@ -1717,6 +1725,7 @@ class LineMatcher:
             lines2,
             lambda name, pat: bool(re.match(pat, name)),
             "re.match",
+            exact_matches_literal=False,
             consecutive=consecutive,
         )
 
@@ -1726,6 +1735,7 @@ class LineMatcher:
         match_func: Callable[[str, str], bool],
         match_nickname: str,
         *,
+        exact_matches_literal: bool = True,
         consecutive: bool = False,
     ) -> None:
         """Underlying implementation of ``fnmatch_lines`` and ``re_match_lines``.
@@ -1755,15 +1765,20 @@ class LineMatcher:
             nomatchprinted = False
             while lines1:
                 nextline = lines1.pop(0)
-                if line == nextline:
+                if exact_matches_literal and line == nextline:
                     self._log("exact match:", repr(line))
                     started = True
                     break
                 elif match_func(nextline, line):
-                    self._log(f"{match_nickname}:", repr(line))
-                    self._log(
-                        "{:>{width}}".format("with:", width=wnick), repr(nextline)
-                    )
+                    if line == nextline:
+                        self._log("exact match:", repr(line))
+                        started = True
+                        break
+                    else:
+                        self._log(f"{match_nickname}:", repr(line))
+                        self._log(
+                            "{:>{width}}".format("with:", width=wnick), repr(nextline)
+                        )
                     started = True
                     break
                 else:

@@ -531,6 +531,14 @@ def test_linematcher_match_failure() -> None:
     ]
 
 
+@pytest.mark.parametrize("method", ["re_match_lines", "re_match_lines_random"])
+def test_linematcher_regex_does_not_treat_pattern_as_exact(method: str) -> None:
+    lm = LineMatcher(["^ready$"])
+
+    with pytest.raises(pytest.fail.Exception):
+        getattr(lm, method)(["^ready$"])
+
+
 def test_linematcher_consecutive() -> None:
     lm = LineMatcher(["1", "", "2"])
     with pytest.raises(pytest.fail.Exception) as excinfo:

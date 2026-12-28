@@ -1,0 +1,1 @@
+Fixed ``LineMatcher`` regular expression methods treating a pattern as an exact match when the output line had the same text.
