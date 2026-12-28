@@ -1939,15 +1939,26 @@ class TestConfigFromdictargs:
         assert config.option.my_fromdict_opt == "hello"
 
     def test_plugin_reenabled_in_args_overrides_option_dict(
-        self, _sys_snapshot
+        self, tmp_path: Path, monkeypatch: MonkeyPatch, _sys_snapshot
     ) -> None:
         """CLI -p args can re-enable a plugin disabled in option_dict (#1743)."""
-        config = Config.fromdictargs(
-            {"plugins": ["no:cacheprovider"], "capture": "no"},
-            ["-p", "cacheprovider"],
+        plugin_file = tmp_path / "my_reenable_plugin.py"
+        plugin_file.write_text(
+            textwrap.dedent(
+                """\
+                def pytest_addoption(parser):
+                    parser.addoption("--my-reenable-opt", default="default")
+                """
+            ),
+            encoding="utf-8",
         )
-        assert config.pluginmanager.hasplugin("cacheprovider")
-        assert hasattr(config.option, "cacheclear")
+        monkeypatch.syspath_prepend(str(tmp_path))
+        config = Config.fromdictargs(
+            {"plugins": ["no:my_reenable_plugin"], "capture": "no"},
+            ["-p", "my_reenable_plugin", "--my-reenable-opt=ok"],
+        )
+        assert config.pluginmanager.hasplugin("my_reenable_plugin")
+        assert config.option.my_reenable_opt == "ok"
 
 
 def test_options_on_small_file_do_not_blow_up(pytester: Pytester) -> None:
