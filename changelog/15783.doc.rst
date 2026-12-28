@@ -1,0 +1,1 @@
+Documented `PY_COLORS`, `NO_COLOR`, and `FORCE_COLOR` environment variables in `pytest --help` output, matching the existing documentation in the reference manual.
