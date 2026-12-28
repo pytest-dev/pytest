@@ -38,8 +38,6 @@ from _pytest.assertion.rewrite import PYTEST_TAG
 from _pytest.assertion.rewrite import rewrite_asserts
 from _pytest.config import Config
 from _pytest.config import ExitCode
-from _pytest.fixtures import pytestconfig
-from _pytest.monkeypatch import monkeypatch
 from _pytest.pathlib import make_numbered_dir
 from _pytest.pytester import Pytester
 import pytest
@@ -472,7 +470,6 @@ class TestAssertionRewrite:
         msg = getmsg(f, verbosity=verbosity)
         assert msg is not None
         assert msg.splitlines()[0] == expected_line
-
 
     def test_dont_rewrite_if_hasattr_fails(self, request) -> None:
         class Y:
