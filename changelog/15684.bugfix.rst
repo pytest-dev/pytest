@@ -1,0 +1,1 @@
+An invalid :confval:`minversion` is now reported as a usage error instead of crashing with ``InvalidVersion``, and an invalid :confval:`verbosity_assertions` is now reported at startup instead of only when an assertion fails.

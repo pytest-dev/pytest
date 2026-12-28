@@ -414,7 +414,6 @@ running from a test you can do this:
 
     import os
 
-
     if os.environ.get("PYTEST_VERSION") is not None:
         # Things you want to do if your code is called by pytest.
         ...

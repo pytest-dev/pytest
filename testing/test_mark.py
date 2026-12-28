@@ -1060,6 +1060,38 @@ class TestFunctional:
 
 
 class TestKeywordSelection:
+    @pytest.mark.parametrize("package", [False, True], ids=["directory", "package"])
+    @pytest.mark.parametrize(
+        ("expression", "expected"),
+        [
+            ("/common", "test_in_common"),
+            ("COMMON/test_common.py and test_in_common", "test_in_common"),
+            ("not common/", "test_in_desktop"),
+        ],
+    )
+    def test_select_relative_path(
+        self, pytester: Pytester, expression: str, expected: str, package: bool
+    ) -> None:
+        if package:
+            pytester.makepyfile(
+                **{
+                    "tests/__init__.py": "",
+                    "tests/common/__init__.py": "",
+                    "tests/desktop/__init__.py": "",
+                }
+            )
+        pytester.makepyfile(
+            **{
+                "tests/common/test_common.py": "def test_in_common(): pass",
+                "tests/desktop/test_desktop.py": "def test_in_desktop(): pass",
+            }
+        )
+
+        result = pytester.runpytest("-v", "-k", expression)
+
+        result.assert_outcomes(passed=1, deselected=1)
+        result.stdout.fnmatch_lines([f"*::{expected} PASSED*"])
+
     def test_select_simple(self, pytester: Pytester) -> None:
         file_test = pytester.makepyfile(
             """

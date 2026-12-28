@@ -1,0 +1,1 @@
+Corrected the type annotation for ``LocalPath.join()`` so type checkers accept string arguments, such as ``tmpdir.join("example.txt")``.

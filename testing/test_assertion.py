@@ -6,6 +6,7 @@ from collections import UserDict
 from collections.abc import Iterator
 from collections.abc import Mapping
 from collections.abc import MutableSequence
+from collections.abc import Sequence
 import dataclasses
 import sys
 import textwrap
@@ -502,6 +503,39 @@ class TestAssert_reprcompare:
             "+ spam",
         ]
 
+    @pytest.mark.parametrize(
+        "left, right",
+        [("cat", pytest.approx(3)), (pytest.approx(3), "cat")],
+        ids=["str-on-the-left", "str-on-the-right"],
+    )
+    def test_approx_wins_over_text(self, left: Any, right: Any) -> None:
+        """``approx`` explains itself even when the other operand is a string.
+
+        The ``approx`` cases are matched before the ``str`` ones, which stop
+        the dispatch; swapping that order silently drops this explanation.
+        """
+        lines = callequal(left, right)
+        assert lines is not None
+        assert lines[1:] == [
+            "",
+            "comparison failed",
+            "Obtained: cat",
+            "Expected: 3 ± 3.0e-06",
+        ]
+
+    @pytest.mark.parametrize(
+        "left, right",
+        [("cat", ["c", "a", "t"]), (["c", "a", "t"], "cat")],
+        ids=["str-on-the-left", "str-on-the-right"],
+    )
+    def test_no_sequence_diff_against_text(self, left: Any, right: Any) -> None:
+        """A string compared to another sequence gets no explanation.
+
+        ``str`` is a ``Sequence``, so the ``str`` cases have to stop the
+        dispatch before the sequence one describes the string per character.
+        """
+        assert callequal(left, right) is None
+
     def test_text_diff_ndiff_style(self) -> None:
         assert list(
             _compare_eq_text(
@@ -601,6 +635,51 @@ class TestAssert_reprcompare:
         assert lines is not None
         assert "- " + "a" * 50 + "eggs" in lines
         assert "+ " + "a" * 50 + "spam" in lines
+
+    @pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
+    @pytest.mark.parametrize("removed", [True, False])
+    def test_text_skipping_preserves_line_start(self, newline, removed) -> None:
+        prefix = newline.join(["[metadata]", "name = pkg", "version = 1.0", ""])
+        shorter = prefix + "license_files = LICENSES" + newline
+        longer = prefix + "license_file = LICENSE" + newline
+        longer += "license_files = LICENSES" + newline
+        left, right = (shorter, longer) if removed else (longer, shorter)
+
+        lines = list(_compare_eq_text(left, right, util.dummy_highlighter, 0, "ndiff"))
+
+        assert lines == [
+            f"Skipping {len(prefix)} identical leading characters in diff, use -v to show",
+            ("- " if removed else "+ ") + "license_file = LICENSE",
+            "  license_files = LICENSES",
+        ]
+
+    @pytest.mark.parametrize("prefix", ["", "header\n"])
+    def test_text_skipping_keeps_long_line_context_bounded(self, prefix) -> None:
+        left = prefix + "a" * 200 + "x"
+        right = prefix + "a" * 200 + "y"
+
+        lines = list(_compare_eq_text(left, right, util.dummy_highlighter, 0, "ndiff"))
+
+        assert lines[0] == (
+            f"Skipping {len(prefix) + 190} identical leading characters in diff, use -v to show"
+        )
+        assert "+ " + "a" * 10 + "x" in lines
+        assert "- " + "a" * 10 + "y" in lines
+
+    def test_text_skipping_preserves_line_with_common_suffix(self) -> None:
+        prefix = "shared header\n" * 4
+        suffix = "\n" + "z" * 60
+        left = prefix + "option = x" + suffix
+        right = prefix + "option = y" + suffix
+
+        lines = list(_compare_eq_text(left, right, util.dummy_highlighter, 0, "ndiff"))
+
+        assert lines[0] == (
+            f"Skipping {len(prefix)} identical leading characters in diff, use -v to show"
+        )
+        assert "identical trailing characters" in lines[1]
+        assert "+ option = x" in lines
+        assert "- option = y" in lines
 
     def test_multiline_text_diff(self) -> None:
         left = "foo\nspam\nbar"
@@ -795,6 +874,63 @@ class TestAssert_reprcompare:
         expl = callequal([0, 1, 2], [0, 1])
         assert expl is not None
         assert len(expl) > 1
+
+    def test_range_different_lengths(self) -> None:
+        assert callequal(range(5), range(7)) == [
+            "range(0, 5) == range(0, 7)",
+            "",
+            "Right contains 2 more items, first extra item: 5",
+        ]
+        assert callequal(range(7), range(5)) == [
+            "range(0, 7) == range(0, 5)",
+            "",
+            "Left contains 2 more items, first extra item: 5",
+        ]
+        # Verbose adds no full diff for ranges.
+        assert callequal(range(5), range(7), verbose=1) == callequal(range(5), range(7))
+
+    def test_range_different_items(self) -> None:
+        assert callequal(range(5), range(1, 6)) == [
+            "range(0, 5) == range(1, 6)",
+            "",
+            "At index 0 diff: 0 != 1",
+        ]
+        assert callequal(range(0, 10, 2), range(0, 13, 3)) == [
+            "range(0, 10, 2) == range(0, 13, 3)",
+            "",
+            "At index 1 diff: 2 != 3",
+        ]
+        assert callequal(range(5), range(1, 6), verbose=1) == callequal(
+            range(5), range(1, 6)
+        )
+
+    def test_range_extra_item(self) -> None:
+        assert callequal(range(5), range(1, 5)) == [
+            "range(0, 5) == range(1, 5)",
+            "",
+            "At index 0 diff: 0 != 1",
+            "Left contains one more item: 0",
+        ]
+        assert callequal(range(1, 5), range(5)) == [
+            "range(1, 5) == range(0, 5)",
+            "",
+            "At index 0 diff: 1 != 0",
+            "Right contains one more item: 0",
+        ]
+
+    def test_range_huge_comparison_is_fast(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            def test_huge_range():
+                assert range(10**12) == range(10**12 + 2)
+            """
+        )
+        result = pytester.runpytest_subprocess("-v", timeout=10)
+        assert result.ret == 1
+        result.stdout.fnmatch_lines(
+            ["E*Right contains 2 more items, first extra item: 1000000000000*"]
+        )
+        result.stdout.no_fnmatch_line("E*Full diff*")
 
     def test_list_wrap_for_multiple_lines(self) -> None:
         long_d = "d" * 80
@@ -1116,6 +1252,44 @@ class TestAssert_reprcompare:
             "Use -v to get more diff",
         ]
 
+    def test_mapping_with_list_keys(self) -> None:
+        """A mapping whose ``keys()`` returns a list still gets the mapping diff.
+
+        ``starlette.datastructures.Headers`` is such a mapping: it overrides
+        ``keys()`` to return a list, which has no set operations.
+        """
+
+        class ListKeysMapping(Mapping[str, int]):
+            def __init__(self, values: dict[str, int]) -> None:
+                self._values = values
+
+            def __getitem__(self, key: str) -> int:
+                return self._values[key]
+
+            def __iter__(self) -> Iterator[str]:
+                return iter(self._values)
+
+            def __len__(self) -> int:  # pragma: no cover
+                return len(self._values)
+
+            def keys(self) -> list[str]:  # type: ignore[override]
+                return list(self._values)
+
+        lines = callequal(
+            ListKeysMapping({"a": 0, "b": 1}),
+            ListKeysMapping({"a": 1, "b": 1, "c": 2}),
+        )
+
+        assert lines is not None
+        assert lines[2:] == [
+            "Omitting 1 identical items, use -vv to show",
+            "Differing items:",
+            "{'a': 0} != {'a': 1}",
+            "Right contains 1 more item:",
+            "{'c': 2}",
+            "Use -v to get more diff",
+        ]
+
     def test_sequence_different_items(self) -> None:
         lines = callequal((1, 2), (3, 4, 5), verbose=2)
         assert lines == [
@@ -1169,6 +1343,84 @@ class TestAssert_reprcompare:
             "      3,",
             "  )",
         ]
+
+    @pytest.mark.parametrize(
+        ("left", "right", "expected"),
+        [
+            ([], [1], "Right contains one more item: 1"),
+            ([1], [], "Left contains one more item: 1"),
+            ([1, 2, 3], [1, 2, 3, 4], "Right contains one more item: 4"),
+            ([1, 2, 3], [1, 2, 0, 3], "Right contains one more item: 0"),
+            ([1, 2, 0, 3], [1, 2, 3], "Left contains one more item: 0"),
+            ([1, 2, 3], (0, 1, 2, 3), "Right contains one more item: 0"),
+            ((1, 2, 3), [0, 1, 2, 3], "Right contains one more item: 0"),
+            ([1, 2, 3], (1, 2, 0, 3), "Right contains one more item: 0"),
+            ([1, 2, 0, 3], (1, 2, 3), "Left contains one more item: 0"),
+            ([1, 2, 9], [1, 3], "Left contains one more item: 9"),
+            ([1, 3], [1, 2, 9], "Right contains one more item: 9"),
+            (
+                [1, 2, 3],
+                [0, 1, 2, 3, 4],
+                "Right contains 2 more items, first extra item: 3",
+            ),
+        ],
+    )
+    def test_sequence_extra_item_message(
+        self, left: Sequence[object], right: Sequence[object], expected: str
+    ) -> None:
+        lines = callequal(left, right, verbose=1)
+        assert lines is not None
+        assert expected in lines
+
+    def test_sequence_extra_item_nan_identity(self) -> None:
+        nan = float("nan")
+
+        lines = callequal([1, nan], [0, 1, nan], verbose=1)
+        assert lines is not None
+        assert "Right contains one more item: 0" in lines
+
+        lines = callequal([0, 1, nan], [1, nan], verbose=1)
+        assert lines is not None
+        assert "Left contains one more item: 0" in lines
+
+        lines = callequal([nan, 1], [nan, 0, 1], verbose=1)
+        assert lines is not None
+        assert "Right contains one more item: 0" in lines
+        assert not any("nan != nan" in line for line in lines)
+
+        lines = callequal([1, nan], [1, nan, 0], verbose=1)
+        assert lines is not None
+        assert "Right contains one more item: 0" in lines
+        assert not any("nan != nan" in line for line in lines)
+
+    def test_sequence_extra_item_broken_eq_falls_back(self) -> None:
+        class BrokenEq:
+            def __eq__(self, other: object) -> bool:
+                raise RuntimeError("boom")
+
+            def __repr__(self) -> str:
+                return "BrokenEq()"
+
+        lines = callequal([1, BrokenEq()], [0, 1, BrokenEq()], verbose=1)
+        assert lines is not None
+        assert "Right contains one more item: BrokenEq()" in lines
+        assert not any("representation of details failed" in line for line in lines)
+
+    def test_sequence_extra_item_ambiguous_eq_falls_back(self) -> None:
+        class AmbiguousEq:
+            def __eq__(self, other: object) -> Any:
+                return self
+
+            def __bool__(self) -> bool:
+                raise ValueError("ambiguous")
+
+            def __repr__(self) -> str:
+                return "AmbiguousEq()"
+
+        lines = callequal([1, AmbiguousEq()], [0, 1, AmbiguousEq()], verbose=1)
+        assert lines is not None
+        assert "Right contains one more item: AmbiguousEq()" in lines
+        assert not any("representation of details failed" in line for line in lines)
 
     def test_set(self) -> None:
         expl = callequal({0, 1}, {0, 2})
@@ -1415,6 +1667,39 @@ class TestAssert_reprcompare_dataclass:
         result = pytester.runpytest(p, "-vv")
         result.assert_outcomes(failed=1, passed=0)
         result.stdout.no_re_match_line(".*AttributeError.*")
+
+    def test_comparing_dataclass_types(self) -> None:
+        @dataclasses.dataclass
+        class A:
+            x: int
+
+        @dataclasses.dataclass
+        class B:
+            x: int = 1
+
+        @dataclasses.dataclass
+        class C:
+            x: int = 1
+
+        @attr.s
+        class D:
+            x = attr.ib()
+
+        # Classes (not instances) have no field values to compare.
+        assert callequal(A, B) is None
+        assert callequal(B, C) is None
+        assert callequal(B, int) is None
+        assert callequal(D, A) is None
+
+        @dataclasses.dataclass
+        class Holder:
+            kind: type
+
+        # A class stored in a field of an instance.
+        lines = callequal(Holder(A), Holder(B))
+        assert lines is not None
+        assert "Differing attributes:" in lines
+        assert not any("AttributeError" in line for line in lines)
 
 
 class TestAssert_reprcompare_attrsclass:
@@ -1969,6 +2254,35 @@ class TestTruncateExplanation:
         result.stdout.no_fnmatch_line("*TypeError*")
         result.stdout.fnmatch_lines(["*Full output truncated, use '-vv' to show*"])
 
+    @pytest.mark.parametrize(
+        "name", ["truncation_limit_lines", "truncation_limit_chars"]
+    )
+    def test_truncation_limit_invalid(self, pytester: Pytester, name: str) -> None:
+        """An invalid limit is a usage error, instead of an error on a failing assert."""
+        pytester.makeini(f"[pytest]\n{name} = abc\n")
+        pytester.makepyfile("def test(): assert 1 == 2")
+
+        result = pytester.runpytest()
+
+        assert result.ret == pytest.ExitCode.USAGE_ERROR
+        result.stderr.fnmatch_lines(
+            [f"*config option '{name}' expects an int, got 'abc'"]
+        )
+
+    def test_verbosity_assertions_invalid(self, pytester: Pytester) -> None:
+        """An invalid value is a usage error at startup, even if no assert fails."""
+        pytester.makeini("[pytest]\nverbosity_assertions = abc\n")
+        pytester.makepyfile("def test(): pass")
+
+        result = pytester.runpytest()
+
+        assert result.ret == pytest.ExitCode.USAGE_ERROR
+        result.stderr.fnmatch_lines(
+            [
+                "*config option 'verbosity_assertions' expects an int or 'auto', got 'abc'"
+            ]
+        )
+
 
 class TestMaterializeWithTruncation:
     """Tests for ``truncate.materialize_with_truncation``."""
@@ -2340,6 +2654,32 @@ class TestSetAssertions:
                 ]
             )
 
+    @pytest.mark.parametrize("op", ["==", "<="])
+    def test_dict_items_view_unhashable_values(self, op, pytester: Pytester) -> None:
+        """dict.items() comparisons must not require hashable values.
+
+        The set diff previously used set difference, which raises TypeError
+        for items views whose values are unhashable.
+        """
+        pytester.makepyfile(
+            f"""
+            def test_hello():
+                x = {{"a": [1], "c": [3]}}
+                y = {{"a": [1]}}
+                assert x.items() {op} y.items()
+        """
+        )
+
+        result = pytester.runpytest()
+        result.stdout.no_fnmatch_line("*representation of details failed*")
+        result.stdout.fnmatch_lines(
+            [
+                f"*assert x.items() {op} y.items()*",
+                "*E*Extra items in the left set:*",
+                "*E*('c', [[]3])*",
+            ]
+        )
+
     @pytest.mark.parametrize("op", [">", "<", "!="])
     def test_set_proper_superset_equal(self, pytester: Pytester, op) -> None:
         pytester.makepyfile(
@@ -2654,8 +2994,14 @@ def test_assert_tuple_warning(pytester: Pytester) -> None:
     )
     result = pytester.runpytest()
     result.stdout.fnmatch_lines([f"*test_assert_tuple_warning.py:2:*{msg}*"])
+    result.assert_outcomes(passed=1, warnings=1)
+    # The warning should also appear when importing cached bytecode.
+    assert list(pytester.path.joinpath("__pycache__").glob("*-pytest-*.pyc"))
+    result = pytester.runpytest()
+    result.stdout.fnmatch_lines([f"*test_assert_tuple_warning.py:2:*{msg}*"])
+    result.assert_outcomes(passed=1, warnings=1)
 
-    # tuples with size != 2 should not trigger the warning
+    # An empty tuple is falsy, so it fails instead of triggering the warning.
     pytester.makepyfile(
         """
         def test_tuple():
@@ -2664,6 +3010,25 @@ def test_assert_tuple_warning(pytester: Pytester) -> None:
     )
     result = pytester.runpytest()
     assert msg not in result.stdout.str()
+
+
+@pytest.mark.filterwarnings("default")
+def test_assert_tuple_warning_as_error(pytester: Pytester) -> None:
+    """The warning also errors at collection when loading cached bytecode."""
+    pytester.makepyfile(
+        """
+        def test_tuple():
+            assert(False, 'you shall not pass')
+    """
+    )
+    # An erroring rewrite writes no bytecode, so cache the module with a plain run.
+    pytester.runpytest().assert_outcomes(passed=1, warnings=1)
+    assert list(pytester.path.joinpath("__pycache__").glob("*-pytest-*.pyc"))
+    result = pytester.runpytest("-W", "error::pytest.PytestAssertRewriteWarning")
+    result.assert_outcomes(errors=1)
+    result.stdout.fnmatch_lines(
+        ["*PytestAssertRewriteWarning: assertion is always true*"]
+    )
 
 
 def test_assert_indirect_tuple_no_warning(pytester: Pytester) -> None:
@@ -2740,7 +3105,7 @@ def test_exit_from_assertrepr_compare(monkeypatch) -> None:
     def raise_exit(obj):
         outcomes.exit("Quitting debugger")
 
-    monkeypatch.setattr(_compare_any, "istext", raise_exit)
+    monkeypatch.setattr(_compare_any, "isdatacls", raise_exit)
 
     with pytest.raises(outcomes.Exit, match="Quitting debugger"):
         callequal(1, 1)
@@ -2827,9 +3192,9 @@ def test_exception_before_first_yield_emits_summary_and_notice(monkeypatch) -> N
     def raise_value_error(obj):
         raise ValueError("synthetic repr failure")
 
-    # ``istext`` is called before the first yield, so this triggers the
+    # ``isdatacls`` is called before the first yield, so this triggers the
     # failure path on the very first ``next()``.
-    monkeypatch.setattr(_compare_any, "istext", raise_value_error)
+    monkeypatch.setattr(_compare_any, "isdatacls", raise_value_error)
 
     expl = callequal(1, 1)
     assert expl is not None
