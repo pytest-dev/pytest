@@ -35,6 +35,7 @@ from typing import Literal
 from typing import overload
 from typing import TextIO
 from typing import TYPE_CHECKING
+import warnings
 from weakref import WeakKeyDictionary
 
 from iniconfig import IniConfig
@@ -53,6 +54,7 @@ from _pytest.config import main
 from _pytest.config import PytestPluginManager
 from _pytest.config.argparsing import Parser
 from _pytest.deprecated import check_ispytest
+from _pytest.deprecated import PYTESTER_PLUGINS_INPROCESS
 from _pytest.fixtures import fixture
 from _pytest.fixtures import FixtureRequest
 from _pytest.main import Session
@@ -700,11 +702,16 @@ class Pytester:
         self._name = name
         self._path: Path = tmp_path_factory.mktemp(name, numbered=True)
         #: A list of plugins to use with :py:meth:`parseconfig` and
-        #: :py:meth:`runpytest`. Initially this is an empty list but plugins can
-        #: be added to the list.
+        #: :py:meth:`runpytest_subprocess`. Initially this is an empty list but
+        #: plugins can be added to the list.
         #:
         #: When running in subprocess mode, specify plugins by name (str) - adding
         #: plugin objects directly is not supported.
+        #:
+        #: In-process runs (:py:meth:`inline_run`, :py:meth:`runpytest_inprocess`)
+        #: ignore this list and issue a deprecation warning when it is not empty;
+        #: pytest 11 will use it there too. Pass ``plugins=`` to
+        #: :py:meth:`runpytest` instead, which works in both modes.
         self.plugins: list[str | _PluggyPlugin] = []
         self._sys_path_snapshot = SysPathsSnapshot()
         self._sys_modules_snapshot = self.__take_sys_modules_snapshot()
@@ -1146,6 +1153,8 @@ class Pytester:
         # are interspersed with file creation)
         importlib.invalidate_caches()
 
+        if self.plugins:
+            warnings.warn(PYTESTER_PLUGINS_INPROCESS.format(), stacklevel=2)
         plugins = list(plugins)
         finalizers = []
         try:
@@ -1533,18 +1542,27 @@ class Pytester:
         return self.run(sys.executable, "-c", command)
 
     def runpytest_subprocess(
-        self, *args: str | os.PathLike[str], timeout: float | None = None
+        self,
+        *args: str | os.PathLike[str],
+        plugins: Sequence[str] = (),
+        timeout: float | None = None,
     ) -> RunResult:
         """Run pytest as a subprocess with given arguments.
 
-        Any plugins added to the :py:attr:`plugins` list will be added using the
-        ``-p`` command line option.  Additionally ``--basetemp`` is used to put
-        any temporary files and directories in a numbered directory prefixed
-        with "runpytest-" to not conflict with the normal numbered pytest
-        location for temporary files and directories.
+        Any plugins added to the :py:attr:`plugins` list, or passed as
+        ``plugins``, will be added using the ``-p`` command line option.
+        Additionally ``--basetemp`` is used to put any temporary files and
+        directories in a numbered directory prefixed with "runpytest-" to not
+        conflict with the normal numbered pytest location for temporary files
+        and directories.
 
         :param args:
             The sequence of arguments to pass to the pytest subprocess.
+        :param plugins:
+            Extra plugin names to pass with ``-p``, in addition to
+            :py:attr:`plugins`.
+
+            .. versionadded:: 10.0
         :param timeout:
             The period in seconds after which to timeout and raise
             :py:class:`Pytester.TimeoutExpired`.
@@ -1554,7 +1572,7 @@ class Pytester:
         __tracebackhide__ = True
         p = make_numbered_dir(root=self.path, prefix="runpytest-", mode=0o700)
         args = (f"--basetemp={p}", *args)
-        for plugin in self.plugins:
+        for plugin in (*self.plugins, *plugins):
             if not isinstance(plugin, str):
                 raise ValueError(
                     f"Specifying plugins as objects is not supported in pytester subprocess mode; "

@@ -1,0 +1,5 @@
+In-process pytester runs (:meth:`~pytest.Pytester.inline_run` and :meth:`~pytest.Pytester.runpytest_inprocess`, the default for :meth:`~pytest.Pytester.runpytest`) have always ignored :attr:`pytester.plugins <pytest.Pytester.plugins>`. They now issue a :class:`~pytest.PytestRemovedIn11Warning` when it is not empty; pytest 11 will use it there too.
+
+Pass ``plugins=`` to :meth:`~pytest.Pytester.runpytest` instead: :meth:`~pytest.Pytester.runpytest_subprocess` now accepts it as well, so it works in both modes.
+
+See :ref:`pytester-plugins-in-process` for details.

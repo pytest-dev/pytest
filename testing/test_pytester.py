@@ -1027,6 +1027,42 @@ def test_pytester_subprocess_with_non_string_plugins(pytester: Pytester) -> None
         pytester.runpytest_subprocess()
 
 
+def test_pytester_plugins_inprocess_deprecated(pytester: Pytester) -> None:
+    """In-process runs ignore `.plugins` and warn about it (#2126)."""
+    configured = []
+
+    class MyPlugin:
+        def pytest_configure(self, config: pytest.Config) -> None:
+            configured.append(config)
+
+    pytester.makepyfile("def test_x(): pass")
+    pytester.plugins = [MyPlugin()]
+    with pytest.warns(
+        pytest.PytestRemovedIn11Warning, match=r"pytester\.plugins is ignored"
+    ):
+        reprec = pytester.inline_run()
+    reprec.assertoutcome(passed=1)
+    assert configured == []
+
+
+def test_pytester_runpytest_plugins_argument_both_modes(pytester: Pytester) -> None:
+    """runpytest(plugins=[name]) works in-process and in a subprocess (#2126)."""
+    pytester.makepyfile(
+        myplugin="""
+        def pytest_report_header():
+            return "myplugin loaded"
+        """
+    )
+    pytester.makepyfile("def test_x(): pass")
+    pytester.syspathinsert()
+    for result in (
+        pytester.runpytest_inprocess(plugins=["myplugin"]),
+        pytester.runpytest_subprocess(plugins=["myplugin"]),
+    ):
+        result.stdout.fnmatch_lines(["myplugin loaded"])
+        result.assert_outcomes(passed=1)
+
+
 @pytest.mark.parametrize("method", ["inprocess", "subprocess"])
 def test_runpytest_keeps_inner_tmp_path_of_earlier_tests(
     pytester: Pytester, method: str
