@@ -961,19 +961,29 @@ class TestAssertionRewrite:
 
         getmsg(f5, must_pass=True)
 
-    def test_len(self, request) -> None:
+    @pytest.mark.parametrize(
+        ("verbose", "expected"),
+        [
+            pytest.param(
+                1,
+                "assert 10 == 11\n +  where 10 = len([0, 1, 2, 3, 4, 5, ...])",
+                id="v",
+            ),
+            pytest.param(
+                2,
+                "assert 10 == 11\n +  where 10 = len([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])",
+                id="vv",
+            ),
+        ],
+    )
+    def test_len(self, pytestconfig, monkeypatch, verbose, expected):
         def f():
             values = list(range(10))
             assert len(values) == 11
 
-        msg = getmsg(f)
+        monkeypatch.setattr(pytestconfig.option, "verbose", verbose)
 
-        if request.config.getoption("verbose") > 1:
-            where = " +  where 10 = len([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])"
-        else:
-            where = " +  where 10 = len([0, 1, 2, 3, 4, 5, ...])"
-
-        assert msg == "assert 10 == 11\n" + where
+        assert getmsg(f) == expected
 
     def test_custom_reprcompare(self, monkeypatch) -> None:
         def my_reprcompare1(op, left, right) -> str:
