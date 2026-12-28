@@ -1,0 +1,14 @@
+pytest now emits :class:`pytest.PytestParametrizationWarning` when custom
+parametrization IDs contain characters that prevent selecting the generated
+test case directly with ``-k``.
+
+With ``filterwarnings = error``, this warning becomes a collection error.
+To allow these IDs while keeping other warnings as errors, add a category-specific
+filter after the ``error`` entry:
+
+.. code-block:: ini
+
+    [pytest]
+    filterwarnings =
+        error
+        ignore::pytest.PytestParametrizationWarning

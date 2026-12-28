@@ -716,7 +716,7 @@ class LocalPath:
             return path
         return self.new(basename="").join(*args, **kwargs)
 
-    def join(self, *args: os.PathLike[str], abs: bool = False) -> LocalPath:
+    def join(self, *args: str | os.PathLike[str], abs: bool = False) -> LocalPath:
         """Return a new path by appending all 'args' as path
         components.  if abs=1 is used restart from root if any
         of the args is an absolute path.

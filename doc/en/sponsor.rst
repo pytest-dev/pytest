@@ -20,7 +20,5 @@ monthly donations directly to the project.
 See more details in the `pytest collective`_.
 
 
-.. _Tidelift: https://tidelift.com
-.. _Tidelift subscription: https://tidelift.com/subscription/pkg/pypi-pytest
 .. _Open Collective: https://opencollective.com
 .. _pytest collective: https://opencollective.com/pytest

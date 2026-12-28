@@ -12,6 +12,7 @@ from _pytest.assertion._typing import NO_TRUNCATION_BUDGET
 from _pytest.assertion._typing import TruncationBudget
 from _pytest.compat import running_on_ci
 from _pytest.config import Config
+from _pytest.config import UsageError
 
 
 USAGE_MSG = "use '-vv' to show"
@@ -80,16 +81,28 @@ def _budget_from_config(config: Config) -> TruncationBudget:
     ``getini`` returns ``None`` when an option is unset, which falls back to
     the default limit.
     """
-    max_lines = config.getini("truncation_limit_lines")
-    max_chars = config.getini("truncation_limit_chars")
+    max_lines = _int_ini(config, "truncation_limit_lines")
+    max_chars = _int_ini(config, "truncation_limit_chars")
     return TruncationBudget(
         max_lines=(
-            TruncationBudget.DEFAULT_MAX_LINES if max_lines is None else int(max_lines)
+            TruncationBudget.DEFAULT_MAX_LINES if max_lines is None else max_lines
         ),
         max_chars=(
-            TruncationBudget.DEFAULT_MAX_CHARS if max_chars is None else int(max_chars)
+            TruncationBudget.DEFAULT_MAX_CHARS if max_chars is None else max_chars
         ),
     )
+
+
+def _int_ini(config: Config, name: str) -> int | None:
+    value = config.getini(name)
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except ValueError:
+        raise UsageError(
+            f"{config.inipath}: config option '{name}' expects an int, got {value!r}"
+        ) from None
 
 
 def _truncate_explanation(

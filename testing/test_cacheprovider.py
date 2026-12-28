@@ -8,6 +8,7 @@ import errno
 import os
 from pathlib import Path
 import shutil
+import sys
 from typing import Any
 from unittest.mock import mock_open
 
@@ -288,6 +289,143 @@ def test_cache_reportheader_external_abspath(
     )
     result = pytester.runpytest("-v")
     result.stdout.fnmatch_lines([f"cachedir: {external_cache}"])
+
+
+FAILING_AND_PASSING = """
+def test_fail(): assert False
+def test_pass(): pass
+"""
+
+
+def test_cache_dir_with_dotdot(pytester: Pytester) -> None:
+    """A cache_dir with ``..`` crashed every key access with an INTERNALERROR (#15295)."""
+    rootdir = pytester.mkdir("sub")
+    rootdir.joinpath("pytest.ini").write_text(
+        "[pytest]\ncache_dir = ../.pytest_cache\n", encoding="utf-8"
+    )
+    rootdir.joinpath("test_it.py").write_text(FAILING_AND_PASSING, encoding="utf-8")
+    pytester.runpytest(rootdir).assert_outcomes(passed=1, failed=1)
+
+    result = pytester.runpytest(rootdir, "--lf")
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(["run-last-failure: rerun previous 1 failure"])
+    assert pytester.path.joinpath(".pytest_cache", "v", "cache", "lastfailed").is_file()
+
+
+def test_cache_dir_dotdot_through_symlinked_rootdir(
+    pytester: Pytester, tmp_path_factory: TempPathFactory
+) -> None:
+    """``..`` is resolved the way the OS does.
+
+    POSIX follows the symlink first, so ``link/..`` is the target's parent.
+    Windows collapses ``..`` lexically first, so it is the link's own parent.
+    """
+    from _pytest.pathlib import symlink_or_skip
+
+    elsewhere = tmp_path_factory.mktemp("elsewhere")
+    real_rootdir = elsewhere / "sub"
+    real_rootdir.mkdir()
+    real_rootdir.joinpath("pytest.ini").write_text(
+        "[pytest]\ncache_dir = ../cache\n", encoding="utf-8"
+    )
+    real_rootdir.joinpath("test_it.py").write_text(
+        FAILING_AND_PASSING, encoding="utf-8"
+    )
+    link = pytester.path / "link"
+    symlink_or_skip(real_rootdir, link)
+
+    pytester.runpytest(link).assert_outcomes(passed=1, failed=1)
+    expected, other = elsewhere, pytester.path
+    if sys.platform == "win32":
+        expected, other = other, expected
+    assert expected.joinpath("cache", "v", "cache", "lastfailed").is_file()
+    assert not other.joinpath("cache").exists()
+
+
+def test_tox_env_dir_with_dotdot(pytester: Pytester, monkeypatch: MonkeyPatch) -> None:
+    """``toxworkdir = ../.tox`` crashed every run that configured no cache_dir (#15295)."""
+    rootdir = pytester.mkdir("sub")
+    rootdir.joinpath("pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+    rootdir.joinpath("test_it.py").write_text(FAILING_AND_PASSING, encoding="utf-8")
+    monkeypatch.setenv("TOX_ENV_DIR", str(rootdir / ".." / ".tox" / "py"))
+    pytester.runpytest(rootdir).assert_outcomes(passed=1, failed=1)
+
+    result = pytester.runpytest(rootdir, "--lf", "-v")
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(["run-last-failure: rerun previous 1 failure"])
+    tox_cache = pytester.path.joinpath(".tox", "py", ".pytest_cache")
+    assert tox_cache.joinpath("v", "cache", "lastfailed").is_file()
+    assert not rootdir.joinpath(".pytest_cache").exists()
+
+
+def test_cache_clear_skips_untagged_dir(pytester: Pytester) -> None:
+    """``--cache-clear`` leaves a directory without ``CACHEDIR.TAG`` alone and warns.
+
+    It used to delete ``v/`` and ``d/`` from any directory cache_dir named.
+    """
+    rootdir = pytester.mkdir("sub")
+    rootdir.joinpath("pytest.ini").write_text(
+        "[pytest]\ncache_dir = ..\n", encoding="utf-8"
+    )
+    rootdir.joinpath("test_it.py").write_text("def test_pass(): pass", encoding="utf-8")
+    user_files = [pytester.path.joinpath(d, "important.txt") for d in ("v", "d")]
+    for user_file in user_files:
+        user_file.parent.mkdir()
+        user_file.write_text("keep me", encoding="utf-8")
+
+    result = pytester.runpytest(rootdir, "--cache-clear")
+    result.assert_outcomes(passed=1, warnings=1)
+    result.stdout.fnmatch_lines(
+        [
+            "*PytestCacheWarning: --cache-clear: not clearing *, as it has no "
+            "CACHEDIR.TAG and may not be a pytest cache directory"
+        ]
+    )
+    for user_file in user_files:
+        assert user_file.read_text(encoding="utf-8") == "keep me"
+
+
+def test_cache_clear_clears_pytest_created_dir(pytester: Pytester) -> None:
+    pytester.makepyfile("def test_pass(): pass")
+    pytester.runpytest()
+    nodeids = pytester.path.joinpath(".pytest_cache", "v", "cache", "nodeids")
+    assert nodeids.is_file()
+    cache_subdir = pytester.path.joinpath(".pytest_cache", "d", "x")
+    cache_subdir.mkdir(parents=True)
+    pytester.makeconftest(
+        """
+        def pytest_configure(config):
+            assert config.cache.get("cache/nodeids", None) is None
+        """
+    )
+    pytester.runpytest("--cache-clear").assert_outcomes(passed=1)
+    assert not cache_subdir.parent.exists()
+
+
+def test_cache_clear_clears_precreated_empty_dir(pytester: Pytester) -> None:
+    """A cache dir the user created empty, e.g. a container volume, is still clearable."""
+    pytester.makepyfile("def test_pass(): pass")
+    cachedir = pytester.mkdir(".pytest_cache")
+    pytester.runpytest().assert_outcomes(passed=1)
+    stale = cachedir.joinpath("v", "stale")
+    stale.write_text("{}", encoding="utf-8")
+
+    pytester.runpytest("--cache-clear").assert_outcomes(passed=1, warnings=0)
+    assert not stale.exists()
+
+
+def test_cache_reportheader_symlinked_rootdir(
+    pytester: Pytester, tmp_path_factory: TempPathFactory
+) -> None:
+    from _pytest.pathlib import symlink_or_skip
+
+    real = tmp_path_factory.mktemp("real")
+    real.joinpath("pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+    real.joinpath("test_it.py").write_text("def test_pass(): pass", encoding="utf-8")
+    link = pytester.path / "link"
+    symlink_or_skip(real, link)
+    result = pytester.runpytest(link, "-v")
+    result.stdout.fnmatch_lines(["cachedir: .pytest_cache"])
 
 
 def test_cache_show(pytester: Pytester) -> None:
@@ -1429,6 +1567,7 @@ def test_does_not_create_boilerplate_in_existing_dirs(pytester: Pytester) -> Non
     assert os.path.isdir("v")  # cache contents
     assert not os.path.exists(".gitignore")
     assert not os.path.exists("README.md")
+    assert not os.path.exists("CACHEDIR.TAG")
 
 
 def test_cachedir_tag(pytester: Pytester) -> None:

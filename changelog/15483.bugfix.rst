@@ -1,0 +1,1 @@
+An exception instance used as a :ref:`@pytest.mark.parametrize <pytest.mark.parametrize ref>` value no longer keeps the test's stack frame and local variables alive for the rest of the session after it is raised, including when :func:`pytest.raises` catches it. Failure output still includes an exception chain attached to that instance.
