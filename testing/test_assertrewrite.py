@@ -977,7 +977,7 @@ class TestAssertionRewrite:
         ("verbose", "expected"),
         [
             pytest.param(
-                1,
+                0,
                 "assert 10 == 11\n +  where 10 = len([0, 1, 2, 3, 4, 5, ...])",
                 id="v",
             ),
