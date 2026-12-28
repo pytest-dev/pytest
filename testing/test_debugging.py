@@ -208,10 +208,9 @@ class TestPDB:
     ) -> None:
         pexpect = pytest.importorskip("pexpect")
         script = pytester.makepyfile(f"print({output!r})")
-        child = pytester.spawn(f'"{sys.executable}" "{script}"')
-
-        with pytest.raises(pexpect.EOF):
-            pytester._expect_pdb_prompt(child)
+        with pytester.spawn(f'"{sys.executable}" "{script}"') as child:
+            with pytest.raises(pexpect.EOF):
+                pytester._expect_pdb_prompt(child)
 
     def test_pdb_unittest_postmortem(self, pytester: Pytester) -> None:
         p1 = pytester.makepyfile(
@@ -352,6 +351,7 @@ class TestPDB:
         pytester._expect_pdb_prompt(child)
         child.sendline("globalfunc")
         child.expect(".*function")
+        pytester._expect_pdb_prompt(child)
         child.sendeof()
         child.expect("1 failed")
         self.flush(child)

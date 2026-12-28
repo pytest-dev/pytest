@@ -1,0 +1,1 @@
+Make debugger tests wait for the standard PDB prompt at the beginning of a line instead of matching arbitrary Pdb text.
