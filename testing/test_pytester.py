@@ -541,6 +541,9 @@ def test_linematcher_regex_does_not_treat_pattern_as_exact(method: str) -> None:
     lm = LineMatcher(["ready"])
     getattr(lm, method)(["ready"])
 
+    lm = LineMatcher(["ready for tests"])
+    getattr(lm, method)(["ready"])
+
 
 def test_linematcher_consecutive() -> None:
     lm = LineMatcher(["1", "", "2"])
