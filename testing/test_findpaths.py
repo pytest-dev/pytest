@@ -251,7 +251,9 @@ def test_get_dirs_from_args(tmp_path):
     ) == [fn.parent, d]
 
 
-def test_get_dirs_from_args_pyargs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_get_dirs_from_args_pyargs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """With pyargs=True, arguments that resolve as importable packages/modules
     are skipped even if a matching directory exists locally (#2820)."""
     monkeypatch.chdir(tmp_path)
