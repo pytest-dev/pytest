@@ -1225,7 +1225,7 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
     def _check_check_for_suggestion(self, exception: BaseException) -> bool:
         """Run ``check`` for the diagnostic suggestion without leaking user errors."""
         try:
-            return self._check_check(exception)
+            return self._check_check(exception)  # type: ignore[arg-type]
         except Exception:
             return False
 
