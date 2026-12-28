@@ -65,20 +65,23 @@ def getmsg(
         ns.update(extra_ns)
     exec(code, ns)
     func = ns[f.__name__]
-    with mock.patch.object(util._config, "get_verbosity", return_value=verbosity):
-        try:
+
+    try:
+        with mock.patch.object(util._config, "get_verbosity", return_value=verbosity):
             func()  # type: ignore[operator]
-        except AssertionError:
-            if must_pass:
-                pytest.fail("shouldn't have raised")
-            s = str(sys.exc_info()[1])
-            if not s.startswith("assert"):
-                return "AssertionError: " + s
-            return s
-        else:
-            if not must_pass:
-                pytest.fail("function didn't raise at all")
-            return None
+    except AssertionError:
+        if must_pass:
+            pytest.fail("shouldn't have raised")
+
+        s = str(sys.exc_info()[1])
+        if not s.startswith("assert"):
+            return "AssertionError: " + s
+        return s
+
+    if not must_pass:
+        pytest.fail("function didn't raise at all")
+
+
 
 
 class TestAssertionRewrite:
