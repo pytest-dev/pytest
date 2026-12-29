@@ -737,8 +737,10 @@ class ApproxTimedelta(Approx[datetime | timedelta]):
             # Checked above.
             assert not isinstance(expected, datetime)
             expected_us = builtins.abs(expected // timedelta.resolution)
+            # Keep integral factors exact above 2**53 microseconds.
+            factor = int(rel) if isinstance(rel, float) and rel.is_integer() else rel
             try:
-                rel_tolerance = timedelta(microseconds=math.floor(rel * expected_us))
+                rel_tolerance = timedelta(microseconds=math.floor(factor * expected_us))
             except OverflowError:
                 # Preserve behavior near the limits of timedelta.
                 rel_tolerance = rel * builtins.abs(expected)

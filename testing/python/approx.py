@@ -1589,6 +1589,15 @@ class TestApproxDatetime:
 
         assert timedelta(microseconds=13) == approx(timedelta(microseconds=10), rel=0.3)
 
+    @pytest.mark.parametrize("rel", [1, 1.0])
+    def test_timedelta_rel_large_integral_factor(self, rel):
+        from datetime import timedelta
+
+        assert timedelta(0) == approx(timedelta(microseconds=2**53 + 1), rel=rel)
+        assert -timedelta.resolution != approx(
+            timedelta(microseconds=2**53 + 3), rel=rel
+        )
+
     def test_timedelta_rel_max(self):
         from datetime import timedelta
 
