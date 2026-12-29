@@ -2207,3 +2207,100 @@ def test_subtests_are_separate_testcases(
         "test_func [subtest 3] [check] (i=2)",
     ]
     assert [len(t.find_by_tag("failure")) for t in testcases] == [1, 0, 1, 0]
+
+
+@parametrize_families
+@pytest.mark.parametrize("api", ["fixture", "unittest"])
+def test_subtests_itemized(
+    pytester: Pytester,
+    run_and_parse: RunAndParse,
+    xunit_family: _JunitFamily,
+    api: str,
+) -> None:
+    if api == "fixture":
+        source = """
+        import pytest
+        def test_parent(subtests):
+            with subtests.test("check <&>", i=1):
+                pass
+            with subtests.test("check <&>", i=1):
+                assert False, "child failure"
+            with subtests.test("check <&>", i=1):
+                pytest.skip("child skip")
+        """
+        classname = "test_subtests_itemized"
+    else:
+        source = """
+        import unittest
+        class TestExample(unittest.TestCase):
+            def test_parent(self):
+                with self.subTest("check <&>", i=1):
+                    pass
+                with self.subTest("check <&>", i=1):
+                    self.fail("child failure")
+                with self.subTest("check <&>", i=1):
+                    self.skipTest("child skip")
+        """
+        classname = "test_subtests_itemized.TestExample"
+    pytester.makepyfile(source)
+    result, dom = run_and_parse("--junitprefix=prefix", family=xunit_family)
+    assert result.ret == 1
+    parent, *children = dom.find_by_tag("testcase")
+    assert len(children) == 3
+    parent.assert_attr(name="test_parent", classname=f"prefix.{classname}")
+    # Python 3.10's unittest defers reporting, emitting skips before the
+    # passing and failing subtests. The index follows report arrival order.
+    for i, child in enumerate(children, 1):
+        child.assert_attr(
+            name=f"test_parent [subtest {i}] [check <&>] (i=1)",
+            classname=f"prefix.{classname}",
+        )
+        if xunit_family == "xunit1":
+            child.assert_attr(file="test_subtests_itemized.py")
+            assert child["line"] == parent["line"]
+    (passed,) = [child for child in children if not child.children]
+    (failed,) = [child for child in children if child.find_first_by_tag("failure")]
+    (skipped,) = [child for child in children if child.find_first_by_tag("skipped")]
+    assert passed.children == []
+    assert "child failure" in failed.get_unique_child.text
+    assert failed.get_unique_child.tag == "failure"
+    skipped.get_unique_child.assert_attr(message="child skip")
+    # Since #15559 a unittest parent with a failed subTest fails too.
+    parent.get_unique_child.assert_attr(message="contains 1 failed subtest")
+    dom.get_first_by_tag("testsuite").assert_attr(
+        tests=4, failures=2, skipped=1, errors=0
+    )
+
+
+def test_subtests_xdist(
+    pytester: Pytester, monkeypatch: MonkeyPatch, run_and_parse: RunAndParse
+) -> None:
+    pytest.importorskip("xdist")
+    monkeypatch.delenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", raising=False)
+    pytester.makepyfile(
+        """
+        import pytest
+        @pytest.mark.parametrize("i", range(4))
+        def test_parent(subtests, i):
+            with subtests.test(i=i):
+                pass
+            with subtests.test(i=i):
+                assert i % 2 == 0
+        """
+    )
+    result, dom = run_and_parse("-n2", family="xunit2")
+    assert result.ret == 1
+    cases = {case["name"]: case for case in dom.find_by_tag("testcase")}
+    assert len(cases) == 12
+    for i in range(4):
+        parent = f"test_parent[{i}]"
+        assert parent in cases
+        for index in (1, 2):
+            # The current subtest serialization applies repr again on receipt.
+            child = cases[f"{parent} [subtest {index}] (i='{i}')"]
+            assert bool(child.find_first_by_tag("failure")) == (
+                index == 2 and i % 2 == 1
+            )
+    dom.get_first_by_tag("testsuite").assert_attr(
+        tests=12, failures=4, errors=0, skipped=0
+    )
