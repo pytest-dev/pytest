@@ -134,24 +134,24 @@ class TerminalWriter:
             # So let's be defensive to avoid empty lines in the output.
             fullwidth -= 1
         if title is not None:
-            # Convert columns to a character count for both padding checks below.
-            # For ANSI markup the caller already adjusts fullwidth.
             title_width = wcswidth(title)
-            if title_width >= 0:
-                fullwidth += len(title) - title_width
+            if title_width < 0:
+                # The caller already accounts for ANSI escape sequences.
+                title_width = len(title)
 
-            N = max((fullwidth - len(title) - 2) // (2 * len(sepchar)), 1)
-            fill = sepchar * N
+            # Leave a space on each side of the title.
+            padding = fullwidth - title_width - 2
+            fill = sepchar * max(padding // (2 * len(sepchar)), 1)
             line = f"{fill} {title} {fill}"
+            remaining = padding - 2 * len(fill)
         else:
-            # we want len(sepchar)*N <= fullwidth
-            # i.e.    N <= fullwidth // len(sepchar)
             line = sepchar * (fullwidth // len(sepchar))
-        # In some situations there is room for an extra sepchar at the right,
-        # in particular if we consider that with a sepchar like "_ " the
-        # trailing space is not important at the end of the line.
-        if len(line) + len(sepchar.rstrip()) <= fullwidth:
-            line += sepchar.rstrip()
+            remaining = fullwidth - len(line)
+
+        # For separators like "_ ", the trailing space can be omitted.
+        extra = sepchar.rstrip()
+        if len(extra) <= remaining:
+            line += extra
 
         self.line(line, **markup)
 
