@@ -95,7 +95,7 @@ For example:
 
 .. code-block:: python
 
-    def my_function(arg: ArgType) -> Foo:
+    def my_function(short_arg: ArgType, long_arg: ArgType) -> Foo:
         """Do important stuff.
 
         More detailed info here, in separate paragraphs from the subject line.
