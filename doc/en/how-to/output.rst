@@ -36,7 +36,9 @@ than :option:`--tb=long`). It also ensures that a full stack trace is printed on
 This is very useful if the tests are taking too long and you interrupt them
 with Ctrl+C to find out where the tests are *hanging*. By default, pytest shows
 a short traceback without pytest or pluggy internals when a test is interrupted.
-Use :option:`--full-trace` to show the full traceback.
+Use :option:`--full-trace` to show the full traceback. When using
+:pypi:`pytest-xdist`, an interrupted controller prints only the crash location
+instead of the short traceback.
 
 
 Verbosity

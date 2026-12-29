@@ -1065,7 +1065,8 @@ class TerminalReporter:
 
     def pytest_keyboard_interrupt(self, excinfo: ExceptionInfo[BaseException]) -> None:
         if (
-            not self.config.option.fulltrace
+            isinstance(excinfo.value, KeyboardInterrupt)
+            and not self.config.option.fulltrace
             and self.config.option.tbstyle != "no"
             and self.config.pluginmanager.getplugin("dsession") is None
         ):
@@ -1602,18 +1603,27 @@ class TerminalReporter:
 def _filter_keyboard_interrupt_entry(entry: TracebackEntry) -> bool:
     if entry.frame.code.raw.co_filename.startswith("<doctest "):
         return True
+    if entry.frame.f_globals.get("__unittest"):
+        return False
     return filter_traceback(entry)
+
+
+def _is_pluggy_hook_wrapper(tb: Traceback, index: int) -> bool:
+    if index == 0 or not _is_pluggy_entry(tb[index - 1]):
+        return False
+    return bool(tb[index].frame.code.raw.co_flags & inspect.CO_GENERATOR)
 
 
 def _filter_keyboard_interrupt_traceback(
     excinfo: ExceptionInfo[BaseException],
 ) -> Traceback:
     tb = excinfo.traceback
-    for index in range(len(tb) - 1, -1, -1):
-        if _is_pluggy_entry(tb[index]):
-            tb = tb[index + 1 :]
-            break
-    return tb.filter(_filter_keyboard_interrupt_entry).filter(excinfo)
+    entries = [
+        entry
+        for index, entry in enumerate(tb)
+        if not _is_pluggy_hook_wrapper(tb, index)
+    ]
+    return Traceback(entries).filter(_filter_keyboard_interrupt_entry).filter(excinfo)
 
 
 def _get_node_id_with_markup(
