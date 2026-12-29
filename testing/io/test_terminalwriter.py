@@ -118,6 +118,12 @@ class TestTerminalWriter:
         assert len(lines) == 1
         assert lines[0] == "-" * 26 + " hello " + "-" * (27 - win32) + "\n"
 
+    @pytest.mark.parametrize("title", ["订单状态", "e\u0301" * 8])
+    def test_sep_with_unicode_title(self, tw, title: str) -> None:
+        tw.sep("-", title, fullwidth=60)
+        (line,) = tw.getlines()
+        assert line == "-" * (25 - win32) + f" {title} " + "-" * 25 + "\n"
+
     def test_sep_longer_than_width(self, tw) -> None:
         tw.sep("-", "a" * 10, fullwidth=5)
         (line,) = tw.getlines()

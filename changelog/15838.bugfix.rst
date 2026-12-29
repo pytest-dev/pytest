@@ -1,0 +1,1 @@
+Use the displayed width of Unicode test names when sizing terminal report headings.

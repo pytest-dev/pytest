@@ -126,8 +126,7 @@ class TerminalWriter:
     ) -> None:
         if fullwidth is None:
             fullwidth = self.fullwidth
-        # The goal is to have the line be as long as possible
-        # under the condition that len(line) <= fullwidth.
+        # Fill the line without exceeding the available terminal columns.
         if sys.platform == "win32":
             # If we print in the last column on windows we are on a
             # new line but there is no way to verify/neutralize this
@@ -135,21 +134,22 @@ class TerminalWriter:
             # So let's be defensive to avoid empty lines in the output.
             fullwidth -= 1
         if title is not None:
-            # we want 2 + 2*len(fill) + len(title) <= fullwidth
-            # i.e.    2 + 2*len(sepchar)*N + len(title) <= fullwidth
-            #         2*len(sepchar)*N <= fullwidth - len(title) - 2
-            #         N <= (fullwidth - len(title) - 2) // (2*len(sepchar))
-            N = max((fullwidth - len(title) - 2) // (2 * len(sepchar)), 1)
+            title_width = wcswidth(title)
+            if title_width < 0:
+                title_width = len(title)
+            # Leave a space on each side of the title.
+            padding = fullwidth - title_width - 2
+            N = max(padding // (2 * len(sepchar)), 1)
             fill = sepchar * N
             line = f"{fill} {title} {fill}"
+            line_width = 2 * len(fill) + title_width + 2
         else:
-            # we want len(sepchar)*N <= fullwidth
-            # i.e.    N <= fullwidth // len(sepchar)
             line = sepchar * (fullwidth // len(sepchar))
+            line_width = len(line)
         # In some situations there is room for an extra sepchar at the right,
         # in particular if we consider that with a sepchar like "_ " the
         # trailing space is not important at the end of the line.
-        if len(line) + len(sepchar.rstrip()) <= fullwidth:
+        if line_width + len(sepchar.rstrip()) <= fullwidth:
             line += sepchar.rstrip()
 
         self.line(line, **markup)
