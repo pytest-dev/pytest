@@ -1008,18 +1008,12 @@ class TestImportOrSkipRequires:
         import importlib
         import importlib.metadata
 
-        imported = False
-
-        def fail_import(name: str):
-            nonlocal imported
-            imported = True
-            raise AssertionError(f"should not import {name}")
-
-        monkeypatch.setattr(importlib, "import_module", fail_import)
+        import_calls: list[str] = []
+        monkeypatch.setattr(importlib, "import_module", import_calls.append)
         monkeypatch.setattr(importlib.metadata, "version", lambda name: "1.0.0")
-        with pytest.raises(pytest.skip.Exception, match="has version '1.0.0'"):
+        with pytest.raises(pytest.skip.Exception, match=r"has version '1\.0\.0'"):
             pytest.importorskip("never_imported_mod", requires="somepkg>=2.0")
-        assert not imported
+        assert import_calls == []
 
     def test_requires_missing_metadata_skips_before_import(self, monkeypatch) -> None:
         import importlib
@@ -1028,15 +1022,14 @@ class TestImportOrSkipRequires:
         def raise_not_found(name: str):
             raise importlib.metadata.PackageNotFoundError(name)
 
-        def fail_import(name: str):
-            raise AssertionError(f"should not import {name}")
-
-        monkeypatch.setattr(importlib, "import_module", fail_import)
+        import_calls: list[str] = []
+        monkeypatch.setattr(importlib, "import_module", import_calls.append)
         monkeypatch.setattr(importlib.metadata, "version", raise_not_found)
         with pytest.raises(
             pytest.skip.Exception, match="no distribution metadata found"
         ):
             pytest.importorskip("missing_meta_mod", requires="missing-pkg>=1.0")
+        assert import_calls == []
 
     def test_requires_custom_reason(self, monkeypatch) -> None:
         import importlib.metadata

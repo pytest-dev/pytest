@@ -296,7 +296,8 @@ def importorskip(
         if req.marker is not None:
             warnings.warn(
                 PytestWarning(
-                    f"importorskip(requires={requires!r}): environment markers are not supported yet and will be ignored."
+                    f"importorskip(requires={requires!r}): "
+                    "environment markers are not supported yet and will be ignored."
                 ),
                 stacklevel=2,
             )
