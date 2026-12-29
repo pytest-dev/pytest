@@ -820,6 +820,27 @@ For finalizers, the first fixture to run is last call to `request.addfinalizer`.
 
 This is so because yield fixtures use `addfinalizer` behind the scenes: when the fixture executes, `addfinalizer` registers a function that resumes the generator, which in turn calls the teardown code.
 
+Using an exit stack
+^^^^^^^^^^^^^^^^^^^
+
+:attr:`request.exit_stack <pytest.FixtureRequest.exit_stack>` is a
+:class:`contextlib.ExitStack` owned by the request. It lets a fixture enter
+several context managers without nesting ``with`` blocks, and closes them when
+the fixture is torn down:
+
+.. code-block:: python
+
+    @pytest.fixture
+    def connections(request):
+        db = request.exit_stack.enter_context(open_db())
+        cache = request.exit_stack.enter_context(open_cache())
+        return db, cache
+
+The stack is registered with ``addfinalizer`` on first access, so in a yield
+fixture it closes after the code following ``yield``. Errors raised while the
+stack closes follow :class:`~contextlib.ExitStack` rules: all callbacks run,
+and the last error is raised with the earlier ones chained as its context.
+
 
 .. _`safe teardowns`:
 

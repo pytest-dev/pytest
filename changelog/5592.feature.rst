@@ -1,0 +1,1 @@
+Added :attr:`request.exit_stack <pytest.FixtureRequest.exit_stack>`, a :class:`contextlib.ExitStack` per request that is closed when the fixture or test is torn down.
