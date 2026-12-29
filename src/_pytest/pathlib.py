@@ -140,7 +140,7 @@ def on_rm_rf_error(
         parent_changed = False
         parent = p.parent
         # Never chmod outside the tree rooted at start_path.
-        if parent not in (p, start_path):
+        if start_path in p.parents:
             parent_changed = _chmod_rwx(str(parent))
         path_changed = _chmod_rwx(str(p))
         if not (parent_changed or path_changed):

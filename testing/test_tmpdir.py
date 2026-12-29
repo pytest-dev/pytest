@@ -1102,6 +1102,25 @@ class TestRmRf:
             assert not child.exists()
             assert not [x.message for x in w]
 
+    def test_on_rm_rf_error_does_not_chmod_outside_start_path(
+        self, tmp_path: Path, monkeypatch: MonkeyPatch
+    ) -> None:
+        """When os.scandir/os.open fails on start_path itself, its parent must not be chmodded."""
+        target = tmp_path / "target"
+        target.mkdir()
+        chmod_calls: list[str] = []
+
+        def fake_chmod_rwx(path: str) -> bool:
+            chmod_calls.append(path)
+            return False
+
+        monkeypatch.setattr(_pytest.pathlib, "_chmod_rwx", fake_chmod_rwx)
+        result = on_rm_rf_error(
+            os.scandir, str(target), PermissionError("denied"), start_path=target
+        )
+        assert result is False
+        assert chmod_calls == [str(target)]
+
     def test_chmod_rwx_returns_false_on_nonexistent_path(self, tmp_path: Path) -> None:
         """_chmod_rwx returns False when the path doesn't exist (OSError)."""
         nonexistent = tmp_path / "does_not_exist"
