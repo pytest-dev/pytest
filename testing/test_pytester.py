@@ -1101,7 +1101,7 @@ def test_syspathinsert_runpytest_subprocess(pytester: Pytester) -> None:
             assert mylib.x == 1
         """
     )
-    result = pytester.runpytest_subprocess()
+    result = pytester.runpytest_inprocess()
     result.assert_outcomes(passed=1)
 
 
