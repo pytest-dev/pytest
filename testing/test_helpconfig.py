@@ -202,6 +202,27 @@ def test_debug(pytester: Pytester) -> None:
     assert "pytest_sessionstart" in p.read_text("utf-8")
 
 
+def test_debug_surrogate_parameter(pytester: Pytester) -> None:
+    pytester.makepyfile(
+        r"""
+        import pytest
+
+        @pytest.mark.parametrize("value", ["\ud800", "\udcff"])
+        def test_surrogate(value):
+            assert len(value) == 1
+        """
+    )
+
+    result = pytester.runpytest_subprocess("--debug")
+
+    assert result.ret == ExitCode.OK
+    result.assert_outcomes(passed=2)
+    debug_log = pytester.path.joinpath("pytestdebug.log").read_text("utf-8")
+    assert "pytest_make_parametrize_id" in debug_log
+    assert r"\ud800" in debug_log
+    assert r"\udcff" in debug_log
+
+
 def test_PYTEST_DEBUG(pytester: Pytester, monkeypatch) -> None:
     monkeypatch.setenv("PYTEST_DEBUG", "1")
     result = pytester.runpytest_subprocess()

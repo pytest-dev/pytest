@@ -1,0 +1,2 @@
+Require pluggy 1.7.0 or newer to prevent ``--debug`` from raising
+``UnicodeEncodeError`` when a hook argument or return value contains a lone surrogate.
