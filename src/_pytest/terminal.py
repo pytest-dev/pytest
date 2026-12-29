@@ -1401,9 +1401,7 @@ class TerminalReporter:
             prefix = "Skipped: "
             for (verbose_word, markup_items), group in groups.items():
                 markup_word = self._tw.markup(verbose_word, **dict(markup_items))
-                for num, fspath, lineno, reason in _folded_skips(
-                    self.startpath, group
-                ):
+                for num, fspath, lineno, reason in _folded_skips(self.startpath, group):
                     reason = reason.removeprefix(prefix)
                     if lineno is not None:
                         lines.append(
