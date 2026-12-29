@@ -1621,7 +1621,7 @@ def _filter_keyboard_interrupt_traceback(
     entries = [
         entry
         for index, entry in enumerate(tb)
-        if not _is_pluggy_hook_wrapper(tb, index)
+        if index == len(tb) - 1 or not _is_pluggy_hook_wrapper(tb, index)
     ]
     return Traceback(entries).filter(_filter_keyboard_interrupt_entry).filter(excinfo)
 
