@@ -13,6 +13,7 @@ from functools import lru_cache
 import os
 import pathlib
 from pathlib import Path
+from types import TracebackType
 from typing import Any
 from typing import cast
 from typing import NoReturn
@@ -226,6 +227,7 @@ class Node(abc.ABC, metaclass=NodeMeta):
         #: The marker objects belonging to this node.
         self.own_markers: list[Mark] = []
         self._own_markers_loaded = False
+        self._own_markers_error: tuple[Exception, TracebackType | None] | None = None
 
         #: Extra names for ``-k`` to match this node and its children on.
         self.extra_keyword_matches: set[str] = set()
@@ -366,15 +368,25 @@ class Node(abc.ABC, metaclass=NodeMeta):
         """Add the marks of :meth:`_load_own_markers` to the node, once.
 
         Python collectors call this when their object is first accessed, and
-        every :class:`Item` calls it on its parents when it is created, so
+        every :class:`Item` calls it on its parents before it is created, so
         the marks are known before any item reads them. A node without items
         below it is never asked, so e.g. a package without tests is never
         imported for its marks.
+
+        If loading fails, every later call raises the same error again, so
+        that no item silently runs without the marks.
         """
+        if self._own_markers_error is not None:
+            error, traceback = self._own_markers_error
+            raise error.with_traceback(traceback)
         if self._own_markers_loaded:
             return
         self._own_markers_loaded = True
-        marks = list(self._load_own_markers())
+        try:
+            marks = list(self._load_own_markers())
+        except Exception as e:
+            self._own_markers_error = (e, e.__traceback__)
+            raise
         self._extend_own_markers(marks)
         self.keywords.update((mark.name, mark) for mark in marks)
 
@@ -797,14 +809,20 @@ class Item(Node, abc.ABC):
         )
         self._report_sections: list[tuple[str, str, str]] = []
 
-        for node in self.iter_parents():
-            node._ensure_own_markers()
-
         #: A list of tuples (name, value) that holds user defined properties
         #: for this test.
         self.user_properties: list[tuple[str, object]] = []
 
         self._check_item_and_collector_diamond_inheritance()
+
+    @classmethod
+    def from_parent(cls, parent: Collector, **kw) -> Self:
+        """Public constructor for items, see :meth:`Node.from_parent`."""
+        # Not done in the constructor: there, a TypeError would be mistaken for
+        # an outdated constructor signature.
+        for node in parent.iter_parents():
+            node._ensure_own_markers()
+        return super().from_parent(parent, **kw)
 
     def _check_item_and_collector_diamond_inheritance(self) -> None:
         """

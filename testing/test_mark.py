@@ -2203,3 +2203,54 @@ class TestPackageMarks:
         assert len(items) == 2
         for item in items:
             assert len(list(item.iter_markers("pkgmark"))) == 1, item.nodeid
+
+    @pytest.mark.parametrize("import_mode", ["prepend", "append", "importlib"])
+    @pytest.mark.parametrize(
+        "init",
+        [
+            pytest.param("pytestmark = 1", id="invalid-mark"),
+            pytest.param("raise RuntimeError('broken')", id="broken-init"),
+        ],
+    )
+    def test_failed_load_is_an_error_for_every_file(
+        self, pytester: Pytester, init: str, import_mode: str
+    ) -> None:
+        """No test runs without the marks when they can't be loaded."""
+        pytester.makepyfile(
+            **{
+                "pkg/__init__.py": init,
+                "pkg/test_a.py": "def test_a(): pass",
+                "pkg/test_b.py": "def test_b(): pass",
+            }
+        )
+        pytester.makefile(
+            ".txt", **{"pkg/test_c": ">>> 1\n1", "pkg/test_d": ">>> 1\n1"}
+        )
+        result = pytester.runpytest(
+            "--doctest-glob=*.txt",
+            "--continue-on-collection-errors",
+            f"--import-mode={import_mode}",
+        )
+        result.assert_outcomes(errors=4)
+        result.stdout.no_fnmatch_line("*cooperative constructor*")
+
+    def test_custom_item_gets_module_marks_once(self, pytester: Pytester) -> None:
+        """An item created before the module was imported has its marks once."""
+        pytester.makeconftest(
+            """
+            import pytest
+
+            class CustomItem(pytest.Item):
+                def runtest(self): pass
+
+            class CustomModule(pytest.Module):
+                def collect(self):
+                    yield CustomItem.from_parent(self, name="custom")
+
+            def pytest_pycollect_makemodule(module_path, parent):
+                return CustomModule.from_parent(parent, path=module_path)
+            """
+        )
+        pytester.makepyfile("import pytest\npytestmark = pytest.mark.modmark")
+        items, _ = pytester.inline_genitems()
+        assert [m.name for m in items[0].iter_markers()] == ["modmark"]
