@@ -38,7 +38,6 @@ from _pytest._code import ExceptionInfo
 from _pytest._code import filter_traceback
 from _pytest._code import Traceback
 from _pytest._code import TracebackEntry
-from _pytest._code.code import _is_pluggy_entry
 from _pytest._code.code import ExceptionRepr
 from _pytest._io import TerminalWriter
 from _pytest._io.wcwidth import wcswidth
@@ -1069,22 +1068,15 @@ class TerminalReporter:
             and not self.config.option.fulltrace
             and self.config.option.tbstyle != "no"
             and self.config.pluginmanager.getplugin("dsession") is None
+            and _filter_keyboard_interrupt_traceback(excinfo)
         ):
-            filtered_traceback = _filter_keyboard_interrupt_traceback(excinfo)
-            if filtered_traceback:
-
-                def tbfilter(tb_excinfo: ExceptionInfo[BaseException]) -> Traceback:
-                    if tb_excinfo is excinfo:
-                        return filtered_traceback
-                    return _filter_keyboard_interrupt_traceback(tb_excinfo)
-
-                self._keyboardinterrupt_memo = excinfo.getrepr(
-                    funcargs=True,
-                    style="short",
-                    tbfilter=tbfilter,
-                )
-                return
-        self._keyboardinterrupt_memo = excinfo.getrepr(funcargs=True)
+            self._keyboardinterrupt_memo = excinfo.getrepr(
+                funcargs=True,
+                style="short",
+                tbfilter=_filter_keyboard_interrupt_traceback,
+            )
+        else:
+            self._keyboardinterrupt_memo = excinfo.getrepr(funcargs=True)
 
     def pytest_unconfigure(self) -> None:
         if self._keyboardinterrupt_memo is not None:
@@ -1608,22 +1600,10 @@ def _filter_keyboard_interrupt_entry(entry: TracebackEntry) -> bool:
     return filter_traceback(entry)
 
 
-def _is_pluggy_hook_wrapper(tb: Traceback, index: int) -> bool:
-    if index == 0 or not _is_pluggy_entry(tb[index - 1]):
-        return False
-    return bool(tb[index].frame.code.raw.co_flags & inspect.CO_GENERATOR)
-
-
 def _filter_keyboard_interrupt_traceback(
     excinfo: ExceptionInfo[BaseException],
 ) -> Traceback:
-    tb = excinfo.traceback
-    entries = [
-        entry
-        for index, entry in enumerate(tb)
-        if index == len(tb) - 1 or not _is_pluggy_hook_wrapper(tb, index)
-    ]
-    return Traceback(entries).filter(_filter_keyboard_interrupt_entry).filter(excinfo)
+    return excinfo.traceback.filter(_filter_keyboard_interrupt_entry).filter(excinfo)
 
 
 def _get_node_id_with_markup(
