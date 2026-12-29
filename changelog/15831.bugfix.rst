@@ -1,1 +1,1 @@
-Fixed :func:`_pytest.pathlib.on_rm_rf_error` to avoid chmodding ``start_path.parent`` when ``os.scandir`` or ``os.open`` fails on ``start_path`` itself.
+Fixed ``_pytest.pathlib.on_rm_rf_error`` to avoid chmodding ``start_path.parent`` when ``os.scandir`` or ``os.open`` fails on ``start_path`` itself.
