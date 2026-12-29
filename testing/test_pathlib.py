@@ -640,6 +640,20 @@ def test_scandir_handles_os_error() -> None:
 
 
 class TestImportLibMode:
+    def test_failed_import_not_left_in_sys_modules(self, pytester: Pytester) -> None:
+        """A broken __init__.py fails for every module of the package."""
+        pytester.makepyfile(
+            **{
+                "pkg/__init__.py": "raise RuntimeError('broken')",
+                "pkg/test_a.py": "def test_a(): pass",
+                "pkg/test_b.py": "def test_b(): pass",
+            }
+        )
+        result = pytester.runpytest(
+            "--import-mode=importlib", "--continue-on-collection-errors"
+        )
+        result.assert_outcomes(errors=2)
+
     def test_importmode_importlib_with_dataclass(
         self, tmp_path: Path, ns_param: bool
     ) -> None:
