@@ -1175,7 +1175,8 @@ class MyEnum(Enum):
 
 
 def test_serialization() -> None:
-    """Ensure subtest's kwargs are serialized using `saferepr` (pytest-dev/pytest-xdist#1273)."""
+    """Ensure subtest's kwargs are serialized using `saferepr` without
+    double-applying it on deserialization (pytest-dev/pytest-xdist#1273, #15814)."""
     from _pytest.subtests import pytest_report_from_serializable
     from _pytest.subtests import pytest_report_to_serializable
 
@@ -1194,9 +1195,8 @@ def test_serialization() -> None:
     _ = json.dumps(data)
     new_report = pytest_report_from_serializable(data)
     assert new_report is not None
-    assert new_report.context == SubtestContext(
-        msg="custom message", kwargs=dict(i=saferepr(10), a=saferepr(MyEnum.A))
-    )
+    assert new_report.context == report.context
+    assert new_report.context.kwargs == {"i": saferepr(10), "a": saferepr(MyEnum.A)}
 
 
 def test_serialization_xdist(pytester: pytest.Pytester) -> None:  # pragma: no cover
@@ -1224,3 +1224,27 @@ def test_serialization_xdist(pytester: pytest.Pytester) -> None:  # pragma: no c
     pytester.syspathinsert()
     result = pytester.runpytest("-n1", "-pxdist.plugin")
     result.assert_outcomes(passed=2)
+
+
+def test_serialization_xdist_display(
+    pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
+) -> None:  # pragma: no cover
+    """Ensure subtest kwargs are not double-quoted under pytest-xdist (#15814)."""
+    pytest.importorskip("xdist")
+    monkeypatch.setenv("COLUMNS", "120")
+    pytester.makepyfile(
+        """
+        def test_sub(subtests):
+            with subtests.test("check", i=10, s="hello"):
+                assert False
+        """
+    )
+    result = pytester.runpytest("-n1", "-pxdist.plugin")
+    assert result.ret == pytest.ExitCode.TESTS_FAILED
+    result.stdout.fnmatch_lines(
+        [
+            "*___ test_sub [[]check[]] (i=10, s='hello') ___*",
+            "SUBFAILED[[]check[]] (i=10, s='hello') test_serialization_xdist_display.py::test_sub*",
+        ]
+    )
+    result.stdout.no_fnmatch_line("*i='10'*")
