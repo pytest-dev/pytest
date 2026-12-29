@@ -365,7 +365,7 @@ def importorskip(
         except InvalidVersion:
             warnings.warn(
                 PytestWarning(
-                    f"module {modname!r} has unparseable __version__ {verattr!r}; "
+                    f"module {modname!r} has unparsable __version__ {verattr!r}; "
                     f"consider using importorskip({modname!r}, requires=...) to check distribution metadata instead."
                 ),
                 stacklevel=2,

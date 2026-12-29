@@ -998,7 +998,9 @@ class TestImportOrSkipRequires:
         mod = types.ModuleType("req_ok_mod")
         monkeypatch.setitem(sys.modules, "req_ok_mod", mod)
         monkeypatch.setattr(
-            importlib.metadata, "version", lambda name: "2.0.0" if name == "req-pkg" else ""
+            importlib.metadata,
+            "version",
+            lambda name: "2.0.0" if name == "req-pkg" else "",
         )
         assert pytest.importorskip("req_ok_mod", requires="req-pkg>=1.5") is mod
 
@@ -1031,7 +1033,9 @@ class TestImportOrSkipRequires:
 
         monkeypatch.setattr(importlib, "import_module", fail_import)
         monkeypatch.setattr(importlib.metadata, "version", raise_not_found)
-        with pytest.raises(pytest.skip.Exception, match="no distribution metadata found"):
+        with pytest.raises(
+            pytest.skip.Exception, match="no distribution metadata found"
+        ):
             pytest.importorskip("missing_meta_mod", requires="missing-pkg>=1.0")
 
     def test_requires_custom_reason(self, monkeypatch) -> None:
@@ -1064,7 +1068,9 @@ class TestImportOrSkipRequires:
         mod = types.ModuleType("req_marker_mod")
         monkeypatch.setitem(sys.modules, "req_marker_mod", mod)
         monkeypatch.setattr(importlib.metadata, "version", lambda name: "1.0")
-        with pytest.warns(pytest.PytestWarning, match="environment markers are not supported"):
+        with pytest.warns(
+            pytest.PytestWarning, match="environment markers are not supported"
+        ):
             pytest.importorskip(
                 "req_marker_mod", requires="mark-pkg>=1.0; python_version >= '3.10'"
             )
@@ -1084,7 +1090,9 @@ class TestImportOrSkipRequires:
         monkeypatch.setitem(sys.modules, "bad_ver_mod", mod)
         with (
             pytest.warns(pytest.PytestWarning, match="requires="),
-            pytest.raises(pytest.skip.Exception, match="has __version__ 'not-a-version'"),
+            pytest.raises(
+                pytest.skip.Exception, match="has __version__ 'not-a-version'"
+            ),
         ):
             pytest.importorskip("bad_ver_mod", minversion="1.0")
 
