@@ -817,7 +817,9 @@ class Item(Node, abc.ABC):
 
     @classmethod
     def from_parent(cls, parent: Collector, **kw) -> Self:
-        """Public constructor for items, see :meth:`Node.from_parent`."""
+        """Public constructor for items, see
+        :meth:`Node.from_parent <_pytest.nodes.Node.from_parent>`.
+        """
         # Not done in the constructor: there, a TypeError would be mistaken for
         # an outdated constructor signature.
         for node in parent.iter_parents():
