@@ -1,0 +1,1 @@
+Fixed :func:`_pytest.pathlib.insert_missing_modules` to pass ``parent_module_name`` instead of ``module_name`` when constructing synthetic parent modules under ``--import-mode=importlib``.
