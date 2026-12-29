@@ -37,8 +37,7 @@ This is very useful if the tests are taking too long and you interrupt them
 with Ctrl+C to find out where the tests are *hanging*. By default, pytest shows
 a short traceback without pytest, pluggy, or unittest internals when a test is
 interrupted. When using :pypi:`pytest-xdist`, an interrupted controller prints
-only the crash location instead of the short traceback. Use ``-n 0`` to disable
-distribution and get the short traceback.
+only the crash location instead of the short traceback.
 
 
 Verbosity
