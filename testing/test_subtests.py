@@ -205,8 +205,8 @@ def test_skip(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) -> Non
             "*.py::test_bar SKIPPED (skip test_bar)                         * [[]100%[]]",
             "*=== short test summary info ===*",
             "SUBSKIPPED[[]foo subtest[]] [[]1[]] *.py:*: skip foo subtest",
-            "SUBSKIPPED[[]foo subtest[]] [[]1[]] *.py:*: skip bar subtest",
-            "SUBSKIPPED[[]foo subtest[]] [[]1[]] *.py:*: skip test_bar",
+            "SUBSKIPPED[[]bar subtest[]] [[]1[]] *.py:*: skip bar subtest",
+            "SKIPPED [[]1[]] *.py:*: skip test_bar",
             "* 1 passed, 3 skipped in *",
         ]
     )

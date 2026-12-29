@@ -1387,20 +1387,30 @@ class TerminalReporter:
 
         def show_skipped_folded(lines: list[str]) -> None:
             skipped: list[CollectReport] = self.stats.get("skipped", [])
-            fskips = _folded_skips(self.startpath, skipped) if skipped else []
-            if not fskips:
+            if not skipped:
                 return
-            verbose_word, verbose_markup = skipped[0]._get_verbose_word_with_markup(
-                self.config, {_color_for_type["warnings"]: True}
-            )
-            markup_word = self._tw.markup(verbose_word, **verbose_markup)
+            groups: dict[
+                tuple[str, tuple[tuple[str, bool], ...]], list[CollectReport]
+            ] = {}
+            for rep in skipped:
+                verbose_word, verbose_markup = rep._get_verbose_word_with_markup(
+                    self.config, {_color_for_type["warnings"]: True}
+                )
+                key = (verbose_word, tuple(sorted(verbose_markup.items())))
+                groups.setdefault(key, []).append(rep)
             prefix = "Skipped: "
-            for num, fspath, lineno, reason in fskips:
-                reason = reason.removeprefix(prefix)
-                if lineno is not None:
-                    lines.append(f"{markup_word} [{num}] {fspath}:{lineno}: {reason}")
-                else:
-                    lines.append(f"{markup_word} [{num}] {fspath}: {reason}")
+            for (verbose_word, markup_items), group in groups.items():
+                markup_word = self._tw.markup(verbose_word, **dict(markup_items))
+                for num, fspath, lineno, reason in _folded_skips(
+                    self.startpath, group
+                ):
+                    reason = reason.removeprefix(prefix)
+                    if lineno is not None:
+                        lines.append(
+                            f"{markup_word} [{num}] {fspath}:{lineno}: {reason}"
+                        )
+                    else:
+                        lines.append(f"{markup_word} [{num}] {fspath}: {reason}")
 
         def show_skipped_unfolded(lines: list[str]) -> None:
             skipped: list[CollectReport] = self.stats.get("skipped", [])
