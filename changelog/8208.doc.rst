@@ -1,0 +1,1 @@
+Added an example of sharing a ZIP archive between test collection and an indirect fixture.

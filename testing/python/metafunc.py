@@ -1374,6 +1374,21 @@ class TestMetafunc:
 
 
 class TestMetafuncFunctional:
+    def test_product_archive(self, pytester: Pytester) -> None:
+        pytester.copy_example("parametrize_zip")
+        result = pytester.run(
+            sys.executable, "-m", "zipfile", "-c", "shop.zip", "pen.json", "book.json"
+        )
+        assert result.ret == 0
+        result = pytester.runpytest("-v", "--archive=shop.zip")
+        result.assert_outcomes(passed=2)
+        result.stdout.fnmatch_lines(
+            [
+                "*test_product_id[[]pen.json[]] PASSED*",
+                "*test_product_id[[]book.json[]] PASSED*",
+            ]
+        )
+
     def test_attributes(self, pytester: Pytester) -> None:
         p = pytester.makepyfile(
             """
