@@ -211,6 +211,7 @@ def importorskip(
     reason: str | None = None,
     *,
     exc_type: type[ImportError] | None = None,
+    requires: str | None = None,
 ) -> Any:
     """Import and return the requested module ``modname``, or skip the
     current test if the module cannot be imported.
@@ -220,9 +221,12 @@ def importorskip(
     :param minversion:
         If given, the imported module's ``__version__`` attribute must be at
         least this minimal version, otherwise the test is still skipped.
+        If the module has no ``__version__`` attribute or its value cannot be
+        parsed, a warning pointing to ``requires`` is emitted and the test is
+        skipped. Mutually exclusive with ``requires``.
     :param reason:
         If given, this reason is shown as the message when the module cannot
-        be imported.
+        be imported or the ``requires`` check fails.
     :param exc_type:
         The exception that should be captured in order to skip modules.
         Must be :py:class:`ImportError` or a subclass.
@@ -233,13 +237,21 @@ def importorskip(
         :class:`ImportError` during import.
 
         See :ref:`import-or-skip-import-error` for details.
+    :param requires:
+        If given, a PEP 508 requirement string (for example
+        ``"numpy>=1.24"``) checked against installed distribution metadata
+        via :func:`importlib.metadata.version` before importing ``modname``.
+        Mutually exclusive with ``minversion``. Environment markers and extras
+        are not yet supported and emit a warning when present.
 
 
     :returns:
         The imported module. This should be assigned to its canonical name.
 
     :raises pytest.skip.Exception:
-        If the module cannot be imported.
+        If the module cannot be imported or the version requirement is not met.
+    :raises ValueError:
+        If both ``minversion`` and ``requires`` are specified.
 
     Example::
 
@@ -252,11 +264,56 @@ def importorskip(
     .. versionchanged:: 9.1
 
         The default for ``exc_type`` is now :class:`ModuleNotFoundError`.
+
+    .. versionadded:: 9.2
+
+        The ``requires`` parameter.
     """
     import warnings
 
     __tracebackhide__ = True
     compile(modname, "", "eval")  # to catch syntaxerrors
+
+    if minversion is not None and requires is not None:
+        raise ValueError("Cannot specify both 'minversion' and 'requires'.")
+
+    if requires is not None:
+        # Imported lazily to improve start-up time.
+        from importlib import metadata as importlib_metadata
+
+        from packaging.requirements import Requirement
+
+        from _pytest.warning_types import PytestWarning
+
+        req = Requirement(requires)
+        if req.extras:
+            warnings.warn(
+                PytestWarning(
+                    f"importorskip(requires={requires!r}): extras are not supported yet and will be ignored."
+                ),
+                stacklevel=2,
+            )
+        if req.marker is not None:
+            warnings.warn(
+                PytestWarning(
+                    f"importorskip(requires={requires!r}): environment markers are not supported yet and will be ignored."
+                ),
+                stacklevel=2,
+            )
+        try:
+            dist_version = importlib_metadata.version(req.name)
+        except importlib_metadata.PackageNotFoundError:
+            raise Skipped(
+                reason
+                or f"package {req.name!r} is not installed (no distribution metadata found), required is: {requires!r}",
+                allow_module_level=True,
+            ) from None
+        if not req.specifier.contains(dist_version, prereleases=True):
+            raise Skipped(
+                reason
+                or f"package {req.name!r} has version {dist_version!r}, required is: {requires!r}",
+                allow_module_level=True,
+            )
 
     # Keep the public signature compatible while using the pytest 9.1 default behavior.
     if exc_type is None:
@@ -286,9 +343,38 @@ def importorskip(
     verattr = getattr(mod, "__version__", None)
     if minversion is not None:
         # Imported lazily to improve start-up time.
+        from packaging.version import InvalidVersion
         from packaging.version import Version
 
-        if verattr is None or Version(verattr) < Version(minversion):
+        from _pytest.warning_types import PytestWarning
+
+        if verattr is None:
+            warnings.warn(
+                PytestWarning(
+                    f"module {modname!r} has no __version__ attribute; "
+                    f"consider using importorskip({modname!r}, requires=...) to check distribution metadata instead."
+                ),
+                stacklevel=2,
+            )
+            raise Skipped(
+                f"module {modname!r} has __version__ {verattr!r}, required is: {minversion!r}",
+                allow_module_level=True,
+            )
+        try:
+            parsed_ver = Version(verattr)
+        except InvalidVersion:
+            warnings.warn(
+                PytestWarning(
+                    f"module {modname!r} has unparseable __version__ {verattr!r}; "
+                    f"consider using importorskip({modname!r}, requires=...) to check distribution metadata instead."
+                ),
+                stacklevel=2,
+            )
+            raise Skipped(
+                f"module {modname!r} has __version__ {verattr!r}, required is: {minversion!r}",
+                allow_module_level=True,
+            ) from None
+        if parsed_ver < Version(minversion):
             raise Skipped(
                 f"module {modname!r} has __version__ {verattr!r}, required is: {minversion!r}",
                 allow_module_level=True,

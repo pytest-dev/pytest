@@ -985,6 +985,110 @@ def test_importorskip_custom_reason(pytester: Pytester) -> None:
     result.stdout.fnmatch_lines(["*collected 0 items / 1 skipped*"])
 
 
+class TestImportOrSkipRequires:
+    """Tests for importorskip's requires= and minversion= warning behavior."""
+
+    def test_both_minversion_and_requires_raises(self) -> None:
+        with pytest.raises(ValueError, match="Cannot specify both"):
+            pytest.importorskip("sys", minversion="1.0", requires="foo>=1.0")
+
+    def test_requires_satisfied_imports_module(self, monkeypatch) -> None:
+        import importlib.metadata
+
+        mod = types.ModuleType("req_ok_mod")
+        monkeypatch.setitem(sys.modules, "req_ok_mod", mod)
+        monkeypatch.setattr(
+            importlib.metadata, "version", lambda name: "2.0.0" if name == "req-pkg" else ""
+        )
+        assert pytest.importorskip("req_ok_mod", requires="req-pkg>=1.5") is mod
+
+    def test_requires_checks_metadata_before_import(self, monkeypatch) -> None:
+        import importlib
+        import importlib.metadata
+
+        imported = False
+
+        def fail_import(name: str):
+            nonlocal imported
+            imported = True
+            raise AssertionError(f"should not import {name}")
+
+        monkeypatch.setattr(importlib, "import_module", fail_import)
+        monkeypatch.setattr(importlib.metadata, "version", lambda name: "1.0.0")
+        with pytest.raises(pytest.skip.Exception, match="has version '1.0.0'"):
+            pytest.importorskip("never_imported_mod", requires="somepkg>=2.0")
+        assert not imported
+
+    def test_requires_missing_metadata_skips_before_import(self, monkeypatch) -> None:
+        import importlib
+        import importlib.metadata
+
+        def raise_not_found(name: str):
+            raise importlib.metadata.PackageNotFoundError(name)
+
+        def fail_import(name: str):
+            raise AssertionError(f"should not import {name}")
+
+        monkeypatch.setattr(importlib, "import_module", fail_import)
+        monkeypatch.setattr(importlib.metadata, "version", raise_not_found)
+        with pytest.raises(pytest.skip.Exception, match="no distribution metadata found"):
+            pytest.importorskip("missing_meta_mod", requires="missing-pkg>=1.0")
+
+    def test_requires_custom_reason(self, monkeypatch) -> None:
+        import importlib.metadata
+
+        monkeypatch.setattr(importlib.metadata, "version", lambda name: "0.5")
+        with pytest.raises(pytest.skip.Exception, match="too old"):
+            pytest.importorskip("sys", requires="old-pkg>=1.0", reason="too old")
+
+    def test_requires_allows_prereleases(self, monkeypatch) -> None:
+        import importlib.metadata
+
+        mod = types.ModuleType("req_pre_mod")
+        monkeypatch.setitem(sys.modules, "req_pre_mod", mod)
+        monkeypatch.setattr(importlib.metadata, "version", lambda name: "2.0.0a1")
+        assert pytest.importorskip("req_pre_mod", requires="pre-pkg>=1.5") is mod
+
+    def test_requires_warns_on_extras(self, monkeypatch) -> None:
+        import importlib.metadata
+
+        mod = types.ModuleType("req_extras_mod")
+        monkeypatch.setitem(sys.modules, "req_extras_mod", mod)
+        monkeypatch.setattr(importlib.metadata, "version", lambda name: "1.0")
+        with pytest.warns(pytest.PytestWarning, match="extras are not supported"):
+            pytest.importorskip("req_extras_mod", requires="ext-pkg[extra]>=1.0")
+
+    def test_requires_warns_on_markers(self, monkeypatch) -> None:
+        import importlib.metadata
+
+        mod = types.ModuleType("req_marker_mod")
+        monkeypatch.setitem(sys.modules, "req_marker_mod", mod)
+        monkeypatch.setattr(importlib.metadata, "version", lambda name: "1.0")
+        with pytest.warns(pytest.PytestWarning, match="environment markers are not supported"):
+            pytest.importorskip(
+                "req_marker_mod", requires="mark-pkg>=1.0; python_version >= '3.10'"
+            )
+
+    def test_minversion_missing_version_warns_and_skips(self, monkeypatch) -> None:
+        mod = types.ModuleType("no_ver_mod")
+        monkeypatch.setitem(sys.modules, "no_ver_mod", mod)
+        with (
+            pytest.warns(pytest.PytestWarning, match="requires="),
+            pytest.raises(pytest.skip.Exception, match="has __version__ None"),
+        ):
+            pytest.importorskip("no_ver_mod", minversion="1.0")
+
+    def test_minversion_invalid_version_warns_and_skips(self, monkeypatch) -> None:
+        mod = types.ModuleType("bad_ver_mod")
+        mod.__version__ = "not-a-version"  # type: ignore[attr-defined]
+        monkeypatch.setitem(sys.modules, "bad_ver_mod", mod)
+        with (
+            pytest.warns(pytest.PytestWarning, match="requires="),
+            pytest.raises(pytest.skip.Exception, match="has __version__ 'not-a-version'"),
+        ):
+            pytest.importorskip("bad_ver_mod", minversion="1.0")
+
+
 def test_pytest_cmdline_main(pytester: Pytester) -> None:
     p = pytester.makepyfile(
         """
