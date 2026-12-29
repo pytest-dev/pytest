@@ -1,0 +1,1 @@
+Fixed assertion rewriting showing the final value of a walrus target for earlier operands when the target is rebound later in the same assertion expression.

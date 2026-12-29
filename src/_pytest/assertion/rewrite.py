@@ -1018,18 +1018,13 @@ class AssertionRewriter(ast.NodeVisitor):
                     ast.copy_location(node, assert_)
         return self.statements
 
-    def visit_NamedExpr(self, name: ast.NamedExpr) -> tuple[ast.NamedExpr, str]:
-        # Return the NamedExpr as-is so it evaluates in its natural position
-        # (preserving left-to-right evaluation order in function calls, etc.).
-        # For the explanation, reference the target variable.
-        locs = ast.Call(self.builtin("locals"), [], [])
-        target_id = name.target.id
-        target_name = ast.Name(target_id, ast.Load())
-        inlocs = ast.Compare(ast.Constant(target_id), [ast.In()], [locs])
-        dorepr = self.helper("_should_repr_global_name", target_name)
-        test = ast.BoolOp(ast.Or(), [inlocs, dorepr])
-        expr = ast.IfExp(test, self.display(target_name), ast.Constant(target_id))
-        return name, self.explanation_param(expr)
+    def visit_NamedExpr(self, name: ast.NamedExpr) -> tuple[ast.Name, str]:
+        # Evaluate the NamedExpr in its natural position, then snapshot the
+        # value so that a later walrus rebinding the same target cannot change
+        # the value shown in the failure explanation.
+        snapshot = self.assign(name)
+        expr = self.display(snapshot)
+        return snapshot, self.explanation_param(expr)
 
     def visit_Name(self, name: ast.Name) -> tuple[ast.Name, str]:
         # Display the repr of the name if it's a local variable or

@@ -1970,6 +1970,35 @@ class TestIssue14445:
         assert result.ret == 0
 
 
+class TestIssue15815:
+    def test_walrus_rebound_in_same_expression(self, pytester: Pytester) -> None:
+        """The explanation shows each walrus operand's value, not the last one."""
+        pytester.makepyfile(
+            """
+            def helper(a, b):
+                return False
+
+            def test_compare():
+                assert (x := 1) == (x := 2)
+
+            def test_binop():
+                assert (x := 1) + (x := 2) == 0
+
+            def test_call():
+                assert helper(x := 1, x := 2)
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(failed=3)
+        result.stdout.fnmatch_lines(
+            [
+                "*assert 1 == 2",
+                "*assert (1 + 2) == 0",
+                "*where False = helper(1, 2)",
+            ]
+        )
+
+
 @pytest.mark.skipif(
     sys.maxsize <= (2**31 - 1), reason="Causes OverflowError on 32bit systems"
 )
