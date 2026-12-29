@@ -1,0 +1,1 @@
+Run regendoc in CI as part of the aggregate check.
