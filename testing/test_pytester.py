@@ -1131,3 +1131,26 @@ def test_syspathinsert_multiple_calls(pytester: Pytester, method: str) -> None:
     else:
         result = pytester.runpytest_subprocess()
     result.assert_outcomes(passed=1)
+
+
+def test_copy_example_without_example_dir(pytester: Pytester) -> None:
+    """An unset pytester_example_dir is rejected instead of silently using rootdir.
+
+    ``getini`` returns ``""`` for an unset string option, never ``None``, so the
+    guard in ``copy_example`` never fired and ``rootpath / ""`` resolved to the
+    rootdir itself.
+    """
+    pytester.makeini("[pytest]\n")
+    pytester.makepyfile(
+        test_inner="""
+        import pytest
+
+        pytest_plugins = ["pytester"]
+
+        def test_it(pytester):
+            with pytest.raises(ValueError, match="pytester_example_dir is unset"):
+                pytester.copy_example("some_example.py")
+        """
+    )
+    result = pytester.runpytest_subprocess()
+    result.assert_outcomes(passed=1)
