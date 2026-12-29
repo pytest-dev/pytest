@@ -1,0 +1,1 @@
+Fixed the padding of terminal headings containing wide or combining characters.

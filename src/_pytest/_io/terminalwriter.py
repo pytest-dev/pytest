@@ -126,8 +126,7 @@ class TerminalWriter:
     ) -> None:
         if fullwidth is None:
             fullwidth = self.fullwidth
-        # The goal is to have the line be as long as possible
-        # under the condition that len(line) <= fullwidth.
+        # Fill as many terminal columns as possible without wrapping.
         if sys.platform == "win32":
             # If we print in the last column on windows we are on a
             # new line but there is no way to verify/neutralize this
@@ -135,10 +134,12 @@ class TerminalWriter:
             # So let's be defensive to avoid empty lines in the output.
             fullwidth -= 1
         if title is not None:
-            # we want 2 + 2*len(fill) + len(title) <= fullwidth
-            # i.e.    2 + 2*len(sepchar)*N + len(title) <= fullwidth
-            #         2*len(sepchar)*N <= fullwidth - len(title) - 2
-            #         N <= (fullwidth - len(title) - 2) // (2*len(sepchar))
+            # Convert columns to a character count for both padding checks below.
+            # For ANSI markup the caller already adjusts fullwidth.
+            title_width = wcswidth(title)
+            if title_width >= 0:
+                fullwidth += len(title) - title_width
+
             N = max((fullwidth - len(title) - 2) // (2 * len(sepchar)), 1)
             fill = sepchar * N
             line = f"{fill} {title} {fill}"
