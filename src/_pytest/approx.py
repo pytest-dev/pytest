@@ -28,9 +28,33 @@ from _pytest.warning_types import PytestApproxDecimalToleranceWarning
 
 
 if TYPE_CHECKING:
+    from fractions import Fraction
+
     from numpy import ndarray
 else:
     ndarray = object
+
+
+def _numeric_diff(expected: Any, actual: Any) -> Any:
+    """Avoid rounding a large integer to float before subtraction (#15833)."""
+    if type(expected) is int and type(actual) is float:
+        actual = _exact_float_for_subtraction(actual, expected)
+    elif type(expected) is float and type(actual) is int:
+        expected = _exact_float_for_subtraction(expected, actual)
+    return expected - actual
+
+
+def _exact_float_for_subtraction(value: float, integer: int) -> float | Fraction:
+    if abs(integer) < 2**53 and abs(value) < 2**53:
+        return value
+    if value.is_integer():
+        return int(value)
+    if not math.isfinite(value):
+        return value
+
+    from fractions import Fraction
+
+    return Fraction(value)
 
 
 def _max_diff(current: Any, candidate: Any) -> Any:
@@ -219,9 +243,9 @@ class ApproxNumpy(Approx[ndarray]):
         different_ids = []
         for index in itertools.product(*(range(i) for i in np_array_shape)):
             approx_value = get_value_from_nested_list(approx_side_as_seq, index)
-            other_value = get_value_from_nested_list(other_side_as_array, index)
+            other_value = _unbox_numpy_scalar(other_side_as_array[index])
             if approx_value != other_value:
-                abs_diff = abs(approx_value.expected - other_value)
+                abs_diff = abs(_numeric_diff(approx_value.expected, other_value))
                 max_abs_diff = _max_diff(max_abs_diff, abs_diff)
                 if other_value == 0:
                     rel_diff_is_infinite = True
@@ -236,7 +260,7 @@ class ApproxNumpy(Approx[ndarray]):
         message_data = [
             (
                 str(index),
-                str(get_value_from_nested_list(other_side_as_array, index)),
+                str(other_side_as_array[index]),
                 str(get_value_from_nested_list(approx_side_as_seq, index)),
             )
             for index in different_ids
@@ -335,21 +359,13 @@ class ApproxMapping(Approx[Mapping[Any, Any]]):
             if approx_value != other_value:
                 if approx_value.expected is not None and other_value is not None:
                     try:
-                        max_abs_diff = _max_diff(
-                            max_abs_diff,
-                            # TODO: The type error here seems correct.
-                            abs(approx_value.expected - other_value),  # type: ignore[operator]
-                        )
+                        diff = _numeric_diff(approx_value.expected, other_value)
+                        max_abs_diff = _max_diff(max_abs_diff, abs(diff))
                         if approx_value.expected == 0:
                             rel_diff_is_infinite = True
                         else:
                             max_rel_diff = _max_diff(
-                                max_rel_diff,
-                                abs(
-                                    # TODO: The type error here seems correct.
-                                    (approx_value.expected - other_value)  # type: ignore[operator]
-                                    / approx_value.expected
-                                ),
+                                max_rel_diff, abs(diff / approx_value.expected)
                             )
                     except ZeroDivisionError:
                         pass
@@ -432,7 +448,7 @@ class ApproxSequenceLike(Approx[Sequence[Any]]):
         ):
             if approx_value != other_value:
                 try:
-                    abs_diff = abs(approx_value.expected - other_value)
+                    abs_diff = abs(_numeric_diff(approx_value.expected, other_value))
                     max_abs_diff = _max_diff(max_abs_diff, abs_diff)
                 # decimal.FloatOperation subclasses TypeError, so it would be
                 # caught below and reported as a missing difference.
@@ -596,7 +612,7 @@ class ApproxScalar(Approx[ExpectedT]):
             return False
 
         # Return true if the two numbers are within the tolerance.
-        result: bool = abs(self.expected - actual) <= self.tolerance
+        result: bool = abs(_numeric_diff(self.expected, actual)) <= self.tolerance
         return result
 
     __hash__ = None

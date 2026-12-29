@@ -484,6 +484,48 @@ class TestApprox:
         expected = sign * 10**400
         assert ((expected + difference) == approx(expected, abs=2)) is matches
 
+    @pytest.mark.parametrize("sign", [1, -1])
+    @pytest.mark.parametrize(
+        "difference, tolerance, matches", [(1, 0, False), (3, 3, True)]
+    )
+    def test_large_int_and_float(
+        self, sign: int, difference: int, tolerance: int, matches: bool
+    ) -> None:
+        """Mixed subtraction must not round the integer to a float (#15833)."""
+        integer = sign * (2**53 + difference)
+        floating = float(sign * 2**53)
+        assert (integer == approx(floating, abs=tolerance)) is matches
+        assert (floating == approx(integer, abs=tolerance)) is matches
+
+    def test_large_int_and_fractional_float(self) -> None:
+        n = 2**53
+        # The exact difference is n + 0.5.
+        assert n + 1 != approx(0.5, abs=n)
+        assert 0.5 != approx(n + 1, abs=n)
+        assert n + 1 == approx(0.5, abs=n + 1)
+
+    @pytest.mark.parametrize("value", [inf, -inf, nan])
+    def test_large_int_and_nonfinite_float(self, value: float) -> None:
+        n = 2**53 + 1
+        assert n != approx(value, abs=0, nan_ok=True)
+        assert value != approx(n, abs=0, nan_ok=True)
+
+    def test_large_int_and_float_failure(self) -> None:
+        n = 2**53
+        sequence = approx([float(n)], abs=0)._repr_compare([n + 1])
+        mapping = approx({"x": n + 1}, abs=0)._repr_compare({"x": float(n)})
+        for explanation in (sequence, mapping):
+            assert explanation[1] == "Max absolute difference: 1"
+            assert explanation[2] == f"Max relative difference: {1 / (n + 1)}"
+
+    def test_large_int_and_float_numpy_failure(self) -> None:
+        np = pytest.importorskip("numpy")
+        n = 2**53
+        expected = approx(np.array([float(n)]), abs=0)
+        actual = np.array([n + 1])
+        assert actual != expected
+        assert expected._repr_compare(actual)[1] == "Max absolute difference: 1"
+
     def test_large_integer_assertion_failure(self, pytester: Pytester) -> None:
         pytester.makepyfile(
             """
