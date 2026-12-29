@@ -1114,7 +1114,7 @@ class TestRmRf:
             chmod_calls.append(path)
             return False
 
-        monkeypatch.setattr(_pytest.pathlib, "_chmod_rwx", fake_chmod_rwx)
+        monkeypatch.setattr("_pytest.pathlib._chmod_rwx", fake_chmod_rwx)
         result = on_rm_rf_error(
             os.scandir, str(target), PermissionError("denied"), start_path=target
         )
