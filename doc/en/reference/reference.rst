@@ -2615,11 +2615,22 @@ passed multiple times. The expected format is ``name=value``. For example::
 .. confval:: testpaths
    :type: ``list[str]``
 
-   Sets list of directories that should be searched for tests when
+   Sets list of paths that should be searched for tests when
    no specific directories, files or test ids are given in the command line when
    executing pytest from the :ref:`rootdir <rootdir>` directory.
    File system paths may use shell-style wildcards, including the recursive
    ``**`` pattern.
+
+   With :option:`--pyargs`, pytest first tries to resolve each entry as an
+   importable Python package or module instead of expanding file system globs.
+   If it cannot resolve an entry as a module, it can still accept an existing path.
+   An entry that is neither an importable module nor an existing path is an error.
+
+   Without :option:`--pyargs`, a nonempty testpaths with no matching paths
+   causes a warning and a recursive search of the invocation directory.
+   An empty testpaths also falls back to the invocation directory without warning.
+   With no targets from a subdirectory, pytest searches that directory
+   instead of using testpaths.
 
    Useful when all project tests are in a known location to speed up
    test collection and to avoid picking up undesired tests by accident.
@@ -2649,6 +2660,30 @@ passed multiple times. The expected format is ``name=value``. For example::
    .. code-block:: console
 
        pytest testing doc
+
+   For example, consider this project layout:
+
+   .. code-block:: text
+
+       project/
+       |-- pytest.ini
+       `-- sample_tests/
+           |-- __init__.py
+           `-- test_example.py
+
+   Here, ``__init__.py`` is empty and ``test_example.py`` contains tests.
+   Configure ``pytest.ini`` with the dotted module name:
+
+   .. code-block:: ini
+
+       [pytest]
+       testpaths = sample_tests.test_example
+
+   From the project root, ``python -m pytest --pyargs`` makes the package
+   importable and collects tests from ``sample_tests.test_example``.
+   Without ``--pyargs``, ``python -m pytest`` treats the entry as a path;
+   since no path named ``sample_tests.test_example`` exists, pytest warns and
+   searches the current directory instead.
 
 .. confval:: tmp_path_retention_count
    :type: ``int | str``
