@@ -231,6 +231,16 @@ def main(
     return _main(args=args, plugins=plugins, prog="pytest.main()")
 
 
+def _args_before_end_of_options(
+    args: Sequence[str | os.PathLike[str]],
+) -> Sequence[str | os.PathLike[str]]:
+    """Return arguments appearing before the first ``--`` end-of-options marker."""
+    try:
+        return args[: args.index("--")]
+    except ValueError:
+        return args
+
+
 def _main(
     *,
     args: list[str] | os.PathLike[str] | None = None,
@@ -239,12 +249,11 @@ def _main(
 ) -> int | ExitCode:
     # Handle a single `--version`/`-V` argument early to avoid starting up the entire pytest infrastructure.
     new_args = sys.argv[1:] if args is None else args
-    if (
-        isinstance(new_args, Sequence)
-        and (new_args.count("--version") + new_args.count("-V")) == 1
-    ):
-        sys.stdout.write(f"pytest {__version__}\n")
-        return ExitCode.OK
+    if isinstance(new_args, Sequence) and not isinstance(new_args, (str, bytes)):
+        option_args = _args_before_end_of_options(new_args)
+        if (option_args.count("--version") + option_args.count("-V")) == 1:
+            sys.stdout.write(f"pytest {__version__}\n")
+            return ExitCode.OK
 
     old_pytest_version = os.environ.get("PYTEST_VERSION")
     try:
@@ -1426,14 +1435,21 @@ class Config:
             # Handle `--version --version` and `--help` here in a minimal fashion.
             # This gets done via helpconfig normally, but its
             # pytest_cmdline_main is not called in case of errors.
-            if getattr(self.option, "version", False) or "--version" in args:
+            option_args = _args_before_end_of_options(args)
+            if (
+                getattr(self.option, "version", False)
+                or "--version" in option_args
+                or "-V" in option_args
+            ):
                 from _pytest.helpconfig import show_version_verbose
 
                 # Note that `--version` (single argument) is handled early by `Config.main()`, so the only
-                # way we are reaching this point is via `--version --version`.
+                # way we are reaching this point is via `--version --version` (or `-V -V`).
                 show_version_verbose(self)
             elif (
-                getattr(self.option, "help", False) or "--help" in args or "-h" in args
+                getattr(self.option, "help", False)
+                or "--help" in option_args
+                or "-h" in option_args
             ):
                 self._parser.optparser.print_help()
                 sys.stdout.write(

@@ -1,0 +1,1 @@
+Fixed ``--version`` and ``-V`` passed after ``--`` being treated as options instead of positional path arguments.

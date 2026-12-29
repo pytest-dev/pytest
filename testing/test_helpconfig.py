@@ -25,6 +25,44 @@ def test_version_less_verbose(pytester: Pytester, flag: str) -> None:
     assert result.stdout.str().strip() == f"pytest {pytest.__version__}"
 
 
+@pytest.mark.parametrize("flag", ["--version", "-V"])
+def test_version_flag_after_double_dash_is_path(pytester: Pytester, flag: str) -> None:
+    """``--version`` and ``-V`` after ``--`` should be treated as paths (#15727)."""
+    testdir = pytester.mkdir(flag)
+    testdir.joinpath("test_sample.py").write_text(
+        "def test_sample():\n    assert True\n", encoding="utf-8"
+    )
+    result = pytester.runpytest_subprocess("-q", "--", flag)
+    assert result.ret == ExitCode.OK
+    assert f"pytest {pytest.__version__}" not in result.stdout.str()
+    result.stdout.fnmatch_lines(["1 passed in *"])
+
+
+@pytest.mark.parametrize("flag", ["--version", "-V"])
+def test_version_flag_before_and_after_double_dash(
+    pytester: Pytester, flag: str
+) -> None:
+    """A single version flag before ``--`` prints version even when a path shares its name (#15727)."""
+    testdir = pytester.mkdir(flag)
+    testdir.joinpath("test_sample.py").write_text(
+        "def test_sample():\n    assert False\n", encoding="utf-8"
+    )
+    result = pytester.runpytest_subprocess(flag, "--", flag)
+    assert result.ret == ExitCode.OK
+    assert result.stdout.str().strip() == f"pytest {pytest.__version__}"
+
+
+def test_version_verbose_with_double_dash(pytester: Pytester) -> None:
+    """Double ``--version`` before ``--`` prints verbose version info without running tests (#15727)."""
+    testdir = pytester.mkdir("--version")
+    testdir.joinpath("test_sample.py").write_text(
+        "def test_sample():\n    assert False\n", encoding="utf-8"
+    )
+    result = pytester.runpytest_subprocess("--version", "--version", "--", "--version")
+    assert result.ret == ExitCode.OK
+    result.stdout.fnmatch_lines([f"*pytest*{pytest.__version__}*imported from*"])
+
+
 def test_versions() -> None:
     """Regression check for the public version attributes in pytest."""
     assert isinstance(pytest.__version__, str)

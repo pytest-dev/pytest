@@ -2951,6 +2951,20 @@ def test_help_and_version_after_argument_error(pytester: Pytester) -> None:
     result.stdout.fnmatch_lines([f"pytest {pytest.__version__}"])
     assert result.ret == ExitCode.OK
 
+    result = pytester.runpytest("-V", "-V")
+    result.stdout.fnmatch_lines([f"This is pytest version {pytest.__version__}*"])
+    assert result.ret == ExitCode.USAGE_ERROR
+
+    basetemp = f"--basetemp={pytester.path / 'basetemp'}"
+    for flag in ("--version", "-V", "--help", "-h"):
+        result = pytester.runpytest(basetemp, "--", flag)
+        assert result.ret == ExitCode.USAGE_ERROR
+        assert f"This is pytest version {pytest.__version__}" not in result.stdout.str()
+        assert (
+            "NOTE: displaying only minimal help due to UsageError."
+            not in result.stdout.str()
+        )
+
 
 def test_help_formatter_uses_py_get_terminal_width(monkeypatch: MonkeyPatch) -> None:
     from _pytest.config.argparsing import DropShorterLongHelpFormatter
