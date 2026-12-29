@@ -941,7 +941,7 @@ def insert_missing_modules(modules: dict[str, ModuleType], module_name: str) -> 
                     parent_module = importlib.import_module(parent_module_name)
                 except ModuleNotFoundError:
                     parent_module = ModuleType(
-                        module_name,
+                        parent_module_name,
                         doc="Empty module created by pytest's importmode=importlib.",
                     )
                 modules[parent_module_name] = parent_module
