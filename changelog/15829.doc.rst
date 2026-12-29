@@ -1,0 +1,1 @@
+Corrected parameter names in the contribution guide's docstring example.
