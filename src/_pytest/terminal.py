@@ -1611,6 +1611,8 @@ def _filter_keyboard_interrupt_entry(entry: TracebackEntry) -> bool:
 def _is_pluggy_hook_wrapper(tb: Traceback, index: int) -> bool:
     if index == 0 or not _is_pluggy_entry(tb[index - 1]):
         return False
+    if not _is_pluggy_entry(tb[index + 1]):
+        return False
     return bool(tb[index].frame.code.raw.co_flags & inspect.CO_GENERATOR)
 
 

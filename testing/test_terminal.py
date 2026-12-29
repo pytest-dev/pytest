@@ -736,6 +736,36 @@ class TestTerminal:
         )
         result.stdout.no_fnmatch_line("*in pytest_runtest_call*")
 
+    def test_keyboard_interrupt_hook_wrapper_helper(self, pytester: Pytester) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            def helper():
+                raise KeyboardInterrupt
+
+            @pytest.hookimpl(wrapper=True)
+            def pytest_runtest_call(item):
+                helper()
+                return (yield)
+        """
+        )
+        pytester.makepyfile("def test_foobar(): pass")
+
+        result = pytester.runpytest(no_reraise_ctrlc=True)
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                "*conftest.py:8: in pytest_runtest_call",
+                "    helper()",
+                "*conftest.py:4: in helper",
+                "    raise KeyboardInterrupt",
+                "E   KeyboardInterrupt",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*_pytest*")
+        result.stdout.no_fnmatch_line("*_callers.py*")
+
     def test_keyboard_interrupt_hook_wrapper_origin(self, pytester: Pytester) -> None:
         pytester.makeconftest(
             """
