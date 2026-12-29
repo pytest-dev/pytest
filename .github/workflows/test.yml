@@ -335,6 +335,7 @@ jobs:
 
     needs:
     - build
+    - regen
 
     runs-on: ubuntu-latest
 
@@ -343,3 +344,11 @@ jobs:
       uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35
       with:
         jobs: ${{ toJSON(needs) }}
+  regen:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@3dc4c2e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: ./.github/actions/setup-tox
+      with:
+        python-version: "3.13"
+    - run: tox -e regen
