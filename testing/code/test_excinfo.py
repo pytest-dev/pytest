@@ -1960,6 +1960,33 @@ raise ValueError()
         assert output.count("RuntimeError: root cause") == 1
         assert output.count("The above exception was the direct cause") == 1
 
+    @pytest.mark.parametrize("style", ["short", "long"])
+    def test_exc_chain_repr_exception_group_as_cause(
+        self, style: TracebackStyle
+    ) -> None:
+        """An exception group which is the cause of another exception must
+        be formatted using its own traceback, without duplicating the
+        outer exception's traceback (#15823)."""
+        try:
+            try:
+                raise ExceptionGroup("group", [ValueError("inner")])
+            except ExceptionGroup as exc:
+                raise RuntimeError("outer") from exc
+        except RuntimeError:
+            excinfo = ExceptionInfo.from_current()
+
+        r = excinfo.getrepr(style=style)
+        file = io.StringIO()
+        tw = TerminalWriter(file=file)
+        tw.hasmarkup = False
+        r.toterminal(tw)
+        output = file.getvalue()
+
+        assert output.count("ExceptionGroup: group") == 1
+        assert output.count("ValueError: inner") == 1
+        assert output.count("RuntimeError: outer") == 1
+        assert output.count("The above exception was the direct cause") == 1
+
     def test_exc_chain_repr_without_traceback_multiple_links(self) -> None:
         """
         Exceptions without a traceback that are themselves part of a longer

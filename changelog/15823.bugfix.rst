@@ -1,0 +1,1 @@
+Fixed an ``ExceptionGroup`` in an exception chain duplicating the outer exception's traceback in the terminal output.
