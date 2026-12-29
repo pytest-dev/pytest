@@ -1067,7 +1067,7 @@ class TerminalReporter:
         if (
             isinstance(excinfo.value, KeyboardInterrupt)
             and not self.config.option.fulltrace
-            and self.config.option.tbstyle != "no"
+            and self.config.option.tbstyle not in ("line", "no")
             and self.config.pluginmanager.getplugin("dsession") is None
         ):
             filtered_traceback = _filter_keyboard_interrupt_traceback(excinfo)
@@ -1079,7 +1079,6 @@ class TerminalReporter:
                     return _filter_keyboard_interrupt_traceback(tb_excinfo)
 
                 self._keyboardinterrupt_memo = excinfo.getrepr(
-                    funcargs=True,
                     style="short",
                     tbfilter=tbfilter,
                 )
@@ -1609,11 +1608,26 @@ def _filter_keyboard_interrupt_entry(entry: TracebackEntry) -> bool:
 
 
 def _is_pluggy_hook_wrapper(tb: Traceback, index: int) -> bool:
-    if index == 0 or not _is_pluggy_entry(tb[index - 1]):
+    if index == 0 or index + 1 >= len(tb):
         return False
-    if not _is_pluggy_entry(tb[index + 1]):
+    entry = tb[index]
+    if not entry.frame.code.raw.co_flags & inspect.CO_GENERATOR:
         return False
-    return bool(tb[index].frame.code.raw.co_flags & inspect.CO_GENERATOR)
+    previous = tb[index - 1]
+    following = tb[index + 1]
+    if not (_is_pluggy_entry(previous) and _is_pluggy_entry(following)):
+        return False
+    previous_code = previous.frame.code.raw
+    following_code = following.frame.code.raw
+    if (
+        previous.frame.raw is following.frame.raw
+        and previous_code.co_name == "_multicall"
+    ):
+        return True
+    return (
+        previous_code.co_name == "run_old_style_hookwrapper"
+        and following_code.co_name == "get_result"
+    )
 
 
 def _filter_keyboard_interrupt_traceback(
