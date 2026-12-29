@@ -503,6 +503,54 @@ class TestAssert_reprcompare:
             "+ spam",
         ]
 
+    def test_text_diff_after_wide_characters(self) -> None:
+        lines = callequal("订单号=1002", "订单号=1001")
+        assert lines is not None
+        assert lines[2:] == [
+            "- 订单号=1001",
+            "?           ^",
+            "+ 订单号=1002",
+            "?           ^",
+        ]
+
+    def test_text_diff_wide_replacement(self) -> None:
+        lines = callequal("status=好", "status=x")
+        assert lines is not None
+        assert lines[2:] == [
+            "- status=x",
+            "?        ^",
+            "+ status=好",
+            "?        ^^",
+        ]
+
+    @pytest.mark.parametrize(
+        ("left", "right", "marker"),
+        [
+            ("订单状态=已paid", "订单状态=paid", "?          ++"),
+            ("order=paid", "order=已paid", "?       --"),
+            ("e\u0301=1002", "e\u0301=1001", "?      ^"),
+            ("cafe\u0300=1002", "cafe\u0301=1001", "?    ^    ^"),
+            ("cafa\u0300=100002", "cafe\u0301=100001", "?    ^      ^"),
+            ("cafe\u0300\u0324=100002", "cafe\u0301\u0323=100001", "?    ^      ^"),
+        ],
+    )
+    def test_text_diff_marker_columns(self, left: str, right: str, marker: str) -> None:
+        lines = callequal(left, right)
+        assert lines is not None
+        assert marker in lines
+
+    @pytest.mark.parametrize("space", ["\t", "\u3000"])
+    def test_text_diff_preserves_whitespace_before_combining_mark(
+        self, space: str
+    ) -> None:
+        from difflib import ndiff
+
+        left = f"abc{space}\u0300=10000001"
+        right = f"abc{space}\u0301=10000002"
+        lines = callequal(left, right)
+        assert lines is not None
+        assert lines[2:] == [s.rstrip("\n") for s in ndiff([right], [left])]
+
     @pytest.mark.parametrize(
         "left, right",
         [("cat", pytest.approx(3)), (pytest.approx(3), "cat")],
@@ -787,6 +835,20 @@ class TestAssert_reprcompare:
                   ]
                 """,
                 id="lists",
+            ),
+            pytest.param(
+                ["订单号=1002"],
+                ["订单号=1001"],
+                """
+                Full diff: (-: missing in left side, +: extra in left side)
+                  [
+                -     '订单号=1001',
+                ?                ^
+                +     '订单号=1002',
+                ?                ^
+                  ]
+                """,
+                id="wide-characters",
             ),
             pytest.param(
                 {0: 1},
