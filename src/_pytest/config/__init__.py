@@ -239,12 +239,11 @@ def _main(
 ) -> int | ExitCode:
     # Handle a single `--version`/`-V` argument early to avoid starting up the entire pytest infrastructure.
     new_args = sys.argv[1:] if args is None else args
-    if (
-        isinstance(new_args, Sequence)
-        and (new_args.count("--version") + new_args.count("-V")) == 1
-    ):
-        sys.stdout.write(f"pytest {__version__}\n")
-        return ExitCode.OK
+    if isinstance(new_args, Sequence):
+        option_args = new_args[: new_args.index("--")] if "--" in new_args else new_args
+        if option_args.count("--version") + option_args.count("-V") == 1:
+            sys.stdout.write(f"pytest {__version__}\n")
+            return ExitCode.OK
 
     old_pytest_version = os.environ.get("PYTEST_VERSION")
     try:
@@ -512,6 +511,11 @@ class PytestPluginManager(PluginManager):
         # This includes the directory's own conftest modules as well
         # as those of its parent directories.
         self._dirpath2confmods: dict[pathlib.Path, list[types.ModuleType]] = {}
+        # The conftest module of a conftest path.
+        # Keyed by Path rather than by str so that on case-insensitive
+        # platforms (Windows) the same conftest reached through paths that
+        # differ only in casing is not imported twice (#13296).
+        self._conftestpath2mod: dict[pathlib.Path, types.ModuleType] = {}
         # Cutoff directory above which conftests are no longer discovered.
         self._confcutdir: pathlib.Path | None = None
         # If set, conftest loading is skipped.
@@ -772,6 +776,9 @@ class PytestPluginManager(PluginManager):
         existing = self.get_plugin(conftestpath_plugin_name)
         if existing is not None:
             return cast(types.ModuleType, existing)
+        existing_mod = self._conftestpath2mod.get(conftestpath)
+        if existing_mod is not None:
+            return existing_mod
 
         # conftest.py files there are not in a Python package all have module
         # name "conftest", and thus conflict with each other. Clear the existing
@@ -798,6 +805,7 @@ class PytestPluginManager(PluginManager):
         self._check_non_top_pytest_plugins(mod, conftestpath)
 
         self._conftest_plugins.add(mod)
+        self._conftestpath2mod[conftestpath] = mod
         dirpath = conftestpath.parent
         if dirpath in self._dirpath2confmods:
             for path, mods in self._dirpath2confmods.items():
@@ -1642,9 +1650,17 @@ class Config:
         minver = self.getini("minversion")
         if minver:
             # Imported lazily to improve start-up time.
+            from packaging.version import InvalidVersion
             from packaging.version import Version
 
-            if Version(minver) > Version(pytest.__version__):
+            try:
+                required = Version(minver)
+            except InvalidVersion:
+                raise pytest.UsageError(
+                    f"{self.inipath}: 'minversion' expects a version number, "
+                    f"got {minver!r}"
+                ) from None
+            if required > Version(pytest.__version__):
                 raise pytest.UsageError(
                     f"{self.inipath}: 'minversion' requires pytest-{minver}, actual pytest-{pytest.__version__}'"
                 )
@@ -2071,7 +2087,7 @@ class Config:
         elif type == "string":
             if not isinstance(value, str):
                 warnings.warn(
-                    _pytest.deprecated.INI_STRING_TYPE_NON_STR_VALUE,
+                    _pytest.deprecated.INI_STRING_TYPE_NON_STR_VALUE.format(),
                     stacklevel=2,
                 )
             return value

@@ -1,0 +1,2 @@
+Preserve assertion operand explanations (``where`` and ``and`` lines)
+when displaying comparison diffs, including comparisons using ``pytest.approx``.

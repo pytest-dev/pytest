@@ -13,6 +13,7 @@ import operator
 from operator import eq
 from operator import ne
 import re
+from unittest.mock import ANY
 
 from _pytest.approx import _recursive_sequence_map
 from _pytest.approx import ApproxScalar
@@ -70,6 +71,10 @@ def assert_approx_raises_regex(pytestconfig):
 
         nl = "\n"
         obtained_message = str(e.value).splitlines()[1:]
+        expected_message = [
+            r" \+  where .+ = approx\(.+\)$",
+            *expected_message,
+        ]
         assert len(obtained_message) == len(expected_message), (
             "Regex message length doesn't match obtained.\n"
             "Obtained:\n"
@@ -99,6 +104,8 @@ SOME_TOLERANCE = rf"({SOME_FLOAT}|[+-]?[0-9]+(\.[0-9]+)?[eE][+-]?[0-9]+\s*)"
 
 
 class TestApprox:
+    # pylint: disable=nan-comparison
+
     def test_error_messages_native_dtypes(self, assert_approx_raises_regex):
         # Treat bool exactly.
         assert_approx_raises_regex(
@@ -261,28 +268,53 @@ class TestApprox:
 
     def test_error_messages_invalid_args(self, assert_approx_raises_regex):
         np = pytest.importorskip("numpy")
+        array_repr = re.escape(repr(np.array))
+
+        def check_message(error, explanation_patterns, details):
+            lines = str(error).splitlines()[1:]
+            assert len(lines) == len(explanation_patterns) + len(details)
+            for line, pattern in zip(
+                lines[: len(explanation_patterns)],
+                explanation_patterns,
+                strict=True,
+            ):
+                assert re.fullmatch(pattern, line), line
+            assert lines[len(explanation_patterns) :] == details
+
         with pytest.raises(AssertionError) as e:
             assert np.array([[1.2, 3.4], [4.0, 5.0]]) == pytest.approx(
                 np.array([[4.0], [5.0]])
             )
-        message = "\n".join(str(e.value).split("\n")[1:])
-        assert message == "\n".join(
+        check_message(
+            e.value,
+            [
+                rf" \+  where array\(.+\) = {array_repr}\(.+\)",
+                rf" \+    where {array_repr} = <module 'numpy' from .+>\.array",
+                r" \+  and   approx\(.+\) = <function approx at 0x[0-9a-fA-F]+>\(.+\)",
+                r" \+    where <function approx at 0x[0-9a-fA-F]+> = pytest\.approx",
+                rf" \+    and   array\(.+\) = {array_repr}\(.+\)",
+                rf" \+      where {array_repr} = <module 'numpy' from .+>\.array",
+            ],
             [
                 "  ",
                 "  Impossible to compare arrays with different shapes.",
                 "  Shapes: (2, 1) and (2, 2)",
-            ]
+            ],
         )
 
         with pytest.raises(AssertionError) as e:
             assert [1.0, 2.0, 3.0] == pytest.approx([4.0, 5.0])
-        message = "\n".join(str(e.value).split("\n")[1:])
-        assert message == "\n".join(
+        check_message(
+            e.value,
+            [
+                r" \+  where approx\(.+\) = <function approx at 0x[0-9a-fA-F]+>\(\[4\.0, 5\.0\]\)",
+                r" \+    where <function approx at 0x[0-9a-fA-F]+> = pytest\.approx",
+            ],
             [
                 "  ",
                 "  Impossible to compare lists with different sizes.",
                 "  Lengths: 2 and 3",
-            ]
+            ],
         )
 
     def test_error_messages_with_different_verbosity(self, assert_approx_raises_regex):
@@ -443,6 +475,35 @@ class TestApprox:
         ]
         for a, x in examples:
             assert a == approx(x)
+
+    @pytest.mark.parametrize("sign", [1, -1])
+    @pytest.mark.parametrize("difference, matches", [(1, True), (3, False)])
+    def test_large_integers_with_absolute_tolerance(
+        self, sign: int, difference: int, matches: bool
+    ) -> None:
+        expected = sign * 10**400
+        assert ((expected + difference) == approx(expected, abs=2)) is matches
+
+    def test_large_integer_assertion_failure(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            import pytest
+
+            def test_outside_tolerance():
+                expected = 10**400
+                assert expected + 3 == pytest.approx(expected, abs=2)
+            """
+        )
+        result = pytester.runpytest("-vv")
+        result.assert_outcomes(failed=1)
+        result.stdout.fnmatch_lines(
+            [
+                "*comparison failed",
+                f"*Obtained: {10**400 + 3}",
+                f"*Expected: {10**400} ± 2",
+                "*: AssertionError",
+            ]
+        )
 
     def test_opposite_sign(self):
         examples = [(eq, 1e-100, -1e-100), (ne, 1e100, -1e100)]
@@ -664,6 +725,13 @@ class TestApprox:
         assert True != approx(False)  # noqa: E712
         assert True != approx(False, abs=2)  # noqa: E712
         assert 1 != approx(True)
+        assert True != approx(1)  # noqa: E712
+        assert False != approx(0)  # noqa: E712
+        assert True != approx(1.0 + 1e-9)  # noqa: E712
+        assert False != approx(1e-9)  # noqa: E712
+        assert True == approx(ANY)  # noqa: E712
+        assert False == approx(ANY)  # noqa: E712
+        assert {"a": True} == approx({"a": ANY})
 
     def test_expecting_bool_numpy(self) -> None:
         """Check approx comparing with numpy.bool (#13047)."""
@@ -673,6 +741,9 @@ class TestApprox:
         assert np.True_ == approx(True)
         assert np.False_ == approx(False)
         assert np.True_ != approx(False, abs=2)
+        assert np.True_ != approx(1)
+        assert np.False_ != approx(0)
+        assert np.True_ != approx(1.0 + 1e-9)
 
     def test_list(self):
         actual = [1 + 1e-7, 2 + 1e-8]
@@ -1044,8 +1115,25 @@ class TestApprox:
             pytest.param({"key": b"bytes"}, id="dict-with-bytes"),
         ],
     )
-    def test_nonnumeric_okay_if_equal(self, x):
-        assert x == approx(x)
+    @pytest.mark.parametrize(
+        "tolerance",
+        [{}, {"rel": 1e-6}, {"abs": 1e-12}, {"rel": 1e-6, "abs": 1e-12}],
+        ids=["default", "rel", "abs", "rel-abs"],
+    )
+    def test_nonnumeric_okay_if_equal(self, x, tolerance) -> None:
+        """An explicit tolerance does not apply to non-numeric values (#15412)."""
+        assert x == approx(x, **tolerance)
+
+    def test_mixed_nonnumeric_with_explicit_rel(self) -> None:
+        """Numbers next to non-numbers still honor an explicit rel (#15412)."""
+        expected = approx([1.0, None], rel=1e-6)
+        assert [1.0, None] == expected
+        assert [1.0000005, None] == expected
+        assert [1.00001, None] != expected
+        assert [1.0, 0] != expected
+        expected_map = approx({"a": 1.0, "b": "x"}, rel=1e-6)
+        assert {"a": 1.0000005, "b": "x"} == expected_map
+        assert {"a": 1.00001, "b": "x"} != expected_map
 
     @pytest.mark.parametrize(
         "x",
@@ -1419,13 +1507,6 @@ class TestApprox:
         ):
             pytest.approx(0, rel=datetime.timedelta(1))
 
-    def test_scalar_rel_abs_expected_validation(self) -> None:
-        with pytest.raises(
-            TypeError,
-            match=re.escape("expected value must support abs(...) when relative"),
-        ):
-            pytest.approx(object(), rel=1)
-
     def test_scalar_abs_type_validation(self) -> None:
         with pytest.raises(
             TypeError, match=r"absolute tolerance for a scalar value must"
@@ -1534,7 +1615,7 @@ class TestApproxDatetime:
         from datetime import timedelta
 
         with pytest.raises(ValueError, match="relative tolerance can't be NaN"):
-            approx(timedelta(seconds=1), rel=float("nan"))
+            approx(timedelta(seconds=1), rel=nan)
 
     def test_timedelta_rel_must_not_be_infinite(self):
         from datetime import timedelta

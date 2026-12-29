@@ -83,6 +83,8 @@ nitpick_ignore = [
     ("py:class", "_pytest._code.code.Traceback"),
     ("py:class", "_pytest._py.path.LocalPath"),
     ("py:class", "_pytest.capture.CaptureResult"),
+    # Stand-in for typing.AnyStr, deprecated in Python 3.16
+    ("py:class", "_pytest.capture.AnyStr"),
     ("py:class", "_pytest.compat.NotSetType"),
     ("py:class", "_pytest.python.PyCollector"),
     ("py:class", "_pytest.python.PyobjMixin"),

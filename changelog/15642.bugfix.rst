@@ -1,0 +1,1 @@
+Fixed assertion rewriting of the ``??`` operator (:pep:`824`, Python 3.16+), which was treated as ``and``: the right operand is now only evaluated when the left one is ``None``, and the explanation shows ``??``.

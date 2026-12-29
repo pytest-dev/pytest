@@ -1,0 +1,3 @@
+When using ``--setup-show`` or ``--setup-only``, display the fixture's
+``SETUP`` message before its setup code executes, so a stalled fixture can
+be identified.

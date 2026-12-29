@@ -58,6 +58,23 @@ together with the ``dev`` group, by running from the same directory:
         pip install -e . --group dev
         pytest
 
+    On Windows, use PowerShell and run instead:
+
+    .. code-block:: powershell
+
+        python -m venv .venv
+        .venv\Scripts\Activate.ps1
+        pip install -e . --group dev
+        pytest
+
+    If PowerShell reports that running scripts is disabled, allow local
+    scripts for your user first, then activate again
+    (see the :mod:`venv` documentation for details):
+
+    .. code-block:: powershell
+
+        Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+
 .. tab:: uv
 
     `uv <https://docs.astral.sh/uv/>`__ creates ``.venv``, installs your
@@ -171,7 +188,7 @@ i.e. ``src/mypkg/`` instead of ``mypkg``.
 This layout prevents a lot of common pitfalls and has many benefits,
 which are better explained in this excellent `blog post`_ by Ionel Cristian Mărieș.
 
-.. _blog post: https://blog.ionelmc.ro/2014/05/25/python-packaging/#the-structure>
+.. _blog post: https://blog.ionelmc.ro/2014/05/25/python-packaging/#the-structure
 
 .. note::
 

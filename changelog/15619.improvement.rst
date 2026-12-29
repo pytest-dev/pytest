@@ -1,0 +1,1 @@
+Improved collection performance for test suites with few or no parametrized fixtures above function scope.

@@ -91,7 +91,6 @@ Further topics
    development_guide
 
    sponsor
-   tidelift
    license
    contact
 

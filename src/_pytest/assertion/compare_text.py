@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from _pytest._io.saferepr import saferepr
+from _pytest._io.wcwidth import wcwidth
 from _pytest.assertion._typing import _AssertionTextDiffStyle
 from _pytest.assertion._typing import _HighlightFunc
 from _pytest.assertion._typing import NO_TRUNCATION_BUDGET
@@ -41,6 +42,36 @@ def _format_text_block_lines(text: str) -> Iterator[str]:
         yield f"  {line}"
 
 
+def _ndiff(expected: list[str], actual: list[str]) -> Iterator[str]:
+    """Align difflib's intraline markers with terminal columns."""
+    from difflib import ndiff
+
+    previous = ""
+    for line in ndiff(expected, actual):
+        if line.startswith("? ") and not previous.isascii():
+            # ndiff emits one marker per code point, omits trailing spaces
+            # and copies whitespace such as tabs from the source line.
+            markers: list[str] = []
+            for index, mark in enumerate(line[2:-1], start=2):
+                char = previous[index]
+                width = wcwidth(char)
+                if width == 0:
+                    # Combining marks share the base character's columns.
+                    if mark == " " or (markers and not markers[-1].isspace()):
+                        continue
+                    # Keep any copied whitespace (e.g. a tab) intact.
+                    if markers and markers[-1] in (" ", "  "):
+                        markers[-1] = mark * len(markers[-1])
+                        continue
+                if char == mark:
+                    markers.append(mark)
+                else:
+                    markers.append(mark * max(1, width))
+            line = "? " + "".join(markers) + "\n"
+        yield line
+        previous = line
+
+
 def _diff_text(
     left: str,
     right: str,
@@ -57,15 +88,18 @@ def _diff_text(
     first, so the truncated head may differ from the head of the
     unbounded diff.
     """
-    from difflib import ndiff
-
     if verbose < 1:
         i = 0  # just in case left or right has zero length
         for i in range(min(len(left), len(right))):
             if left[i] != right[i]:
                 break
         if i > 42:
-            i -= 10  # Provide some context
+            # Prefer complete lines so trimming does not turn a removed line
+            # into a replacement. Keep the context bounded for long lines.
+            line_start = (
+                max(left.rfind("\n", i - 42, i), left.rfind("\r", i - 42, i)) + 1
+            )
+            i = line_start if line_start else i - 10
             yield f"Skipping {i} identical leading characters in diff, use -v to show"
             left = left[i:]
             right = right[i:]
@@ -91,7 +125,7 @@ def _diff_text(
     # "right" is the expected base against which we compare "left",
     # see https://github.com/pytest-dev/pytest/issues/3333
     yield from highlighter(
-        "\n".join(line.strip("\n") for line in ndiff(right_lines, left_lines)),
+        "\n".join(line.strip("\n") for line in _ndiff(right_lines, left_lines)),
         lexer="diff",
     ).splitlines()
 

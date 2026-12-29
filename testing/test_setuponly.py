@@ -8,6 +8,33 @@ from _pytest.pytester import Pytester
 import pytest
 
 
+@pytest.mark.parametrize("mode", ["--setup-show", "--setup-only"])
+def test_setup_show_announces_fixture_before_body(
+    pytester: Pytester, mode: str
+) -> None:
+    p = pytester.makepyfile(
+        """
+        import pytest
+
+        @pytest.fixture(params=["example"], ids=["sample"])
+        def slow():
+            print("BODY-ENTERED", flush=True)
+            yield "value"
+
+        def test_value(slow):
+            assert slow == "value"
+        """
+    )
+
+    result = pytester.runpytest_subprocess(mode, "-s", p)
+    assert result.ret == 0
+    output = result.stdout.str()
+    setup = "SETUP    F slow['sample']"
+    assert output.count(setup) == 1
+    assert output.index(setup) < output.index("BODY-ENTERED")
+    assert output.index("BODY-ENTERED") < output.index("TEARDOWN F slow['sample']")
+
+
 @pytest.fixture(params=["--setup-only", "--setup-plan", "--setup-show"], scope="module")
 def mode(request):
     return request.param
@@ -122,9 +149,40 @@ def test_show_fixtures_with_autouse(pytester: Pytester, mode) -> None:
 
     result.stdout.fnmatch_lines(
         [
-            "SETUP    S arg_session*",
-            "*SETUP    F arg_function*",
+            "SETUP    S arg_session [[]autouse[]]",
+            "        SETUP    F arg_function",
             "*test_arg1 (fixtures used: arg_function, arg_session)*",
+            "        TEARDOWN F arg_function",
+            "TEARDOWN S arg_session [[]autouse[]]",
+        ]
+    )
+
+
+def test_show_fixtures_with_autouse_params_and_deps(pytester: Pytester, mode) -> None:
+    p = pytester.makepyfile(
+        """
+        import pytest
+        @pytest.fixture
+        def dep():
+            pass
+        @pytest.fixture(params=['foo'], autouse=True)
+        def auto_fix(dep):
+            pass
+        def test_it():
+            pass
+    """
+    )
+
+    result = pytester.runpytest(mode, p)
+    assert result.ret == 0
+
+    result.stdout.fnmatch_lines(
+        [
+            "        SETUP    F dep",
+            "        SETUP    F auto_fix (fixtures used: dep)[[]'foo'[]] [[]autouse[]]",
+            "*test_it[[]foo[]] (fixtures used: auto_fix, dep)*",
+            "        TEARDOWN F auto_fix[[]'foo'[]] [[]autouse[]]",
+            "        TEARDOWN F dep",
         ]
     )
 

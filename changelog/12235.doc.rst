@@ -1,0 +1,1 @@
+Documented why ``OutcomeException`` derives from ``BaseException``.

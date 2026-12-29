@@ -1,0 +1,2 @@
+Fixed ``pytest.approx`` raising ``OverflowError`` when comparing large Python
+integers with only an absolute tolerance.

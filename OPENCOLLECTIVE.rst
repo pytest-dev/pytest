@@ -24,8 +24,7 @@ gatherings of pytest developers (sprints).
 `Core contributors`_ which are contributing on a continuous basis are free to submit invoices
 to bill maintenance hours using the platform. How much each contributor should request is still an
 open question, but we should use common sense and trust in the contributors, most of which know
-themselves in-person. A good rule of thumb is to bill the same amount as monthly payments
-contributors which participate in the `Tidelift`_ subscription. If in doubt, just ask.
+themselves in-person. If in doubt, just ask.
 
 Admins
 ======
@@ -39,6 +38,5 @@ Just drop a line to one of the `@pytest-dev/opencollective-admins`_ or use the m
 
 
 .. _`OpenCollective`: https://opencollective.com/pytest
-.. _`Tidelift`: https://tidelift.com
 .. _`core contributors`: https://github.com/orgs/pytest-dev/teams/core/members
 .. _`@pytest-dev/opencollective-admins`: https://github.com/orgs/pytest-dev/teams/opencollective-admins/members

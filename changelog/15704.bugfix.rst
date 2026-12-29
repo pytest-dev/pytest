@@ -1,0 +1,1 @@
+Tracebacks now show the source line when an exception is raised in a ``case`` line of a ``match`` statement. Previously, ``???`` could be shown instead, for example in a ``case`` other than the first one.

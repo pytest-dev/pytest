@@ -1,0 +1,1 @@
+Fixed :func:`pytest.approx` treating ``bool`` actual values as equal to numeric ``0`` or ``1`` (e.g. ``True == pytest.approx(1)`` now returns ``False`` as documented).
