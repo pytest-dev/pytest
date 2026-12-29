@@ -108,9 +108,12 @@ exit: _Exit = _Exit()
 class _Skip:
     """Skip an executing test with the given message.
 
-    This function should be called only during testing (setup, call or teardown) or
+    This function should be called only during testing (setup or call) or
     during collection by using the ``allow_module_level`` flag.  This function can
     be called in doctests as well.
+
+    Calling it during teardown is deprecated, see :ref:`skip-during-teardown`:
+    the test has already run by then, so it does not skip it.
 
     :param reason:
         The message to show the user as reason for the skip.

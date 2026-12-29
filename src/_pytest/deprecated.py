@@ -17,6 +17,7 @@ from warnings import warn
 
 from _pytest.warning_types import PytestDeprecationWarning
 from _pytest.warning_types import PytestRemovedIn10Warning
+from _pytest.warning_types import PytestRemovedIn11Warning
 from _pytest.warning_types import UnformattedWarning
 
 
@@ -97,6 +98,15 @@ FIXTURE_GETFIXTUREVALUE_DURING_TEARDOWN = UnformattedWarning(
     "Please request the fixture before teardown begins, either by declaring it in the fixture signature "
     "or by calling request.getfixturevalue() before the fixture yields.\n"
     "See https://docs.pytest.org/en/stable/deprecations.html#dynamic-fixture-request-during-teardown",
+)
+
+SKIP_DURING_TEARDOWN = UnformattedWarning(
+    PytestRemovedIn11Warning,
+    "Skipping a test during teardown is deprecated.\n"
+    "The test has already run, so reporting it as skipped is misleading; "
+    "in a future version this will be reported as an error.\n"
+    "Skip during setup or in the test itself instead.\n"
+    "See https://docs.pytest.org/en/stable/deprecations.html#skip-during-teardown",
 )
 
 PASTEBIN = UnformattedWarning(

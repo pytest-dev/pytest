@@ -1321,10 +1321,16 @@ Custom warnings generated in some situations such as improper usage or deprecate
 .. autoclass:: pytest.PytestExperimentalApiWarning
    :show-inheritance:
 
+.. autoclass:: pytest.PytestParametrizationWarning
+   :show-inheritance:
+
 .. autoclass:: pytest.PytestReturnNotNoneWarning
   :show-inheritance:
 
 .. autoclass:: pytest.PytestRemovedIn10Warning
+  :show-inheritance:
+
+.. autoclass:: pytest.PytestRemovedIn11Warning
   :show-inheritance:
 
 .. autoclass:: pytest.PytestUnknownMarkWarning

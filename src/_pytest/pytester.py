@@ -1390,19 +1390,21 @@ class Pytester:
     ):
         """Invoke :py:class:`subprocess.Popen`.
 
-        Calls :py:class:`subprocess.Popen` making sure the current working
-        directory and any paths added with :py:meth:`syspathinsert` are in
-        ``PYTHONPATH``.
+        Calls :py:class:`subprocess.Popen`. When no explicit ``env`` is given,
+        the current working directory and any paths added with
+        :py:meth:`syspathinsert` are added to ``PYTHONPATH``. An explicit
+        ``env`` is used as is.
 
         You probably want to use :py:meth:`run` instead.
         """
-        env = os.environ.copy()
-        # Most recently inserted first, mirroring sys.path.insert(0, ...).
-        syspathinserts = [str(p) for p in reversed(self._syspathinserts)]
-        env["PYTHONPATH"] = os.pathsep.join(
-            filter(None, [*syspathinserts, os.getcwd(), env.get("PYTHONPATH", "")])
-        )
-        kw["env"] = env
+        if kw.get("env") is None:
+            env = os.environ.copy()
+            # Most recently inserted first, mirroring sys.path.insert(0, ...).
+            syspathinserts = [str(p) for p in reversed(self._syspathinserts)]
+            env["PYTHONPATH"] = os.pathsep.join(
+                filter(None, [*syspathinserts, os.getcwd(), env.get("PYTHONPATH", "")])
+            )
+            kw["env"] = env
 
         if stdin is self.CLOSE_STDIN:
             kw["stdin"] = subprocess.PIPE
@@ -1643,7 +1645,9 @@ class LineMatcher:
     def fnmatch_lines_random(self, lines2: Sequence[str]) -> None:
         """Check lines exist in the output in any order (using :func:`python:fnmatch.fnmatch`)."""
         __tracebackhide__ = True
-        self._match_lines_random(lines2, fnmatch)
+        self._match_lines_random(
+            lines2, lambda name, pat: name == pat or fnmatch(name, pat)
+        )
 
     def re_match_lines_random(self, lines2: Sequence[str]) -> None:
         """Check lines exist in the output in any order (using :func:`python:re.match`)."""
@@ -1657,7 +1661,7 @@ class LineMatcher:
         lines2 = self._getlines(lines2)
         for line in lines2:
             for x in self.lines:
-                if line == x or match_func(x, line):
+                if match_func(x, line):
                     self._log("matched: ", repr(line))
                     break
             else:
@@ -1695,7 +1699,12 @@ class LineMatcher:
         :param consecutive: Match lines consecutively?
         """
         __tracebackhide__ = True
-        self._match_lines(lines2, fnmatch, "fnmatch", consecutive=consecutive)
+        self._match_lines(
+            lines2,
+            lambda name, pat: name == pat or fnmatch(name, pat),
+            "fnmatch",
+            consecutive=consecutive,
+        )
 
     def re_match_lines(
         self, lines2: Sequence[str], *, consecutive: bool = False
@@ -1753,15 +1762,14 @@ class LineMatcher:
             nomatchprinted = False
             while lines1:
                 nextline = lines1.pop(0)
-                if line == nextline:
-                    self._log("exact match:", repr(line))
-                    started = True
-                    break
-                elif match_func(nextline, line):
-                    self._log(f"{match_nickname}:", repr(line))
-                    self._log(
-                        "{:>{width}}".format("with:", width=wnick), repr(nextline)
-                    )
+                if match_func(nextline, line):
+                    if line == nextline:
+                        self._log("exact match:", repr(line))
+                    else:
+                        self._log(f"{match_nickname}:", repr(line))
+                        self._log(
+                            "{:>{width}}".format("with:", width=wnick), repr(nextline)
+                        )
                     started = True
                     break
                 else:

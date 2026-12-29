@@ -86,6 +86,9 @@ def _compare_eq_any(
                 left, right, highlighter, verbose, truncation_budget
             )
 
+    if isinstance(left, range) and isinstance(right, range):
+        # Sequence output already covers ranges; skip the noisy repr diff.
+        return
     if isiterable(left) and isiterable(right):
         yield from _compare_eq_iterable(
             left, right, highlighter, verbose, truncation_budget
