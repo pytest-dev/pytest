@@ -548,6 +548,7 @@ class Node(abc.ABC, metaclass=NodeMeta):
             tbfilter=tbfilter,
             truncate_locals=truncate_locals,
             truncate_args=truncate_args,
+            skip_toplevel=self.config.getoption("traceback_skip_toplevel", ()),
         )
 
     def repr_failure(

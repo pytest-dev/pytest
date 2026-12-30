@@ -624,6 +624,213 @@ class TestTerminal:
         assert bool(tr.isatty) == isatty
 
 
+class TestTracebackSkipToplevel:
+    """Tests for --traceback-skip-toplevel (#9509)."""
+
+    @pytest.fixture(autouse=True)
+    def framework(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            **{
+                "framework/__init__": "",
+                "framework/orm": "def query(callback): callback()",
+                "framework/broken": "import does_not_exist",
+                "frameworks": "def call(callback): callback()",
+            }
+        )
+
+    @pytest.mark.parametrize(
+        ("args", "shown"),
+        [
+            ([], ["framework/orm.py", "frameworks.py"]),
+            (["--traceback-skip-toplevel=framework"], ["frameworks.py"]),
+            (["--traceback-skip-toplevel=framework.orm"], ["frameworks.py"]),
+            (["--traceback-skip-toplevel=framework, frameworks"], []),
+            (
+                [
+                    "--traceback-skip-toplevel=framework",
+                    "--traceback-skip-toplevel=frameworks",
+                ],
+                [],
+            ),
+            (
+                ["--full-trace", "--traceback-skip-toplevel=_pytest,pluggy"],
+                ["framework/orm.py", "frameworks.py"],
+            ),
+            (
+                ["--full-trace"],
+                ["_pytest/runner.py", "/pluggy/", "framework/orm.py", "frameworks.py"],
+            ),
+        ],
+    )
+    def test_matching(
+        self, pytester: Pytester, args: list[str], shown: list[str]
+    ) -> None:
+        pytester.makepyfile(
+            """
+            import framework.orm
+            import frameworks
+
+            def fail():
+                assert False
+
+            def test_fail():
+                framework.orm.query(lambda: frameworks.call(fail))
+            """
+        )
+        result = pytester.runpytest(*args)
+        assert result.ret == ExitCode.TESTS_FAILED
+        result.stdout.fnmatch_lines(
+            [
+                ">       framework.orm.query(lambda: frameworks.call(fail))",
+                ">       assert False",
+                "E       assert False",
+            ]
+        )
+        output = result.stdout.str().replace("\\", "/")
+        paths = ["_pytest/runner.py", "/pluggy/", "framework/orm.py", "frameworks.py"]
+        assert [path for path in paths if path in output] == shown
+
+    def test_auto_style(self, pytester: Pytester) -> None:
+        """The first and last of the remaining entries use the long style."""
+        pytester.makepyfile(
+            """
+            import framework.orm
+
+            def inner():
+                framework.orm.query(None)
+
+            def outer():
+                inner()
+
+            def test_fail():
+                outer()
+            """
+        )
+        result = pytester.runpytest("--traceback-skip-toplevel=framework")
+        result.stdout.fnmatch_lines(
+            [
+                "    def test_fail():",
+                ">       outer()",
+                "*: in outer",
+                "    inner()",
+                "    def inner():",
+                ">       framework.orm.query(None)",
+                "E       TypeError: 'NoneType' object is not callable",
+            ]
+        )
+
+    def test_all_entries_skipped(self, pytester: Pytester) -> None:
+        """Do not suggest --full-trace when it is already used."""
+        pytester.makepyfile("import does_not_exist")
+        result = pytester.runpytest(
+            "--full-trace", "--traceback-skip-toplevel=_pytest,pluggy"
+        )
+        result.stdout.fnmatch_lines(
+            ["All traceback entries are hidden by `--traceback-skip-toplevel`."]
+        )
+        result.stdout.no_fnmatch_line("*Pass `--full-trace`*")
+
+    @pytest.mark.parametrize(
+        ("tbstyle", "failure"),
+        [("line", "assert 0"), ("auto", "pytest.fail('assert 0', pytrace=False)")],
+    )
+    def test_style_without_entries(
+        self, pytester: Pytester, tbstyle: str, failure: str
+    ) -> None:
+        """Do not mention skipped entries if the style never shows any."""
+        pytester.makepyfile(f"import pytest\ndef test_fail(): {failure}")
+        result = pytester.runpytest(
+            f"--tb={tbstyle}", "--traceback-skip-toplevel=test_style_without_entries"
+        )
+        result.stdout.fnmatch_lines(["*assert 0"])
+        result.stdout.no_fnmatch_line("All traceback entries are hidden*")
+
+    def test_full_trace_recursion(self, pytester: Pytester) -> None:
+        """--full-trace still shows every entry of a long recursion."""
+        pytester.makepyfile(
+            """
+            def recurse(n):
+                if n == 0:
+                    raise RecursionError
+                recurse(n - 1)
+
+            def test_fail():
+                recurse(30)
+            """
+        )
+        result = pytester.runpytest(
+            "--full-trace", "--traceback-skip-toplevel=_pytest,pluggy"
+        )
+        result.stdout.fnmatch_lines(["E  *RecursionError"])
+        result.stdout.no_fnmatch_line("*Recursion error detected*")
+
+    def test_exception_group(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            import sys
+            import framework.orm
+            if sys.version_info < (3, 11):
+                from exceptiongroup import ExceptionGroup
+
+            def test_fail():
+                try:
+                    framework.orm.query(None)
+                except TypeError as e:
+                    error = e
+                raise ExceptionGroup("group", [error])
+            """
+        )
+        result = pytester.runpytest("--traceback-skip-toplevel=framework")
+        result.stdout.fnmatch_lines(
+            ["*raise ExceptionGroup*", "*framework.orm.query(None)", "*TypeError: *"]
+        )
+        result.stdout.no_fnmatch_line("*orm.py*")
+
+        result = pytester.runpytest(
+            "--traceback-skip-toplevel=framework,test_exception_group"
+        )
+        result.stdout.fnmatch_lines(
+            ["All traceback entries are hidden by `--traceback-skip-toplevel`."]
+        )
+
+    @pytest.mark.parametrize(
+        ("source", "names", "frame"),
+        [
+            ("import framework.broken", "framework", "framework/broken.py:1: *"),
+            ("def", "_pytest", "_pytest/python.py:*: in importtestmodule"),
+        ],
+        ids=["ImportError", "SyntaxError"],
+    )
+    def test_collection_error(
+        self, pytester: Pytester, source: str, names: str, frame: str
+    ) -> None:
+        pytester.makepyfile(source)
+        result = pytester.runpytest()
+        result.stdout.fnmatch_lines([f"*{frame}", "E   *Error: *"])
+
+        result = pytester.runpytest(f"--traceback-skip-toplevel={names}")
+        result.stdout.fnmatch_lines(["E   *Error: *"])
+        result.stdout.no_fnmatch_line(f"*{frame}")
+
+    def test_terminal_plugin_disabled(self, pytester: Pytester) -> None:
+        """Failures are still handled if the option is not registered."""
+        pytester.makepyfile("def test_fail(): assert 0")
+        result = pytester.runpytest("-p", "no:terminal")
+        assert result.ret == ExitCode.TESTS_FAILED
+
+    def test_keyboard_interrupt(self, pytester: Pytester) -> None:
+        pytester.makepyfile("def test_interrupt(): raise KeyboardInterrupt")
+        result = pytester.runpytest(
+            "--full-trace",
+            "--traceback-skip-toplevel=_pytest,pluggy",
+            no_reraise_ctrlc=True,
+        )
+        result.stdout.fnmatch_lines(
+            [">   def test_interrupt(): raise KeyboardInterrupt"]
+        )
+        result.stdout.no_fnmatch_line("*_pytest/runner.py:*")
+
+
 class TestCollectonly:
     def test_collectonly_basic(self, pytester: Pytester) -> None:
         pytester.makepyfile(
