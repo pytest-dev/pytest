@@ -1,1 +1,1 @@
-Use pytest's own pretty-printer for formatted output in assertion explanations, ``--cache-show``, ``pytest.warns`` failure messages, ``pytest.approx`` errors, and untruncated ``--showlocals`` values (``-vv``). Supported containers expand one item per line, and dictionaries keep their insertion order.
+pytest now formats supported containers with one item per line in assertion explanations, ``--cache-show`` output, ``pytest.warns`` failure messages, ``pytest.approx`` errors, and untruncated ``--showlocals`` values at ``-vv``.
