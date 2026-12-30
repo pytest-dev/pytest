@@ -1,0 +1,1 @@
+Added a regression test to check that ``tmp_path`` stays unique after a passing test's directory is removed.
