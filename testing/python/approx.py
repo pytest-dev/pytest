@@ -1882,3 +1882,10 @@ class TestRecursiveSequenceMap:
 
     def test_map_over_sequence_like(self):
         assert _recursive_sequence_map(int, MyVec3(1, 2, 3)) == [1, 2, 3]
+
+
+def test_large_integer_float_precision():
+    n = 2**53
+
+    assert n + 1 != pytest.approx(float(n), abs=0)
+    assert n + 3 == pytest.approx(float(n), abs=3)

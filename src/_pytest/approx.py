@@ -13,6 +13,7 @@ from datetime import datetime
 from datetime import timedelta
 from decimal import Decimal
 from decimal import FloatOperation
+from fractions import Fraction
 import math
 from numbers import Complex
 import pprint
@@ -338,7 +339,8 @@ class ApproxMapping(Approx[Mapping[Any, Any]]):
                         max_abs_diff = _max_diff(
                             max_abs_diff,
                             # TODO: The type error here seems correct.
-                            abs(approx_value.expected - other_value),  # type: ignore[operator]
+                            # type: ignore[operator]
+                            abs(approx_value.expected - other_value),
                         )
                         if approx_value.expected == 0:
                             rel_diff_is_infinite = True
@@ -347,7 +349,8 @@ class ApproxMapping(Approx[Mapping[Any, Any]]):
                                 max_rel_diff,
                                 abs(
                                     # TODO: The type error here seems correct.
-                                    (approx_value.expected - other_value)  # type: ignore[operator]
+                                    # type: ignore[operator]
+                                    (approx_value.expected - other_value)
                                     / approx_value.expected
                                 ),
                             )
@@ -596,6 +599,15 @@ class ApproxScalar(Approx[ExpectedT]):
             return False
 
         # Return true if the two numbers are within the tolerance.
+
+        if type(self.expected) is float and type(actual) is int:
+            if math.isfinite(self.expected):
+                difference = abs(Fraction(self.expected) - Fraction(actual))
+                return difference <= self.tolerance
+        elif type(self.expected) is int and type(actual) is float:
+            if math.isfinite(actual):
+                difference = abs(Fraction(self.expected) - Fraction(actual))
+                return difference <= self.tolerance
         result: bool = abs(self.expected - actual) <= self.tolerance
         return result
 
@@ -1006,18 +1018,22 @@ def approx(
     _warn_on_inexact_decimal_tolerance(expected, rel, abs)
 
     if isinstance(expected, Decimal):
-        return ApproxDecimal(expected, rel=rel, abs=abs, nan_ok=nan_ok)  # type: ignore[return-value]
+        # type: ignore[return-value]
+        return ApproxDecimal(expected, rel=rel, abs=abs, nan_ok=nan_ok)
     elif isinstance(expected, Mapping):
-        return ApproxMapping(expected, rel=rel, abs=abs, nan_ok=nan_ok)  # type: ignore[return-value]
+        # type: ignore[return-value]
+        return ApproxMapping(expected, rel=rel, abs=abs, nan_ok=nan_ok)
     elif (np_array := _as_numpy_array(expected)) is not None:
         return ApproxNumpy(np_array, rel=rel, abs=abs, nan_ok=nan_ok)
     elif _is_sequence_like(expected):
-        return ApproxSequenceLike(expected, rel=rel, abs=abs, nan_ok=nan_ok)  # type: ignore[return-value]
+        # type: ignore[return-value]
+        return ApproxSequenceLike(expected, rel=rel, abs=abs, nan_ok=nan_ok)
     elif isinstance(expected, Collection) and not isinstance(expected, str | bytes):
         msg = f"pytest.approx() only supports ordered sequences, but got: {expected!r}"
         raise TypeError(msg)
     elif isinstance(expected, (datetime, timedelta)):
-        return ApproxTimedelta(expected, rel=rel, abs=abs, nan_ok=nan_ok)  # type: ignore[return-value]
+        # type: ignore[return-value]
+        return ApproxTimedelta(expected, rel=rel, abs=abs, nan_ok=nan_ok)
     else:
         return ApproxScalar(expected, rel=rel, abs=abs, nan_ok=nan_ok)
 
