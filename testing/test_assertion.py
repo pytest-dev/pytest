@@ -1671,6 +1671,18 @@ class TestAssert_reprcompare_dataclass:
             ]
         )
 
+    def test_long_matching_attributes_wrap(self) -> None:
+        names = [f"field_{i:02d}" for i in range(20)]
+        cls = dataclasses.make_dataclass("A", [(name, int) for name in names])
+        lines = callequal(cls(*range(20)), cls(*range(20)), verbose=2)
+        assert lines is not None
+        assert lines[2:] == [
+            "Matching attributes:",
+            "[",
+            *(f"    {name!r}," for name in names),
+            "]",
+        ]
+
     def test_dataclasses_with_attribute_comparison_off(
         self, pytester: Pytester
     ) -> None:
