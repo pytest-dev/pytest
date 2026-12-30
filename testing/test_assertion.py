@@ -2572,6 +2572,20 @@ class TestAssertReprCompareDispatcher:
         assert len(result) < 20
         assert any("truncated" in line for line in result)
 
+    def test_mapping_chars_only_budget_shows_truncation_footer(self) -> None:
+        """The char limit truncates multiline mappings and adds the footer."""
+        config = mock_config(
+            verbose=0,
+            truncation_limit_lines="0",
+            truncation_limit_chars="1200",
+        )
+        result = plugin.pytest_assertrepr_compare(config, "==", {"a": [0] * 130}, {})
+        assert result is not None
+        assert result[-1] == truncate.TRUNCATION_MSG
+        assert (
+            sum(len(line) for line in result) <= 1200 + truncate.TRUNCATION_FOOTER_CHARS
+        )
+
     def test_no_terminalreporter_uses_plaintext_highlighter(self) -> None:
         """Without the terminalreporter plugin the dispatcher uses the
         plaintext highlighter and never touches a terminal writer (#14377)."""

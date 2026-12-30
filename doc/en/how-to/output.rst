@@ -116,10 +116,12 @@ Executing pytest normally gives us this output (we are skipping the header to fo
     E
     E         Omitting 1 identical items, use -vv to show
     E         Left contains 4 more items:
-    E         {'1': 1, '2': 2, '3': 3, '4': 4}
-    E         Right contains 4 more items:
-    E         {'10': 10, '20': 20, '30': 30, '40': 40}
-    E         Use -v to get more diff
+    E         {
+    E             '1': 1,
+    E             '2': 2,
+    E             '3': 3,...
+    E
+    E         ...Full output truncated, use '-vv' to show
 
     test_verbosity_example.py:14: AssertionError
     ___________________________ test_long_text_fail ____________________________
@@ -140,7 +142,7 @@ Notice that:
 
 * Each test inside the file is shown by a single character in the output: ``.`` for passing, ``F`` for failure.
 * ``test_words_fail`` failed, and we are shown a short summary indicating the index 2 of the two lists differ.
-* ``test_numbers_fail`` failed, and we are shown a summary of left/right differences on dictionary items. Identical items are omitted.
+* ``test_numbers_fail`` failed, and we are shown a truncated summary of left/right differences on dictionary items. Identical items are omitted.
 * ``test_long_text_fail`` failed, and the right hand side of the ``in`` statement is truncated using ``...```
   because it is longer than an internal threshold (240 characters currently).
 
@@ -186,10 +188,10 @@ Now we can increase pytest's verbosity:
     E
     E         Omitting 1 identical items, use -vv to show
     E         Left contains 4 more items:
-    E         {'1': 1, '2': 2, '3': 3, '4': 4}
-    E         Right contains 4 more items:
-    E         {'10': 10, '20': 20, '30': 30, '40': 40}
-    E         ...
+    E         {
+    E             '1': 1,
+    E             '2': 2,
+    E             '3': 3,...
     E
     E         ...Full output truncated, use '-vv' to show
 
@@ -212,7 +214,7 @@ Notice now that:
 
 * Each test inside the file gets its own line in the output.
 * ``test_words_fail`` now shows the two failing lists in full, in addition to which index differs.
-* ``test_numbers_fail`` now shows a text diff of the two dictionaries, truncated.
+* ``test_numbers_fail`` starts showing the expanded dictionary items, but is still truncated.
 * ``test_long_text_fail`` no longer truncates the right hand side of the ``in`` statement, because the internal
   threshold for truncation is larger now (2400 characters currently).
 
@@ -262,11 +264,23 @@ Now if we increase verbosity even more:
     E       AssertionError: assert {'0': 0, '1': 1, '2': 2, '3': 3, '4': 4} == {'0': 0, '10': 10, '20': 20, '30': 30, '40': 40}
     E
     E         Common items:
-    E         {'0': 0}
+    E         {
+    E             '0': 0,
+    E         }
     E         Left contains 4 more items:
-    E         {'1': 1, '2': 2, '3': 3, '4': 4}
+    E         {
+    E             '1': 1,
+    E             '2': 2,
+    E             '3': 3,
+    E             '4': 4,
+    E         }
     E         Right contains 4 more items:
-    E         {'10': 10, '20': 20, '30': 30, '40': 40}
+    E         {
+    E             '10': 10,
+    E             '20': 20,
+    E             '30': 30,
+    E             '40': 40,
+    E         }
     E
     E         Full diff: (-: missing in left side, +: extra in left side)
     E           {
@@ -313,11 +327,23 @@ Now if we increase verbosity even more:
     FAILED test_verbosity_example.py::test_numbers_fail - AssertionError: assert {'0': 0, '1': 1, '2': 2, '3': 3, '4': 4} == {'0': 0, '10': 10, '20': 20, '30': 30, '40': 40}
 
       Common items:
-      {'0': 0}
+      {
+          '0': 0,
+      }
       Left contains 4 more items:
-      {'1': 1, '2': 2, '3': 3, '4': 4}
+      {
+          '1': 1,
+          '2': 2,
+          '3': 3,
+          '4': 4,
+      }
       Right contains 4 more items:
-      {'10': 10, '20': 20, '30': 30, '40': 40}
+      {
+          '10': 10,
+          '20': 20,
+          '30': 30,
+          '40': 40,
+      }
 
       Full diff: (-: missing in left side, +: extra in left side)
         {
