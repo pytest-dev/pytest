@@ -599,15 +599,36 @@ class ApproxScalar(Approx[ExpectedT]):
             return False
 
         # Return true if the two numbers are within the tolerance.
+        if (
+            type(self.expected) is float
+            and type(actual) is int
+            and math.isfinite(self.expected)
+        ) or (
+            type(self.expected) is int
+            and type(actual) is float
+            and math.isfinite(actual)
+        ):
+            difference = abs(Fraction(self.expected) - Fraction(actual))
+            tolerance = self.tolerance
 
-        if type(self.expected) is float and type(actual) is int:
-            if math.isfinite(self.expected):
-                difference = abs(Fraction(self.expected) - Fraction(actual))
-                return difference <= self.tolerance
-        elif type(self.expected) is int and type(actual) is float:
-            if math.isfinite(actual):
-                difference = abs(Fraction(self.expected) - Fraction(actual))
-                return difference <= self.tolerance
+            if self.rel is not None or self.abs is None:
+                rel = (
+                    self.rel
+                    if self.rel is not None
+                    else self.DEFAULT_RELATIVE_TOLERANCE
+                )
+                absolute_tolerance = (
+                    self.abs
+                    if self.abs is not None
+                    else self.DEFAULT_ABSOLUTE_TOLERANCE
+                )
+
+                if type(rel) is int or (type(rel) is float and math.isfinite(rel)):
+                    relative_tolerance = Fraction(rel) * abs(Fraction(self.expected))
+                    tolerance = max(absolute_tolerance, relative_tolerance)
+
+            return difference <= tolerance
+
         result: bool = abs(self.expected - actual) <= self.tolerance
         return result
 

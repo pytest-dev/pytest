@@ -1,0 +1,1 @@
+Fixed precision loss when comparing large integers and floating-point numbers using ``pytest.approx()``.

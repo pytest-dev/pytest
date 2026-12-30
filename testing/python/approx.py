@@ -1889,3 +1889,17 @@ def test_large_integer_float_precision():
 
     assert n + 1 != pytest.approx(float(n), abs=0)
     assert n + 3 == pytest.approx(float(n), abs=3)
+
+
+def test_large_integer_relative_tolerance():
+    assert 0.0 == pytest.approx(2**53 + 1, rel=1.0, abs=0)
+
+
+def test_large_integer_reverse_comparison():
+    n = 2**53
+
+    assert float(n) != pytest.approx(n + 1, abs=0)
+
+
+def test_large_negative_integer_relative_tolerance():
+    assert 0.0 == pytest.approx(-(2**53 + 1), rel=1.0, abs=0)
