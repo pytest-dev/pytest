@@ -88,6 +88,10 @@ def _compare_approx(
     return explanation
 
 
+def _is_plain_int_or_float(value: object) -> TypeGuard[int | float]:
+    return type(value) in (int, float)
+
+
 T = TypeVar("T")
 ExpectedT = TypeVar("ExpectedT", covariant=True)
 
@@ -339,8 +343,7 @@ class ApproxMapping(Approx[Mapping[Any, Any]]):
                         max_abs_diff = _max_diff(
                             max_abs_diff,
                             # TODO: The type error here seems correct.
-                            # type: ignore[operator]
-                            abs(approx_value.expected - other_value),
+                            abs(approx_value.expected - other_value),  # type: ignore[operator]
                         )
                         if approx_value.expected == 0:
                             rel_diff_is_infinite = True
@@ -349,8 +352,7 @@ class ApproxMapping(Approx[Mapping[Any, Any]]):
                                 max_rel_diff,
                                 abs(
                                     # TODO: The type error here seems correct.
-                                    # type: ignore[operator]
-                                    (approx_value.expected - other_value)
+                                    (approx_value.expected - other_value)  # type: ignore[operator]
                                     / approx_value.expected
                                 ),
                             )
@@ -599,16 +601,16 @@ class ApproxScalar(Approx[ExpectedT]):
             return False
 
         # Return true if the two numbers are within the tolerance.
+        expected = self.expected
+
         if (
-            type(self.expected) is float
-            and type(actual) is int
-            and math.isfinite(self.expected)
-        ) or (
-            type(self.expected) is int
-            and type(actual) is float
-            and math.isfinite(actual)
+            _is_plain_int_or_float(expected)
+            and _is_plain_int_or_float(actual)
+            and type(expected) is not type(actual)
+            and (type(expected) is int or math.isfinite(expected))
+            and (type(actual) is int or math.isfinite(actual))
         ):
-            difference = abs(Fraction(self.expected) - Fraction(actual))
+            difference = abs(Fraction(expected) - Fraction(actual))
             tolerance = self.tolerance
 
             if self.rel is not None or self.abs is None:
@@ -623,11 +625,14 @@ class ApproxScalar(Approx[ExpectedT]):
                     else self.DEFAULT_ABSOLUTE_TOLERANCE
                 )
 
-                if type(rel) is int or (type(rel) is float and math.isfinite(rel)):
-                    relative_tolerance = Fraction(rel) * abs(Fraction(self.expected))
+                if _is_plain_int_or_float(rel) and (
+                    type(rel) is int or math.isfinite(rel)
+                ):
+                    relative_tolerance = Fraction(rel) * abs(Fraction(expected))
                     tolerance = max(absolute_tolerance, relative_tolerance)
 
-            return difference <= tolerance
+            comparison: bool = difference <= tolerance
+            return comparison
 
         result: bool = abs(self.expected - actual) <= self.tolerance
         return result
@@ -1039,22 +1044,18 @@ def approx(
     _warn_on_inexact_decimal_tolerance(expected, rel, abs)
 
     if isinstance(expected, Decimal):
-        # type: ignore[return-value]
-        return ApproxDecimal(expected, rel=rel, abs=abs, nan_ok=nan_ok)
+        return ApproxDecimal(expected, rel=rel, abs=abs, nan_ok=nan_ok)  # type: ignore[return-value]
     elif isinstance(expected, Mapping):
-        # type: ignore[return-value]
-        return ApproxMapping(expected, rel=rel, abs=abs, nan_ok=nan_ok)
+        return ApproxMapping(expected, rel=rel, abs=abs, nan_ok=nan_ok)  # type: ignore[return-value]
     elif (np_array := _as_numpy_array(expected)) is not None:
         return ApproxNumpy(np_array, rel=rel, abs=abs, nan_ok=nan_ok)
     elif _is_sequence_like(expected):
-        # type: ignore[return-value]
-        return ApproxSequenceLike(expected, rel=rel, abs=abs, nan_ok=nan_ok)
+        return ApproxSequenceLike(expected, rel=rel, abs=abs, nan_ok=nan_ok)  # type: ignore[return-value]
     elif isinstance(expected, Collection) and not isinstance(expected, str | bytes):
         msg = f"pytest.approx() only supports ordered sequences, but got: {expected!r}"
         raise TypeError(msg)
     elif isinstance(expected, (datetime, timedelta)):
-        # type: ignore[return-value]
-        return ApproxTimedelta(expected, rel=rel, abs=abs, nan_ok=nan_ok)
+        return ApproxTimedelta(expected, rel=rel, abs=abs, nan_ok=nan_ok)  # type: ignore[return-value]
     else:
         return ApproxScalar(expected, rel=rel, abs=abs, nan_ok=nan_ok)
 
