@@ -134,9 +134,10 @@ class TerminalWriter:
             # So let's be defensive to avoid empty lines in the output.
             fullwidth -= 1
         if title is not None:
-            title_width = wcswidth(title)
+            # summary_stats() adds the length of ANSI sequences to fullwidth.
+            # Count ESC as one column too, without changing the printed title.
+            title_width = wcswidth(title.replace("\x1b", " "))
             if title_width < 0:
-                # The caller already accounts for ANSI escape sequences.
                 title_width = len(title)
 
             # Leave a space on each side of the title.
