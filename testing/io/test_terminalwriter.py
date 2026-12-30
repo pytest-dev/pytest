@@ -122,6 +122,11 @@ class TestTerminalWriter:
         tw.sep("-", title, fullwidth=60 + len(title) - len(text))
         assert tw.getvalue() == "-" * 26 + f" {title} " + "-" * (27 - win32) + "\n"
 
+    def test_sep_with_tab_in_title(self, tw) -> None:
+        # A tab has no fixed width, so fall back to the title's length.
+        tw.sep("-", "foo\tbar", fullwidth=15 + win32)
+        assert tw.getvalue() == "--- foo\tbar ---\n"
+
     def test_sep_longer_than_width(self, tw) -> None:
         tw.sep("-", "a" * 10, fullwidth=5)
         (line,) = tw.getlines()
