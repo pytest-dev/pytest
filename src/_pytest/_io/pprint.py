@@ -535,7 +535,10 @@ class PrettyPrinter:
 
         if object:
             yield "{"
-            items = object.most_common()
+            try:
+                items = object.most_common()
+            except TypeError:
+                items = object.items()
             yield from self._format_dict_items(items, indent, allowance, context, level)
             yield "}"
 

@@ -1,6 +1,8 @@
 # mypy: allow-untyped-defs
 from __future__ import annotations
 
+from collections import Counter
+
 from _pytest._io.saferepr import DEFAULT_REPR_MAX_SIZE
 from _pytest._io.saferepr import safeformat
 from _pytest._io.saferepr import SafeRepr
@@ -29,6 +31,12 @@ def test_safeformat_expands_nested_collections() -> None:
 
 def test_safeformat_preserves_dict_insertion_order() -> None:
     assert safeformat({"b": 1, "a": 2}) == ("{\n    'b': 1,\n    'a': 2,\n}")
+
+
+def test_safeformat_counter_with_unorderable_counts() -> None:
+    assert safeformat(Counter({"x": "s", "y": 1})) == (
+        "Counter({\n    'x': 's',\n    'y': 1,\n})"
+    )
 
 
 def test_maxsize():
