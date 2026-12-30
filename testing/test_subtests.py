@@ -1226,7 +1226,9 @@ def test_serialization_xdist(pytester: pytest.Pytester) -> None:  # pragma: no c
     result.assert_outcomes(passed=2)
 
 
-def test_folded_skip_summary_mixed_subtests_and_regular(pytester: pytest.Pytester) -> None:
+def test_folded_skip_summary_mixed_subtests_and_regular(
+    pytester: pytest.Pytester,
+) -> None:
     pytester.makepyfile(
         test_subtest_first="""
         import pytest
