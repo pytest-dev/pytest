@@ -335,6 +335,23 @@ class TestConfigTmpPath:
             assert len(test_dir) == 1
             assert test_dir[0].name == "test_20"
 
+    def test_policy_failed_does_not_reuse_tmp_path(self, pytester: Pytester) -> None:
+        pytester.makeini("[pytest]\ntmp_path_retention_policy = failed")
+        pytester.makepyfile(
+            """
+            import pytest
+
+            seen = set()
+
+            # Both cases share the same 30-character directory prefix.
+            @pytest.mark.parametrize("case", [1, 2])
+            def test_with_a_long_name_for_tmp_path(case, tmp_path):
+                assert tmp_path not in seen
+                seen.add(tmp_path)
+            """
+        )
+        pytester.inline_run().assertoutcome(passed=2)
+
     def test_policy_failed_removes_basedir_when_all_passed(
         self, pytester: Pytester
     ) -> None:
