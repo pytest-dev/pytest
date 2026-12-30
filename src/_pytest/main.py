@@ -1012,14 +1012,13 @@ class Session(nodes.Collector):
 
                 # Prune this level.
                 any_matched_in_collector = False
-                needs_samefile_check = sys.platform == "win32"
-                if needs_samefile_check and isinstance(matchparts[0], Path):
-                    # Comparing files is slow with many arguments (#15221). If only
-                    # some paths are equal, the others can't be the same file unless
-                    # it has more hard links.
-                    equal = {node.path == matchparts[0] for node in subnodes}
-                    if equal == {True, False}:
-                        needs_samefile_check = matchparts[0].lstat().st_nlink != 1
+                # Comparing files is slow with many arguments (#15221), so only do it
+                # if no path is equal.
+                needs_samefile_check = (
+                    sys.platform == "win32"
+                    and isinstance(matchparts[0], Path)
+                    and not any(node.path == matchparts[0] for node in subnodes)
+                )
                 for node in reversed(subnodes):
                     # Path part e.g. `/a/b/` in `/a/b/test_file.py::TestIt::test_it`.
                     if isinstance(matchparts[0], Path):

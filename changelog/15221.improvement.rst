@@ -1,1 +1,2 @@
 Improved collection time on Windows when many files or test ids are given on the command line.
+On Windows, a file argument also no longer matches other hard links to the same file, unless it is a short path.
