@@ -16,6 +16,7 @@ from collections.abc import Set as AbstractSet
 import dataclasses
 import functools
 import inspect
+import itertools
 import math
 import os
 from pathlib import Path
@@ -64,6 +65,7 @@ from _pytest.deprecated import FIXTURE_NODEID_DEPRECATED
 from _pytest.deprecated import FIXTUREDEF_HAS_LOCATION_DEPRECATED
 from _pytest.deprecated import PARSEFACTORIES_NODEID_DEPRECATED
 from _pytest.deprecated import YIELD_FIXTURE
+from _pytest.main import _raise_on_collection_errors
 from _pytest.main import Session
 from _pytest.mark import Mark
 from _pytest.mark import ParameterSet
@@ -1754,11 +1756,9 @@ def pytest_addoption(parser: Parser) -> None:
 
 def pytest_cmdline_main(config: Config) -> int | ExitCode | None:
     if config.option.showfixtures:
-        showfixtures(config)
-        return 0
+        return showfixtures(config)
     if config.option.show_fixtures_per_test:
-        show_fixtures_per_test(config)
-        return 0
+        return show_fixtures_per_test(config)
     return None
 
 
@@ -1829,6 +1829,11 @@ def deduplicate_names(*seqs: Iterable[str]) -> tuple[str, ...]:
     """De-duplicate the sequence of names while keeping the original order."""
     # Ideally we would use a set, but it does not preserve insertion order.
     return tuple(dict.fromkeys(name for seq in seqs for name in seq))
+
+
+# Upper bound for following ``__wrapped__`` chains when looking for fixtures
+# hidden behind decorators; real decorator stacks are far shallower.
+_MAX_UNWRAP_DEPTH: Final = 100
 
 
 class FixtureManager:
@@ -2273,14 +2278,12 @@ class FixtureManager:
         not continue past :class:`FixtureFunctionDefinition` (which itself sets
         ``__wrapped__`` via :func:`functools.update_wrapper`).
 
-        Returns the definition if found, else ``None``. Loops, excessive depth,
-        and objects that raise on attribute access are treated as not found.
+        Returns the definition if found, else ``None``. Loops, chains longer
+        than ``_MAX_UNWRAP_DEPTH`` (such as ``unittest.mock.call``'s endless
+        one), and objects that raise on attribute access are treated as not
+        found.
         """
-        # Skip mock objects to avoid false positives when traversing
-        # their wrapper chains (they have a _mock_name attribute).
-        if safe_getattr(obj, "_mock_name", None) is not None:
-            return None
-
+        steps = itertools.count()
         try:
             # unwrap is typed for callables, but we also pass descriptors
             # (classmethod/staticmethod) that expose __wrapped__/__func__.
@@ -2288,7 +2291,13 @@ class FixtureManager:
             # isinstance via a broken __class__ (see pytest#4266).
             unwrapped = inspect.unwrap(
                 cast(Callable[..., Any], obj),
-                stop=lambda o: type(o) is FixtureFunctionDefinition,
+                # Cap the walk: objects such as unittest.mock.call return a
+                # fresh __wrapped__ on every access, and inspect.unwrap would
+                # otherwise follow them up to sys.getrecursionlimit() (#15281).
+                stop=lambda o: (
+                    type(o) is FixtureFunctionDefinition
+                    or next(steps) >= _MAX_UNWRAP_DEPTH
+                ),
             )
         except Exception:
             # ValueError for wrapper loops / depth; also "evil objects"
@@ -2568,7 +2577,7 @@ def _get_fixtures_per_test(test: nodes.Item) -> Iterator[FixtureDef[object]]:
         yield fixturedef
 
 
-def _show_fixtures_per_test(config: Config, session: Session) -> None:
+def _show_fixtures_per_test(config: Config, session: Session) -> int | ExitCode:
     import _pytest.config
 
     session.perform_collect()
@@ -2618,6 +2627,9 @@ def _show_fixtures_per_test(config: Config, session: Session) -> None:
     for session_item in session.items:
         write_item(session_item)
 
+    _raise_on_collection_errors(session)
+    return ExitCode.TESTS_FAILED if session.testsfailed else ExitCode.OK
+
 
 def showfixtures(config: Config) -> int | ExitCode:
     from _pytest.main import wrap_session
@@ -2625,7 +2637,7 @@ def showfixtures(config: Config) -> int | ExitCode:
     return wrap_session(config, _showfixtures_main)
 
 
-def _showfixtures_main(config: Config, session: Session) -> None:
+def _showfixtures_main(config: Config, session: Session) -> int | ExitCode:
     import _pytest.config
 
     session.perform_collect()
@@ -2678,6 +2690,9 @@ def _showfixtures_main(config: Config, session: Session) -> None:
         else:
             tw.line("    no docstring available", red=True)
         tw.line()
+
+    _raise_on_collection_errors(session)
+    return ExitCode.TESTS_FAILED if session.testsfailed else ExitCode.OK
 
 
 def write_docstring(tw: TerminalWriter, doc: str, indent: str = "    ") -> None:

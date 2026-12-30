@@ -1,0 +1,1 @@
+Fixed misaligned difference markers in assertion output when comparing strings or collections containing wide characters.
