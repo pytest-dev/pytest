@@ -55,8 +55,11 @@ def _compare_eq_any(
             yield from right._repr_compare(left)
         elif isinstance(left, Approx):
             yield from left._repr_compare(right)
-        elif type(left) is type(right) and (
-            isdatacls(left) or isattrs(left) or isnamedtuple(left)
+        elif (
+            type(left) is type(right)
+            # Dataclass and attrs classes (not instances) have no field values.
+            and not isinstance(left, type)
+            and (isdatacls(left) or isattrs(left) or isnamedtuple(left))
         ):
             # Note: unlike dataclasses/attrs, namedtuples compare only the
             # field values, not the type or field names. But this branch
