@@ -13,6 +13,7 @@ from datetime import datetime
 from datetime import timedelta
 from decimal import Decimal
 from decimal import FloatOperation
+from fractions import Fraction
 import math
 from numbers import Complex
 import pprint
@@ -85,6 +86,10 @@ def _compare_approx(
         for indexes, obtained, expected in message_list
     ]
     return explanation
+
+
+def _is_plain_int_or_float(value: object) -> TypeGuard[int | float]:
+    return type(value) in (int, float)
 
 
 T = TypeVar("T")
@@ -596,6 +601,39 @@ class ApproxScalar(Approx[ExpectedT]):
             return False
 
         # Return true if the two numbers are within the tolerance.
+        expected = self.expected
+
+        if (
+            _is_plain_int_or_float(expected)
+            and _is_plain_int_or_float(actual)
+            and type(expected) is not type(actual)
+            and (type(expected) is int or math.isfinite(expected))
+            and (type(actual) is int or math.isfinite(actual))
+        ):
+            difference = abs(Fraction(expected) - Fraction(actual))
+            tolerance = self.tolerance
+
+            if self.rel is not None or self.abs is None:
+                rel = (
+                    self.rel
+                    if self.rel is not None
+                    else self.DEFAULT_RELATIVE_TOLERANCE
+                )
+                absolute_tolerance = (
+                    self.abs
+                    if self.abs is not None
+                    else self.DEFAULT_ABSOLUTE_TOLERANCE
+                )
+
+                if _is_plain_int_or_float(rel) and (
+                    type(rel) is int or math.isfinite(rel)
+                ):
+                    relative_tolerance = Fraction(rel) * abs(Fraction(expected))
+                    tolerance = max(absolute_tolerance, relative_tolerance)
+
+            comparison: bool = difference <= tolerance
+            return comparison
+
         result: bool = abs(self.expected - actual) <= self.tolerance
         return result
 
