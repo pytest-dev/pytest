@@ -1829,6 +1829,61 @@ def test_collect_short_file_windows_multi_level_symlink(
     result.assert_outcomes(passed=1)
 
 
+def test_file_arg_matches_hard_links_only_on_windows(pytester: Pytester) -> None:
+    """A file argument should also match hard links next to it, but only on Windows."""
+    test_a = pytester.makepyfile(test_a="def test(): pass")
+    try:
+        pytester.path.joinpath("test_b.py").hardlink_to(test_a)
+    except OSError as e:  # pragma: no cover
+        pytest.skip(f"hard links not supported: {e}")
+
+    result = pytester.runpytest("test_a.py::test")
+    result.assert_outcomes(passed=2 if sys.platform == "win32" else 1)
+
+
+@pytest.mark.skipif(not sys.platform.startswith("win"), reason="Windows only")
+def test_both_ids_are_collected_when_file_deletes_itself(pytester: Pytester) -> None:
+    """Both test ids should be collected when their file deletes itself on import."""
+    pytester.makepyfile(
+        **{
+            "sub/test_a": """
+                import os
+                os.unlink(__file__)
+
+                def test_1(): pass
+                def test_2(): pass
+            """
+        }
+    )
+    result = pytester.runpytest("sub/test_a.py::test_1", "sub/test_a.py::test_2")
+    result.assert_outcomes(passed=2)
+
+
+@pytest.mark.skipif(not sys.platform.startswith("win"), reason="Windows only")
+def test_lstat_is_called_once_per_file_arg(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    """lstat() should be called only once for each file argument (#15221)."""
+    names = [f"test_{i}.py" for i in range(5)]
+    for name in names:
+        pytester.path.joinpath(name).write_text("def test(): pass", encoding="utf-8")
+    calls = []
+    lstat = Path.lstat
+
+    def counting_lstat(self: Path) -> os.stat_result:
+        calls.append(self.name)
+        return lstat(self)
+
+    with monkeypatch.context() as mp:
+        mp.setattr(Path, "lstat", counting_lstat)
+        result = pytester.runpytest_inprocess(
+            "--collect-only", *(f"{n}::test" for n in names)
+        )
+
+    assert result.ret == ExitCode.OK
+    assert sorted(c for c in calls if c in names) == names
+
+
 def test_pyargs_collection_tree(pytester: Pytester, monkeypatch: MonkeyPatch) -> None:
     """When using `--pyargs`, the collection tree of a pyargs collection
     argument should only include parents in the import path, not up to confcutdir.

@@ -1,0 +1,1 @@
+Improved collection time on Windows when many files or test ids are given on the command line.
