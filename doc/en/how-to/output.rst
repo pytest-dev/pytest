@@ -30,6 +30,12 @@ Examples for modifying traceback printing:
     pytest --tb=native  # Python standard library formatting
     pytest --tb=no      # no traceback at all
 
+The traceback style can also affect the representation available to reporting
+plugins. With ``--tb=line`` or ``--tb=no``, traceback entries may omit
+individual frame locations. Plugins that need those locations can inspect the
+exception through the ``call`` argument of
+:hook:`pytest_runtest_makereport` and control their own output separately.
+
 The :option:`--full-trace` causes very long traces to be printed on error (longer
 than :option:`--tb=long`). It also ensures that a stack trace is printed on
 **KeyboardInterrupt** (Ctrl+C).
