@@ -1387,20 +1387,25 @@ class TerminalReporter:
 
         def show_skipped_folded(lines: list[str]) -> None:
             skipped: list[CollectReport] = self.stats.get("skipped", [])
-            fskips = _folded_skips(self.startpath, skipped) if skipped else []
-            if not fskips:
+            if not skipped:
                 return
-            verbose_word, verbose_markup = skipped[0]._get_verbose_word_with_markup(
-                self.config, {_color_for_type["warnings"]: True}
-            )
-            markup_word = self._tw.markup(verbose_word, **verbose_markup)
+            grouped: dict[str, list[CollectReport]] = {}
+            for rep in skipped:
+                verbose_word, verbose_markup = rep._get_verbose_word_with_markup(
+                    self.config, {_color_for_type["warnings"]: True}
+                )
+                markup_word = self._tw.markup(verbose_word, **verbose_markup)
+                grouped.setdefault(markup_word, []).append(rep)
             prefix = "Skipped: "
-            for num, fspath, lineno, reason in fskips:
-                reason = reason.removeprefix(prefix)
-                if lineno is not None:
-                    lines.append(f"{markup_word} [{num}] {fspath}:{lineno}: {reason}")
-                else:
-                    lines.append(f"{markup_word} [{num}] {fspath}: {reason}")
+            for markup_word, group in grouped.items():
+                for num, fspath, lineno, reason in _folded_skips(self.startpath, group):
+                    reason = reason.removeprefix(prefix)
+                    if lineno is not None:
+                        lines.append(
+                            f"{markup_word} [{num}] {fspath}:{lineno}: {reason}"
+                        )
+                    else:
+                        lines.append(f"{markup_word} [{num}] {fspath}: {reason}")
 
         def show_skipped_unfolded(lines: list[str]) -> None:
             skipped: list[CollectReport] = self.stats.get("skipped", [])
