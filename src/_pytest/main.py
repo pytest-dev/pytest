@@ -1012,11 +1012,18 @@ class Session(nodes.Collector):
 
                 # Prune this level.
                 any_matched_in_collector = False
+                # Comparing files is slow with many arguments (#15221), so only do it
+                # if no path is equal.
+                needs_samefile_check = (
+                    sys.platform == "win32"
+                    and isinstance(matchparts[0], Path)
+                    and not any(node.path == matchparts[0] for node in subnodes)
+                )
                 for node in reversed(subnodes):
                     # Path part e.g. `/a/b/` in `/a/b/test_file.py::TestIt::test_it`.
                     if isinstance(matchparts[0], Path):
                         is_match = node.path == matchparts[0]
-                        if sys.platform == "win32" and not is_match:
+                        if needs_samefile_check and not is_match:
                             # In case the file paths do not match, fallback to samefile() to
                             # account for short-paths on Windows (#11895). But use a version
                             # which doesn't resolve symlinks, otherwise we might match the
