@@ -1,0 +1,1 @@
+With :option:`--lf` and the default ``--lfnf=all``, pytest now runs the selected tests when a :option:`-k` or :option:`-m` expression excludes all previously failed tests.
