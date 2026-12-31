@@ -439,9 +439,7 @@ def _in_venv(path: Path) -> bool:
 
 def _in_pyargs_package(path: Path, config: Config) -> bool:
     session = config.pluginmanager.get_plugin("session")
-    if not isinstance(session, Session):
-        return False
-    return any(
+    return isinstance(session, Session) and any(
         arg.module_name is not None and path.is_relative_to(arg.path)
         for arg in session._initial_parts
     )
@@ -468,8 +466,7 @@ def pytest_ignore_collect(collection_path: Path, config: Config) -> bool | None:
                 continue
             ignore_path = Path(ignore)
             if (
-                not ignore_path.is_absolute()
-                and ignore_path.parts
+                ignore_path.parts
                 and Path(*collection_path.parts[-len(ignore_path.parts) :])
                 == ignore_path
             ):

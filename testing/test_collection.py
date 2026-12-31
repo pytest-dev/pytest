@@ -1937,7 +1937,7 @@ def test_pyargs_ignore_relative_path_local_directory(
             "site-packages/mypkg/legacy/test_ignored.py": (
                 "def test_ignored(): raise AssertionError"
             ),
-            "localtests/legacy/test_local.py": "def test_local(): pass",
+            "localtests/legacy/test_local_dir.py": "def test_local(): pass",
         }
     )
 
@@ -1957,7 +1957,7 @@ def test_pyargs_ignore_dot_slash_relative_to_invocation_dir(
             "site-packages/mypkg/localtests/legacy/test_pkg.py": (
                 "def test_pkg(): pass"
             ),
-            "localtests/legacy/test_local.py": (
+            "localtests/legacy/test_local_dir.py": (
                 "def test_local(): raise AssertionError"
             ),
         }
