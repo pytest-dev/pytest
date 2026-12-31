@@ -2023,14 +2023,14 @@ class FixtureManager:
 
     def _getautousenames(self, node: nodes.Node) -> Iterator[str]:
         """Return the names of autouse fixtures visible to node."""
-        usefixtures_ini = set(self.config.getini("usefixtures"))
+        config_usefixtures = set(self.config.getini("usefixtures"))
         for parentnode in node.listchain():
             basenames = self._node_autousenames.get(parentnode)
             if basenames:
                 for name in basenames:
-                    if name in usefixtures_ini or self._is_autouse(name, node):
+                    if name in config_usefixtures or self._is_autouse(name, node):
                         yield name
-            # Legacy fallback: string-based nodeid autouse names.
+            # Legacy fallback: check string-based nodeid autouse names.
             nodeid_basenames = self._nodeid_autousenames.get(parentnode.nodeid)
             if nodeid_basenames:
                 for name in nodeid_basenames:
@@ -2038,12 +2038,19 @@ class FixtureManager:
                         yield name
 
     def _is_autouse(self, name: str, node: nodes.Node) -> bool:
-        """Whether the fixture resolved for name is itself autouse.
-
-        A non-autouse override cancels the autouse fixture it shadows (#3225).
+        """Return whether autouse for ``name`` survives overrides; an override
+        that requests the overridden fixture keeps it, and any other
+        non-autouse override cancels it (#3225).
         """
         fixturedefs = self.getfixturedefs(name, node)
-        return not fixturedefs or fixturedefs[-1]._autouse
+        if not fixturedefs:
+            return True
+        for fixturedef in reversed(fixturedefs):
+            if fixturedef._autouse:
+                return True
+            if name not in fixturedef.argnames:
+                return False
+        return False
 
     def _getusefixturesnames(self, node: nodes.Item) -> Iterator[str]:
         """Return the names of usefixtures fixtures visible to node."""

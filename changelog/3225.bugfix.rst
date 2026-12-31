@@ -1,1 +1,1 @@
-A non-autouse fixture overriding an autouse one no longer runs automatically, without changing explicit fixture requests.
+A non-autouse fixture overriding an autouse one no longer runs automatically. An override that requests the fixture it overrides stays autouse; add ``autouse=True`` to keep any other override running automatically.
