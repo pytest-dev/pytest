@@ -1995,6 +1995,37 @@ raise ValueError()
         assert output.count("The above exception was the direct cause") == 2
         assert output.count("During handling of the above exception") == 1
 
+    def test_exc_chain_repr_group_without_traceback(self) -> None:
+        # A ProcessPoolExecutor can return a group with a remote traceback
+        # as its cause but no local traceback of its own.
+        group = ExceptionGroup("batch", [ValueError("invalid row")])
+        group.__cause__ = RuntimeError("remote traceback")
+        with pytest.raises(RuntimeError) as excinfo:
+            raise RuntimeError("job failed") from group
+
+        output = self._render_output(excinfo)
+        assert output.count("RuntimeError: remote traceback") == 1
+        assert output.count("ExceptionGroup: batch") == 1
+        assert output.count("ValueError: invalid row") == 1
+        assert output.count("RuntimeError: job failed") == 1
+        assert output.count("The above exception was the direct cause") == 2
+
+    def test_exc_chain_repr_group_without_traceback_filters_children(self) -> None:
+        def hidden_helper() -> None:
+            __tracebackhide__ = True
+            raise ValueError("invalid row") from OSError("read failed")
+
+        with pytest.raises(ValueError) as child:
+            hidden_helper()
+        with pytest.raises(RuntimeError) as excinfo:
+            raise RuntimeError("job failed") from ExceptionGroup("batch", [child.value])
+
+        output = str(excinfo.getrepr(style="short"))
+        assert "in hidden_helper" not in output
+        assert output.count("OSError: read failed") == 1
+        assert output.count("ValueError: invalid row") == 1
+        assert "All traceback entries are hidden" not in output
+
     def test_exc_chain_repr_mixed_traceback(self) -> None:
         """
         An exception without a traceback whose chain member has a traceback

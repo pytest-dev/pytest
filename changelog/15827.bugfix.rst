@@ -1,0 +1,2 @@
+When an ``ExceptionGroup`` has no traceback of its own, pytest now shows its chained causes and respects ``__tracebackhide__`` in its sub-exceptions.
+This restores the worker traceback when an exception is raised from a group returned by a process pool's ``Future.exception()``.

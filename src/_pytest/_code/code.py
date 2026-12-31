@@ -1295,6 +1295,14 @@ class ExceptionInfoFormatter:
                 else:
                     reprtraceback = self.repr_traceback(excinfo_)
                 reprcrash = excinfo_._getreprcrash()
+            elif isinstance(e, BaseExceptionGroup):
+                # A group used directly as a cause may have no traceback of its
+                # own. We stop walking the chain at groups, so render the full
+                # chain here and filter the tracebacks of its children.
+                tb_exc = TracebackException.from_exception(e)
+                _filter_tracebackexception(tb_exc, e, self.tbfilter)
+                reprtraceback = ReprTracebackNative(list(tb_exc.format()))
+                reprcrash = None
             else:
                 # Fallback to native repr if the exception doesn't have a traceback:
                 # ExceptionInfo objects require a full traceback to work.
