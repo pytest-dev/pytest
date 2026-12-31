@@ -190,6 +190,15 @@ class Approx(abc.ABC, Generic[ExpectedT]):
             return ApproxTimedelta(x, rel=self.rel, abs=self.abs, nan_ok=self.nan_ok)
         return ApproxScalar(x, rel=self.rel, abs=self.abs, nan_ok=self.nan_ok)
 
+    def _uses_absolute_only_tolerance(self) -> bool:
+        # Keep native subtraction if a relative tolerance can apply, since
+        # multiplying the expected value by rel may round.
+        return (
+            (self.abs is not None or self.rel is not None)
+            and (self.rel is None or (type(self.rel) in (int, float) and self.rel == 0))
+            and (self.abs is None or type(self.abs) in (int, float))
+        )
+
     def _comparison_operands(self, actual: Any) -> tuple[Any, Any, bool]:
         """Select operands and indicate whether a mixed pair was normalized."""
         expected: Any = self.expected
@@ -200,13 +209,7 @@ class Approx(abc.ABC, Generic[ExpectedT]):
         else:
             return expected, actual, False
 
-        # Keep native subtraction if a relative tolerance can apply, since
-        # multiplying the expected value by rel may round.
-        if not (
-            (self.abs is not None or self.rel is not None)
-            and (self.rel is None or (type(self.rel) in (int, float) and self.rel == 0))
-            and (self.abs is None or type(self.abs) in (int, float))
-        ):
+        if not self._uses_absolute_only_tolerance():
             return expected, actual, False
 
         # Opposite-signed operands of size 2**52 can produce a difference
@@ -251,23 +254,7 @@ class ApproxNumpy(Approx[ndarray]):
     def _repr_compare(self, other_side: ndarray | list[Any]) -> list[str]:
         import itertools
 
-        def get_value_from_nested_list(
-            nested_list: list[Any], nd_index: tuple[Any, ...]
-        ) -> Any:
-            """
-            Helper function to get the value out of a nested list, given an n-dimensional index.
-            This mimics numpy's indexing, but for raw nested python lists.
-            """
-            value: Any = nested_list
-            for i in nd_index:
-                value = value[i]
-            return value
-
         np_array_shape = self.expected.shape
-        approx_side_as_seq = _recursive_sequence_map(
-            lambda value: self._approx_scalar(_unbox_numpy_scalar(value)),
-            self.expected.tolist(),
-        )
 
         # convert other_side to numpy array to ensure shape attribute is available
         other_side_as_array = _as_numpy_array(other_side)
@@ -284,11 +271,12 @@ class ApproxNumpy(Approx[ndarray]):
         max_rel_diff: Any = None
         rel_diff_is_infinite = False
         different_ids = []
+        message_data = []
         for index in itertools.product(*(range(i) for i in np_array_shape)):
-            approx_value = get_value_from_nested_list(approx_side_as_seq, index)
-            other_value = _unbox_numpy_scalar(
-                get_value_from_nested_list(other_side_as_array, index)
+            approx_value = self._approx_scalar(
+                _unbox_numpy_scalar(self.expected[index])
             )
+            other_value = _unbox_numpy_scalar(other_side_as_array[index])
             if approx_value != other_value:
                 expected, actual, mixed = approx_value._comparison_operands(other_value)
                 abs_diff = abs(expected - actual)
@@ -299,19 +287,14 @@ class ApproxNumpy(Approx[ndarray]):
                     rel_diff = _divide_diff(abs_diff, abs(actual), mixed=mixed)
                     max_rel_diff = _max_diff(max_rel_diff, rel_diff, mixed=mixed)
                 different_ids.append(index)
+                message_data.append(
+                    (str(index), str(other_side_as_array[index]), str(approx_value))
+                )
 
         max_abs_diff, max_rel_diff = _vetted_diffs(
             max_abs_diff, max_rel_diff, rel_diff_is_infinite
         )
 
-        message_data = [
-            (
-                str(index),
-                str(get_value_from_nested_list(other_side_as_array, index)),
-                str(get_value_from_nested_list(approx_side_as_seq, index)),
-            )
-            for index in different_ids
-        ]
         return _compare_approx(
             self.expected,
             message_data,
@@ -626,9 +609,33 @@ class ApproxScalar(Approx[ExpectedT]):
         within the pre-specified tolerance."""
         asarray = _as_numpy_array(actual)
         if asarray is not None:
+            np = sys.modules["numpy"]
+            dtype = asarray.dtype
+            expected_type = type(self.expected)
+            could_need_normalization = (
+                expected_type is float and dtype.kind in ("i", "u", "O")
+            ) or (
+                expected_type is int
+                and dtype.kind in ("f", "O")
+                and dtype.type is not np.longdouble
+            )
             # Call ``__eq__()`` manually to prevent infinite-recursion with
             # numpy<1.13.  See #3748.
-            return all(self.__eq__(a) for a in asarray.flat)
+            if not (could_need_normalization and self._uses_absolute_only_tolerance()):
+                return all(self.__eq__(a) for a in asarray.flat)
+
+            for value in asarray.flat:
+                if (
+                    isinstance(value, (np.integer, np.floating))
+                    and value.dtype.kind != "m"
+                ):
+                    unboxed = _unbox_numpy_scalar(value)
+                    # NumPy promotion can round before the exact equality check.
+                    if self._comparison_operands(unboxed)[2]:
+                        value = unboxed
+                if not self.__eq__(value):
+                    return False
+            return True
 
         # Short-circuit exact equality; mixed bool/number is unequal
         if _is_bool(self.expected):
@@ -703,6 +710,9 @@ class ApproxScalar(Approx[ExpectedT]):
         # because we don't want to raise errors about the relative tolerance if
         # we aren't even going to use it.
         rel = self.rel if self.rel is not None else self.DEFAULT_RELATIVE_TOLERANCE
+        if type(self.expected) is int and type(rel) is float and rel == 0:
+            # Avoid converting a huge integer to float. Keep the float on ties.
+            return max(rel, absolute_tolerance)
         # Only reached for numeric expected values: __eq__ returns early
         # for anything else, so no relative tolerance is computed for it.
         # The typing here is not exact...
