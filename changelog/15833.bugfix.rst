@@ -1,0 +1,6 @@
+Fixed rounding errors in :func:`pytest.approx` absolute-only comparisons between
+large integers and floats, including with an explicit ``rel=0``. Sequence,
+mapping, and NumPy array failure messages now use the same arithmetic as the comparison
+and display internally computed fractions as decimals.
+This also handles ``rel=0.0`` with very large integer references, comparisons of
+NumPy arrays against scalars, and diagnostics for zero-dimensional object arrays.

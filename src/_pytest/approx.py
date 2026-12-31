@@ -11,8 +11,11 @@ from collections.abc import Sequence
 from collections.abc import Sized
 from datetime import datetime
 from datetime import timedelta
+from decimal import Context
 from decimal import Decimal
 from decimal import FloatOperation
+from decimal import localcontext
+from fractions import Fraction
 import math
 from numbers import Complex
 import pprint
@@ -33,7 +36,38 @@ else:
     ndarray = object
 
 
-def _max_diff(current: Any, candidate: Any) -> Any:
+class _MixedFloatDifference(Fraction):
+    """A difference computed using exact arithmetic for a built-in float."""
+
+
+def _format_diff(diff: Any) -> str:
+    if type(diff) is not _MixedFloatDifference:
+        return format(diff)
+
+    numerator = Decimal(diff.numerator)
+    denominator = diff.denominator
+    precision = 17
+    if denominator & (denominator - 1) == 0:
+        # A binary fraction terminates in decimal. Allow enough digits for
+        # the numerator multiplied by 5 for every factor of 2 in the denominator.
+        precision = numerator.adjusted() + denominator.bit_length() + 1
+    with localcontext(Context(prec=precision)):
+        decimal_diff = numerator / Decimal(denominator)
+    return str(decimal_diff) if diff == decimal_diff else f"{decimal_diff} (rounded)"
+
+
+def _divide_diff(numerator: Any, denominator: Any, *, mixed: bool) -> Any:
+    try:
+        return numerator / denominator
+    except OverflowError:
+        if not mixed:
+            raise
+        # Normalizing mixed operands can lead to integer division whose
+        # exact result is too large for the float that division would return.
+        return Fraction(numerator, denominator)
+
+
+def _max_diff(current: Any, candidate: Any, *, mixed: bool = False) -> Any:
     """Track a running maximum without seeding it with a value of another type.
 
     Seeding with ``-math.inf`` compares a float against whatever is being
@@ -42,6 +76,8 @@ def _max_diff(current: Any, candidate: Any) -> Any:
     used to swallow the signal (``decimal.FloatOperation`` is a ``TypeError``
     subclass) and report ``-inf`` as the difference.
     """
+    if mixed and type(candidate) is Fraction:
+        candidate = _MixedFloatDifference(candidate)
     return candidate if current is None else max(current, candidate)
 
 
@@ -78,8 +114,8 @@ def _compare_approx(
         max_sizes[2] = max(max_sizes[2], len(expected))
     explanation = [
         f"comparison failed. Mismatched elements: {len(different_ids)} / {number_of_elements}:",
-        f"Max absolute difference: {max_abs_diff}",
-        f"Max relative difference: {max_rel_diff}",
+        f"Max absolute difference: {_format_diff(max_abs_diff)}",
+        f"Max relative difference: {_format_diff(max_rel_diff)}",
     ] + [
         f"{indexes:<{max_sizes[0]}} | {obtained:<{max_sizes[1]}} | {expected:<{max_sizes[2]}}"
         for indexes, obtained, expected in message_list
@@ -154,6 +190,39 @@ class Approx(abc.ABC, Generic[ExpectedT]):
             return ApproxTimedelta(x, rel=self.rel, abs=self.abs, nan_ok=self.nan_ok)
         return ApproxScalar(x, rel=self.rel, abs=self.abs, nan_ok=self.nan_ok)
 
+    def _uses_absolute_only_tolerance(self) -> bool:
+        # Keep native subtraction if a relative tolerance can apply, since
+        # multiplying the expected value by rel may round.
+        return (
+            (self.abs is not None or self.rel is not None)
+            and (self.rel is None or (type(self.rel) in (int, float) and self.rel == 0))
+            and (self.abs is None or type(self.abs) in (int, float))
+        )
+
+    def _comparison_operands(self, actual: Any) -> tuple[Any, Any, bool]:
+        """Select operands and indicate whether a mixed pair was normalized."""
+        expected: Any = self.expected
+        if type(expected) is int and type(actual) is float:
+            integer, floating = expected, actual
+        elif type(expected) is float and type(actual) is int:
+            integer, floating = actual, expected
+        else:
+            return expected, actual, False
+
+        if not self._uses_absolute_only_tolerance():
+            return expected, actual, False
+
+        # Opposite-signed operands of size 2**52 can produce a difference
+        # past 2**53. Smaller operands keep native float rounding.
+        if (abs(integer) >= 2**52 or abs(floating) >= 2**52) and math.isfinite(
+            floating
+        ):
+            exact_float = int(floating) if floating.is_integer() else Fraction(floating)
+            if type(expected) is int:
+                return expected, exact_float, True
+            return exact_float, actual, True
+        return expected, actual, False
+
     def _yield_comparisons(self, actual: object):
         """Yield all the pairs of numbers to be compared.
 
@@ -185,22 +254,7 @@ class ApproxNumpy(Approx[ndarray]):
     def _repr_compare(self, other_side: ndarray | list[Any]) -> list[str]:
         import itertools
 
-        def get_value_from_nested_list(
-            nested_list: list[Any], nd_index: tuple[Any, ...]
-        ) -> Any:
-            """
-            Helper function to get the value out of a nested list, given an n-dimensional index.
-            This mimics numpy's indexing, but for raw nested python lists.
-            """
-            value: Any = nested_list
-            for i in nd_index:
-                value = value[i]
-            return value
-
         np_array_shape = self.expected.shape
-        approx_side_as_seq = _recursive_sequence_map(
-            self._approx_scalar, self.expected.tolist()
-        )
 
         # convert other_side to numpy array to ensure shape attribute is available
         other_side_as_array = _as_numpy_array(other_side)
@@ -217,30 +271,30 @@ class ApproxNumpy(Approx[ndarray]):
         max_rel_diff: Any = None
         rel_diff_is_infinite = False
         different_ids = []
+        message_data = []
         for index in itertools.product(*(range(i) for i in np_array_shape)):
-            approx_value = get_value_from_nested_list(approx_side_as_seq, index)
-            other_value = get_value_from_nested_list(other_side_as_array, index)
+            approx_value = self._approx_scalar(
+                _unbox_numpy_scalar(self.expected[index])
+            )
+            other_value = _unbox_numpy_scalar(other_side_as_array[index])
             if approx_value != other_value:
-                abs_diff = abs(approx_value.expected - other_value)
-                max_abs_diff = _max_diff(max_abs_diff, abs_diff)
-                if other_value == 0:
+                expected, actual, mixed = approx_value._comparison_operands(other_value)
+                abs_diff = abs(expected - actual)
+                max_abs_diff = _max_diff(max_abs_diff, abs_diff, mixed=mixed)
+                if actual == 0:
                     rel_diff_is_infinite = True
                 else:
-                    max_rel_diff = _max_diff(max_rel_diff, abs_diff / abs(other_value))
+                    rel_diff = _divide_diff(abs_diff, abs(actual), mixed=mixed)
+                    max_rel_diff = _max_diff(max_rel_diff, rel_diff, mixed=mixed)
                 different_ids.append(index)
+                message_data.append(
+                    (str(index), str(other_side_as_array[index]), str(approx_value))
+                )
 
         max_abs_diff, max_rel_diff = _vetted_diffs(
             max_abs_diff, max_rel_diff, rel_diff_is_infinite
         )
 
-        message_data = [
-            (
-                str(index),
-                str(get_value_from_nested_list(other_side_as_array, index)),
-                str(get_value_from_nested_list(approx_side_as_seq, index)),
-            )
-            for index in different_ids
-        ]
         return _compare_approx(
             self.expected,
             message_data,
@@ -335,21 +389,17 @@ class ApproxMapping(Approx[Mapping[Any, Any]]):
             if approx_value != other_value:
                 if approx_value.expected is not None and other_value is not None:
                     try:
-                        max_abs_diff = _max_diff(
-                            max_abs_diff,
-                            # TODO: The type error here seems correct.
-                            abs(approx_value.expected - other_value),  # type: ignore[operator]
+                        expected, actual, mixed = approx_value._comparison_operands(
+                            other_value
                         )
-                        if approx_value.expected == 0:
+                        diff = expected - actual
+                        max_abs_diff = _max_diff(max_abs_diff, abs(diff), mixed=mixed)
+                        if expected == 0:
                             rel_diff_is_infinite = True
                         else:
+                            rel_diff = abs(_divide_diff(diff, expected, mixed=mixed))
                             max_rel_diff = _max_diff(
-                                max_rel_diff,
-                                abs(
-                                    # TODO: The type error here seems correct.
-                                    (approx_value.expected - other_value)  # type: ignore[operator]
-                                    / approx_value.expected
-                                ),
+                                max_rel_diff, rel_diff, mixed=mixed
                             )
                     except ZeroDivisionError:
                         pass
@@ -432,8 +482,11 @@ class ApproxSequenceLike(Approx[Sequence[Any]]):
         ):
             if approx_value != other_value:
                 try:
-                    abs_diff = abs(approx_value.expected - other_value)
-                    max_abs_diff = _max_diff(max_abs_diff, abs_diff)
+                    expected, actual, mixed = approx_value._comparison_operands(
+                        other_value
+                    )
+                    abs_diff = abs(expected - actual)
+                    max_abs_diff = _max_diff(max_abs_diff, abs_diff, mixed=mixed)
                 # decimal.FloatOperation subclasses TypeError, so it would be
                 # caught below and reported as a missing difference.
                 except FloatOperation:
@@ -442,12 +495,11 @@ class ApproxSequenceLike(Approx[Sequence[Any]]):
                 except TypeError:
                     pass
                 else:
-                    if other_value == 0:
+                    if actual == 0:
                         rel_diff_is_infinite = True
                     else:
-                        max_rel_diff = _max_diff(
-                            max_rel_diff, abs_diff / abs(other_value)
-                        )
+                        rel_diff = _divide_diff(abs_diff, abs(actual), mixed=mixed)
+                        max_rel_diff = _max_diff(max_rel_diff, rel_diff, mixed=mixed)
                 different_ids.append(i)
 
         max_abs_diff, max_rel_diff = _vetted_diffs(
@@ -557,9 +609,33 @@ class ApproxScalar(Approx[ExpectedT]):
         within the pre-specified tolerance."""
         asarray = _as_numpy_array(actual)
         if asarray is not None:
+            np = sys.modules["numpy"]
+            dtype = asarray.dtype
+            expected_type = type(self.expected)
+            could_need_normalization = (
+                expected_type is float and dtype.kind in ("i", "u", "O")
+            ) or (
+                expected_type is int
+                and dtype.kind in ("f", "O")
+                and dtype.type is not np.longdouble
+            )
             # Call ``__eq__()`` manually to prevent infinite-recursion with
             # numpy<1.13.  See #3748.
-            return all(self.__eq__(a) for a in asarray.flat)
+            if not (could_need_normalization and self._uses_absolute_only_tolerance()):
+                return all(self.__eq__(a) for a in asarray.flat)
+
+            for value in asarray.flat:
+                if (
+                    isinstance(value, (np.integer, np.floating))
+                    and value.dtype.kind != "m"
+                ):
+                    unboxed = _unbox_numpy_scalar(value)
+                    # NumPy promotion can round before the exact equality check.
+                    if self._comparison_operands(unboxed)[2]:
+                        value = unboxed
+                if not self.__eq__(value):
+                    return False
+            return True
 
         # Short-circuit exact equality; mixed bool/number is unequal
         if _is_bool(self.expected):
@@ -596,7 +672,8 @@ class ApproxScalar(Approx[ExpectedT]):
             return False
 
         # Return true if the two numbers are within the tolerance.
-        result: bool = abs(self.expected - actual) <= self.tolerance
+        expected, actual, _ = self._comparison_operands(actual)
+        result: bool = abs(expected - actual) <= self.tolerance
         return result
 
     __hash__ = None
@@ -633,6 +710,9 @@ class ApproxScalar(Approx[ExpectedT]):
         # because we don't want to raise errors about the relative tolerance if
         # we aren't even going to use it.
         rel = self.rel if self.rel is not None else self.DEFAULT_RELATIVE_TOLERANCE
+        if type(self.expected) is int and type(rel) is float and rel == 0:
+            # Avoid converting a huge integer to float. Keep the float on ties.
+            return max(rel, absolute_tolerance)
         # Only reached for numeric expected values: __eq__ returns early
         # for anything else, so no relative tolerance is computed for it.
         # The typing here is not exact...

@@ -484,6 +484,194 @@ class TestApprox:
         expected = sign * 10**400
         assert ((expected + difference) == approx(expected, abs=2)) is matches
 
+    @pytest.mark.parametrize(
+        "offset, limit, matches", [(1, 0, False), (3, 2, False), (3, 3, True)]
+    )
+    @pytest.mark.parametrize("reference", [2**53, float(2**53)])
+    @pytest.mark.parametrize("reverse", [False, True])
+    def test_mixed_absolute_tolerance(
+        self,
+        reference: float,
+        offset: int,
+        limit: int,
+        matches: bool,
+        reverse: bool,
+    ) -> None:
+        actual: int | float = 2**53 + offset
+        if reverse:
+            reference, actual = actual, reference
+        approximation = approx(reference, abs=limit)
+        assert (actual == approximation) is matches
+        assert (approximation == actual) is matches
+
+    @pytest.mark.parametrize(
+        "reference, offset, tolerance, matches",
+        [
+            (2**53, 1, 0, False),
+            (2**53, 3, 3, True),
+            (2**60, 128, 0, False),
+            (2**60, 129, 128, False),
+            (2**60, 129, 129, True),
+        ],
+    )
+    @pytest.mark.parametrize("sign", [1, -1])
+    @pytest.mark.parametrize("reverse", [False, True])
+    def test_mixed_zero_relative_tolerance(
+        self, reference, offset, tolerance, matches, sign, reverse
+    ):
+        expected: float = float(sign * reference)
+        actual: float = sign * (reference + offset)
+        if reverse:
+            expected, actual = actual, expected
+        assert (actual == approx(expected, rel=0, abs=tolerance)) is matches
+
+    @pytest.mark.parametrize("reverse", [False, True])
+    def test_mixed_fractional_absolute_tolerance(self, reverse):
+        expected: float = 0.5
+        actual: float = 2**53 + 1
+        if reverse:
+            expected, actual = actual, expected
+        assert actual != approx(expected, abs=2**53)
+        assert actual == approx(expected, abs=2**53 + 1)
+
+    def test_mixed_absolute_tolerance_crosses_precision_boundary(self):
+        actual, expected = -(2**52 + 1), float(2**52)
+        assert actual != approx(expected, abs=2**53)
+        assert actual == approx(expected, abs=2**53 + 1)
+
+    def test_mixed_absolute_tolerance_rounding_scope(self):
+        assert 2**53 + 1 != approx(-0.5, abs=2**53 + 1)
+        assert 1 == approx(-3.6, abs=4.6)
+        assert -1 != approx(float(2**53), abs=2**53)
+
+    def test_mixed_nonzero_relative_tolerance(self):
+        assert 0.0 == approx(2**53 + 1, rel=1.0, abs=0)
+
+    def test_zero_relative_tolerance_preserves_float_zero(self):
+        # NumPy timedelta comparisons distinguish integer and floating-point zero.
+        approx_obj = approx(1, abs=0, rel=0.0)
+        assert isinstance(approx_obj, ApproxScalar)
+        assert type(approx_obj.tolerance) is float
+
+    @pytest.mark.parametrize("rel", [0, 0.0, -0.0])
+    @pytest.mark.parametrize("sign", [1, -1])
+    def test_zero_relative_tolerance_huge_integer(self, rel, sign):
+        expected = sign * 10**400
+        assert 0.5 != approx(expected, abs=0, rel=rel)
+        for invalid, reason in [(-1, "negative"), (nan, "NaN")]:
+            with pytest.raises(
+                ValueError, match=f"absolute tolerance can't be {reason}"
+            ):
+                0.5 == approx(expected, abs=invalid, rel=rel)
+
+    @pytest.mark.parametrize("nonfinite", [nan, inf, -inf])
+    def test_mixed_nonfinite_absolute_tolerance(self, nonfinite):
+        assert 2**53 + 1 != approx(nonfinite, abs=0, nan_ok=True)
+        assert nonfinite != approx(2**53 + 1, abs=0, nan_ok=True)
+
+    @pytest.mark.parametrize(
+        "expected, actual",
+        [
+            pytest.param([float(2**53), 0], [2**53 + 3, 1], id="sequence"),
+            pytest.param(
+                {"a": 2**53 + 3, "b": 0}, {"a": float(2**53), "b": 1}, id="mapping"
+            ),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "rel, tolerance, difference",
+        [
+            pytest.param(0, 2, 3, id="absolute"),
+            pytest.param(1e-18, 2, 4.0, id="relative"),
+        ],
+    )
+    def test_mixed_tolerance_failure(
+        self, expected, actual, rel, tolerance, difference
+    ):
+        with pytest.raises(AssertionError) as exc_info:
+            assert actual == approx(expected, abs=tolerance, rel=rel)
+        assert "Mismatched elements: 1 / 2" in str(exc_info.value)
+        lines = str(exc_info.value).splitlines()
+        assert f"  Max absolute difference: {difference}" in lines
+        assert f"  Max relative difference: {difference / (2**53 + 3)}" in lines
+
+    @pytest.mark.parametrize("container", ["sequence", "mapping", "numpy"])
+    @pytest.mark.parametrize(
+        "obtained, reference, tolerance, absolute, relative, mapping_relative",
+        [
+            pytest.param(
+                1767052800123456789,
+                1767052800.1234567,
+                1,
+                "1767052798356403988.8765432834625244140625",
+                "0.99999999900000000 (rounded)",
+                "999999999.00000004 (rounded)",
+                id="timestamp",
+            ),
+            pytest.param(
+                2**53 + 1,
+                0.5,
+                2**53,
+                "9007199254740992.5",
+                "0.99999999999999994 (rounded)",
+                "18014398509481985",
+                id="boundary",
+            ),
+            pytest.param(
+                Fraction(2, 3), Fraction(1, 3), 0, "1/3", "1/2", "1", id="fraction"
+            ),
+            pytest.param(
+                10**400,
+                0.5,
+                0,
+                "9" * 400 + ".5",
+                "1.0000000000000000 (rounded)",
+                "1" + "9" * 400,
+                id="huge-fractional-gap",
+            ),
+            pytest.param(
+                10**400,
+                1.0,
+                0,
+                "9" * 400,
+                "1.0",
+                "9" * 400,
+                id="huge-integer-gap",
+            ),
+        ],
+    )
+    def test_mixed_fractional_tolerance_diagnostic_format(
+        self,
+        container,
+        obtained,
+        reference,
+        tolerance,
+        absolute,
+        relative,
+        mapping_relative,
+        pytestconfig,
+    ):
+        actual: object
+        expected: object
+        if container == "mapping":
+            actual, expected = {"ts": obtained}, {"ts": reference}
+            relative = mapping_relative
+        elif container == "numpy":
+            np = pytest.importorskip("numpy")
+            actual = np.array([obtained], dtype=object)
+            expected = np.array([reference], dtype=object)
+        else:
+            actual, expected = [obtained], [reference]
+
+        with (
+            temporary_verbosity(pytestconfig, verbosity=2),
+            pytest.raises(AssertionError) as exc_info,
+        ):
+            assert actual == approx(expected, abs=tolerance)
+        lines = str(exc_info.value).splitlines()
+        assert f"  Max absolute difference: {absolute}" in lines
+        assert f"  Max relative difference: {relative}" in lines
+
     def test_large_integer_assertion_failure(self, pytester: Pytester) -> None:
         pytester.makepyfile(
             """
@@ -857,6 +1045,72 @@ class TestApprox:
         assert list(actual) != approx(expected, rel=5e-8, abs=0)
         assert actual == approx(list(expected), rel=5e-7, abs=0)
         assert actual != approx(list(expected), rel=5e-8, abs=0)
+
+    @pytest.mark.parametrize(
+        "offset, tolerance, rel, difference",
+        [
+            pytest.param(1, 0, None, 1, id="unit-gap"),
+            pytest.param(3, 2, None, 3, id="absolute"),
+            pytest.param(3, 2, 1e-18, 4.0, id="relative"),
+        ],
+    )
+    @pytest.mark.parametrize("reverse", [False, True])
+    @pytest.mark.parametrize(
+        "dtype, boxed",
+        [
+            pytest.param(None, False, id="native"),
+            pytest.param(object, False, id="python-objects"),
+            pytest.param(object, True, id="numpy-objects"),
+        ],
+    )
+    def test_numpy_mixed_tolerance_failure(
+        self, offset, tolerance, rel, difference, reverse, dtype, boxed
+    ):
+        np = pytest.importorskip("numpy")
+        integer = 2**53 + offset
+        floating = float(2**53)
+        integers = np.array([np.int64(integer) if boxed else integer], dtype=dtype)
+        floats = np.array([np.float64(floating) if boxed else floating], dtype=dtype)
+        actual, expected = (floats, integers) if reverse else (integers, floats)
+        obtained = floating if reverse else integer
+
+        with pytest.raises(AssertionError) as exc_info:
+            assert actual == approx(expected, abs=tolerance, rel=rel)
+        lines = str(exc_info.value).splitlines()
+        assert "  comparison failed. Mismatched elements: 1 / 1:" in lines
+        assert f"  Max absolute difference: {difference}" in lines
+        assert f"  Max relative difference: {difference / abs(obtained)}" in lines
+
+    def test_numpy_mixed_nonzero_relative_tolerance(self):
+        np = pytest.importorskip("numpy")
+        assert np.array([0.0]) == approx(np.array([2**53 + 1]), rel=1.0, abs=0)
+
+    @pytest.mark.parametrize(
+        "offset, tolerance, matches", [(1, 0, False), (3, 3, True)]
+    )
+    @pytest.mark.parametrize("reverse", [False, True])
+    def test_numpy_array_against_mixed_scalar(
+        self, offset, tolerance, matches, reverse
+    ):
+        np = pytest.importorskip("numpy")
+        integer, floating = 2**53 + offset, float(2**53)
+        if reverse:
+            actual, expected = np.array([floating], dtype=np.float64), integer
+        else:
+            actual, expected = np.array([integer], dtype=np.int64), floating
+        assert (actual == approx(expected, abs=tolerance)) is matches
+
+    @pytest.mark.parametrize("shape", [(), (1,), (1, 1)])
+    def test_numpy_boxed_object_array_diagnostics(self, shape):
+        np = pytest.importorskip("numpy")
+        actual = np.array(np.int64(2**53 + 1), dtype=object).reshape(shape)
+        expected = np.array(np.float64(2**53), dtype=object).reshape(shape)
+        approximation = approx(expected, abs=0)
+        assert actual != approximation
+        assert approximation._repr_compare(actual)[:2] == [
+            "comparison failed. Mismatched elements: 1 / 1:",
+            "Max absolute difference: 1",
+        ]
 
     def test_numpy_tolerance_args(self):
         """
