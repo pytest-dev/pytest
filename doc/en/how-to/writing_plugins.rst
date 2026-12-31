@@ -62,6 +62,16 @@ Plugin discovery order at tool startup
      After a ``conftest.py`` file is loaded, recursively load all plugins specified
      in its :globalvar:`pytest_plugins` variable if present.
 
+.. _`initial-conftests`:
+
+The :file:`conftest.py` files loaded in the last step are called *initial conftests*.
+Any other :file:`conftest.py` is loaded during collection, when pytest reaches its directory.
+That is too late for hooks which are called before collection, such as
+:hook:`pytest_addoption` or :hook:`pytest_report_header`.
+For example, with ``src/tests/conftest.py`` and no :confval:`testpaths` configured,
+``pytest src/tests`` loads it as an initial conftest, but plain ``pytest`` does not.
+
+Test modules are not plugins, so these hooks have no effect when defined in a test file.
 
 .. _`conftest.py plugins`:
 .. _`localplugin`:

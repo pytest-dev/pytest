@@ -130,7 +130,9 @@ def pytest_addoption(parser: Parser, pluginmanager: PytestPluginManager) -> None
     If a conftest plugin implements this hook, it will be called immediately
     when the conftest is registered.
 
-    This hook is only called for :ref:`initial conftests <pluginorder>`.
+    A ``conftest.py`` can only implement this hook if it is an
+    :ref:`initial conftest <initial-conftests>`, meaning pytest loads it at startup,
+    before collecting tests.
     """
 
 
@@ -146,7 +148,7 @@ def pytest_configure(config: Config) -> None:
     Use in conftest plugins
     =======================
 
-    This hook is called for every :ref:`initial conftest <pluginorder>` file
+    This hook is called for every :ref:`initial conftest <initial-conftests>` file
     after command line options have been parsed. After that, the hook is called
     for other conftest files as they are registered.
     """
@@ -186,7 +188,7 @@ def pytest_load_initial_conftests(
     early_config: Config, parser: Parser, args: list[str]
 ) -> None:
     """Called to implement the loading of :ref:`initial conftest files
-    <pluginorder>` ahead of command line option parsing.
+    <initial-conftests>` ahead of command line option parsing.
 
     :param early_config: The pytest config object.
     :param args: Arguments passed on the command line.
@@ -214,7 +216,9 @@ def pytest_cmdline_main(config: Config) -> ExitCode | int | None:
     Use in conftest plugins
     =======================
 
-    This hook is only called for :ref:`initial conftests <pluginorder>`.
+    A ``conftest.py`` can only implement this hook if it is an
+    :ref:`initial conftest <initial-conftests>`, meaning pytest loads it at startup,
+    before collecting tests.
     """
 
 
@@ -261,7 +265,9 @@ def pytest_collection(session: Session) -> object | None:
     Use in conftest plugins
     =======================
 
-    This hook is only called for :ref:`initial conftests <pluginorder>`.
+    A ``conftest.py`` can only implement this hook if it is an
+    :ref:`initial conftest <initial-conftests>`, meaning pytest loads it at startup,
+    before collecting tests.
     """
 
 
@@ -898,7 +904,9 @@ def pytest_sessionstart(session: Session) -> None:
     Use in conftest plugins
     =======================
 
-    This hook is only called for :ref:`initial conftests <pluginorder>`.
+    A ``conftest.py`` can only implement this hook if it is an
+    :ref:`initial conftest <initial-conftests>`, meaning pytest loads it at startup,
+    before collecting tests.
     """
 
 
@@ -1033,7 +1041,11 @@ def pytest_report_header(config: Config, start_path: Path) -> str | list[str]:  
     Use in conftest plugins
     =======================
 
-    This hook is only called for :ref:`initial conftests <pluginorder>`.
+    A ``conftest.py`` can only implement this hook if it is an
+    :ref:`initial conftest <initial-conftests>`, meaning pytest loads it at startup,
+    before collecting tests.
+    To show information from any other ``conftest.py``, use
+    :hook:`pytest_report_collectionfinish`.
     """
 
 

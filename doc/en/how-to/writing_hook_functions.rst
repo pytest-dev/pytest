@@ -314,7 +314,7 @@ option) could then define the hook implementation to provide the default value:
     plugins have already been initialized (including the execution of their
     ``pytest_addoption()`` hooks).
 
-    However, :ref:`initial conftest files <pluginorder>` themselves *can* implement
+    However, :ref:`initial conftest files <initial-conftests>` themselves *can* implement
     ``pytest_addoption()`` to add their own command-line options. When an initial conftest
     is loaded, its ``pytest_addoption()`` hook will be called immediately.
 

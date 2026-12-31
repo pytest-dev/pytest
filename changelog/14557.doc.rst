@@ -1,0 +1,1 @@
+Clarified in the plugin documentation and hook reference what an "initial conftest" is, and that hooks called before collection have no effect in other ``conftest.py`` files or in test files.
