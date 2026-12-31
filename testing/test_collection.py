@@ -1925,6 +1925,51 @@ def test_pyargs_ignore_relative_path_case_insensitive(
     result.assert_outcomes(passed=1)
 
 
+def test_pyargs_ignore_relative_path_local_directory(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    site_packages = pytester.path / "site-packages"
+    monkeypatch.syspath_prepend(site_packages)
+    pytester.makepyfile(
+        **{
+            "site-packages/mypkg/__init__.py": "",
+            "site-packages/mypkg/test_keep.py": "def test_keep(): pass",
+            "site-packages/mypkg/legacy/test_ignored.py": (
+                "def test_ignored(): raise AssertionError"
+            ),
+            "localtests/legacy/test_local.py": "def test_local(): pass",
+        }
+    )
+
+    result = pytester.runpytest("--pyargs", "mypkg", "localtests", "--ignore=legacy")
+    assert result.ret == 0
+    result.assert_outcomes(passed=2)
+
+
+def test_pyargs_ignore_dot_slash_relative_to_invocation_dir(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    site_packages = pytester.path / "site-packages"
+    monkeypatch.syspath_prepend(site_packages)
+    pytester.makepyfile(
+        **{
+            "site-packages/mypkg/__init__.py": "",
+            "site-packages/mypkg/localtests/legacy/test_pkg.py": (
+                "def test_pkg(): pass"
+            ),
+            "localtests/legacy/test_local.py": (
+                "def test_local(): raise AssertionError"
+            ),
+        }
+    )
+
+    result = pytester.runpytest(
+        "--pyargs", "mypkg", "localtests", "--ignore=./localtests/legacy"
+    )
+    assert result.ret == 0
+    result.assert_outcomes(passed=1)
+
+
 def test_do_not_collect_symlink_siblings(
     pytester: Pytester, tmp_path: Path, request: pytest.FixtureRequest
 ) -> None:

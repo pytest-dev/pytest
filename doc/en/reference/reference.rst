@@ -3023,7 +3023,9 @@ Collection
 
     Ignore path during collection (multi-allowed).
     Can be specified multiple times.
-    With ``--pyargs``, relative paths also match the end of collected paths.
+    With ``--pyargs``, relative paths also match the end of collected paths
+    inside resolved packages. Prefix with ``./`` to match only from the
+    invocation directory.
 
 .. option:: --ignore-glob=PATTERN
 

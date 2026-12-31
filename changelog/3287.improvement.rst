@@ -1,1 +1,1 @@
-With ``--pyargs``, pytest now ignores collected paths that end with a relative path passed to ``--ignore``.
+Relative ``--ignore`` paths now match the end of collected paths inside packages resolved by ``--pyargs``.
