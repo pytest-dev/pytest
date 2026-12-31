@@ -225,7 +225,7 @@ def test_show_fixtures_with_parameter_ids(pytester: Pytester, mode) -> None:
         '''
         import pytest
         @pytest.fixture(
-            scope='session', params=['foo', 'bar'], ids=['spam', 'ham'])
+            scope='session', params=[pytest.param('foo'), 'bar'], ids=['spam', 'ham'])
         def arg_same():
             """session scoped fixture"""
         '''
@@ -377,3 +377,81 @@ def test_show_fixture_action_with_bytes(pytester: Pytester) -> None:
         sys.executable, "-bb", "-m", "pytest", "--setup-show", str(test_file)
     )
     assert result.ret == 0
+
+
+@pytest.mark.parametrize("ids", ["['zero']", "lambda n: {0: 'zero'}[n]"])
+def test_setup_indirect_override_ids(pytester: Pytester, mode: str, ids: str) -> None:
+    pytester.makepyfile(
+        f"""
+        import pytest
+
+        @pytest.fixture(params=[0], ids={ids})
+        def resource(request):
+            yield request.param
+
+        @pytest.mark.parametrize("resource", [1, 2, 3], indirect=True)
+        def test_resource(resource):
+            assert resource > 0
+        """
+    )
+    result = pytester.runpytest(mode)
+    assert result.ret == 0
+    output = result.stdout.str()
+    for value in (1, 2, 3):
+        assert output.count(f"SETUP    F resource[{value}]") == 1
+        assert output.count(f"TEARDOWN F resource[{value}]") == 1
+
+
+def test_setup_overriding_fixture_ids(pytester: Pytester, mode: str) -> None:
+    pytester.makeconftest(
+        """
+        import pytest
+
+        @pytest.fixture(params=[0], ids=["zero"])
+        def resource(request):
+            yield request.param
+        """
+    )
+    pytester.makepyfile(
+        """
+        import pytest
+
+        @pytest.fixture(params=[1, 2, 3])
+        def resource(resource):
+            yield resource
+
+        def test_resource(resource):
+            assert resource > 0
+        """
+    )
+    result = pytester.runpytest(mode)
+    assert result.ret == 0
+    output = result.stdout.str()
+    for value in (1, 2, 3):
+        assert f"SETUP    F resource[{value}]" in output
+        assert f"SETUP    F resource (fixtures used: resource)[{value}]" in output
+        assert output.count(f"TEARDOWN F resource[{value}]") == 2
+
+
+def test_setup_generated_fixture_ids(pytester: Pytester, mode: str) -> None:
+    pytester.makepyfile(
+        """
+        import pytest
+
+        @pytest.fixture(ids=["zero"])
+        def resource(request):
+            return request.param
+
+        def pytest_generate_tests(metafunc):
+            metafunc.parametrize("resource", [1, 2], indirect=True)
+
+        def test_resource(resource):
+            assert resource > 0
+        """
+    )
+    result = pytester.runpytest(mode)
+    assert result.ret == 0
+    output = result.stdout.str()
+    for value in (1, 2):
+        assert f"SETUP    F resource[{value}]" in output
+        assert f"TEARDOWN F resource[{value}]" in output
