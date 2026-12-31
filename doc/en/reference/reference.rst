@@ -3358,6 +3358,9 @@ Configuration
 
     Load configuration from ``FILE`` instead of trying to locate one of the implicit configuration files.
 
+    Unless :option:`--rootdir` is given, the directory containing ``FILE`` becomes the :ref:`rootdir <rootdir>`.
+    Because :confval:`testpaths` is only used when pytest is run from the ``rootdir``, it is ignored when running from any other directory.
+
 .. option:: --rootdir=ROOTDIR
 
     Define root directory for tests.

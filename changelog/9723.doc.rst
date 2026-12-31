@@ -1,0 +1,1 @@
+Clarified that :confval:`testpaths` is ignored when :option:`-c` points to a configuration file in a different directory from the current one, unless :option:`--rootdir` is set to the current directory.
