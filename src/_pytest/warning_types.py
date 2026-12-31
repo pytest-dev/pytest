@@ -85,6 +85,7 @@ class PytestExperimentalApiWarning(PytestWarning, FutureWarning):
 
 
 @final
+@runtime_final
 class PytestParametrizationWarning(PytestWarning):
     """Warning emitted for custom parametrization IDs that prevent direct -k selection."""
 

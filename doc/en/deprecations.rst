@@ -67,7 +67,8 @@ The affected classes are:
   ``PytestAssertRewriteWarning``, ``PytestCacheWarning``,
   ``PytestCollectionWarning``, ``PytestConfigWarning``,
   ``PytestExperimentalApiWarning``, ``PytestFDWarning``,
-  ``PytestReturnNotNoneWarning``, ``PytestUnhandledThreadExceptionWarning``,
+  ``PytestParametrizationWarning``, ``PytestReturnNotNoneWarning``,
+  ``PytestUnhandledThreadExceptionWarning``,
   ``PytestUnknownMarkWarning``, ``PytestUnraisableExceptionWarning``.
 
 Use composition or a documented :ref:`extension point <hook-reference>` instead.

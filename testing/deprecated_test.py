@@ -671,6 +671,7 @@ RUNTIME_FINAL_CLASSES = [
     pytest.PytestConfigWarning,
     pytest.PytestExperimentalApiWarning,
     pytest.PytestFDWarning,
+    pytest.PytestParametrizationWarning,
     pytest.PytestPluginManager,
     pytest.PytestReturnNotNoneWarning,
     pytest.PytestUnhandledThreadExceptionWarning,
