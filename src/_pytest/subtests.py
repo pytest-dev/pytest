@@ -74,7 +74,12 @@ class SubtestContext:
 
     @classmethod
     def _from_json(cls, d: dict[str, Any]) -> Self:
-        return cls(msg=d["msg"], kwargs=d["kwargs"])
+        # Bypass __post_init__ so already-serialized kwargs are not passed
+        # through saferepr() a second time (#15814).
+        obj = object.__new__(cls)
+        object.__setattr__(obj, "msg", d["msg"])
+        object.__setattr__(obj, "kwargs", dict(d["kwargs"]))
+        return obj
 
 
 @dataclasses.dataclass(init=False)

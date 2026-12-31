@@ -1,0 +1,1 @@
+Fixed ``SubtestContext._from_json()`` applying ``saferepr()`` a second time to already-serialized ``kwargs`` during report deserialization (for example under :pypi:`pytest-xdist`).
