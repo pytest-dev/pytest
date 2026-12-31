@@ -688,7 +688,12 @@ class FSCollector(Collector, abc.ABC):
                     self.path.relative_to(session.config.rootpath)
                 )
             except ValueError:
-                path_str = _check_initialpaths_for_relpath(session._initialpaths, path)
+                try:
+                    path_str = str(self.path.relative_to(session._resolved_rootpath))
+                except ValueError:
+                    path_str = _check_initialpaths_for_relpath(
+                        session._initialpaths, path
+                    )
 
             if path_str:
                 path_str = norm_sep(path_str)
