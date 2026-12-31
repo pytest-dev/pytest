@@ -64,6 +64,7 @@ from _pytest.fixtures import FixtureRequest
 from _pytest.fixtures import FixtureValue
 from _pytest.fixtures import FuncFixtureInfo
 from _pytest.fixtures import get_scope_node
+from _pytest.main import _collect_dir_entries
 from _pytest.main import Session
 from _pytest.mark import ParameterSet
 from _pytest.mark.expression import is_safe_identifier_part
@@ -725,27 +726,7 @@ class Package(nodes.Directory):
         def sort_key(entry: os.DirEntry[str]) -> object:
             return (entry.name != "__init__.py", entry.name)
 
-        config = self.config
-        col: nodes.Collector | None
-        cols: Sequence[nodes.Collector]
-        ihook = self.ihook
-        for direntry in scandir(self.path, sort_key):
-            if direntry.is_dir():
-                path = Path(direntry.path)
-                if not self.session.isinitpath(path, with_parents=True):
-                    if ihook.pytest_ignore_collect(collection_path=path, config=config):
-                        continue
-                col = ihook.pytest_collect_directory(path=path, parent=self)
-                if col is not None:
-                    yield col
-
-            elif direntry.is_file():
-                path = Path(direntry.path)
-                if not self.session.isinitpath(path):
-                    if ihook.pytest_ignore_collect(collection_path=path, config=config):
-                        continue
-                cols = ihook.pytest_collect_file(file_path=path, parent=self)
-                yield from cols
+        yield from _collect_dir_entries(self, scandir(self.path, sort_key))
 
 
 def _call_with_optional_argument(func, arg) -> None:
