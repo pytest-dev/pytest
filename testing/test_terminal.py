@@ -2923,6 +2923,8 @@ def test_line_with_reprcrash(monkeypatch: MonkeyPatch) -> None:
 
     check("msg", 24, "FAILED some::nodeid")
     check("msg", 25, "FAILED some::nodeid - msg")
+    check("ok", 23, "FAILED some::nodeid")
+    check("ok", 24, "FAILED some::nodeid - ok")
 
     check("some longer msg", 24, "FAILED some::nodeid")
     check("some longer msg", 25, "FAILED some::nodeid - ...")

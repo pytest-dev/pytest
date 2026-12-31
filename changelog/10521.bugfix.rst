@@ -1,0 +1,1 @@
+Short failure messages and skip reasons are now shown when they fit in the available terminal space even if an ellipsis would not fit.
