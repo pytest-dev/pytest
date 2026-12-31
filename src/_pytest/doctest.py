@@ -31,6 +31,7 @@ from _pytest._io import TerminalWriter
 from _pytest.approx import approx
 from _pytest.compat import safe_getattr
 from _pytest.config import Config
+from _pytest.config import UsageError
 from _pytest.config.argparsing import Parser
 from _pytest.fixtures import fixture
 from _pytest.fixtures import FixtureFunctionDefinition
@@ -118,6 +119,10 @@ def pytest_addoption(parser: Parser) -> None:
         help="For a given doctest, continue to run after the first failure",
         dest="doctest_continue_on_failure",
     )
+
+
+def pytest_configure(config: Config) -> None:
+    _validate_optionflags(config)
 
 
 def pytest_unconfigure() -> None:
@@ -404,6 +409,32 @@ def _get_flag_lookup() -> dict[str, int]:
         ALLOW_BYTES=_get_allow_bytes_flag(),
         NUMBER=_get_number_flag(),
     )
+
+
+# The keys of _get_flag_lookup(), kept here so the configuration can be
+# validated without importing doctest.
+_FLAG_NAMES = (
+    "DONT_ACCEPT_TRUE_FOR_1",
+    "DONT_ACCEPT_BLANKLINE",
+    "NORMALIZE_WHITESPACE",
+    "ELLIPSIS",
+    "IGNORE_EXCEPTION_DETAIL",
+    "COMPARISON_FLAGS",
+    "ALLOW_UNICODE",
+    "ALLOW_BYTES",
+    "NUMBER",
+)
+
+
+def _validate_optionflags(config: Config) -> None:
+    optionflags = config.getini("doctest_optionflags")
+    unknown = [flag for flag in optionflags if flag not in _FLAG_NAMES]
+    if unknown:
+        prefix = f"{config.inipath}: " if config.inipath else ""
+        raise UsageError(
+            f"{prefix}config option 'doctest_optionflags' got unknown flag(s): "
+            f"{', '.join(unknown)} (expected any of: {', '.join(_FLAG_NAMES)})"
+        )
 
 
 def get_optionflags(config: Config) -> int:

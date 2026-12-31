@@ -1,0 +1,1 @@
+An unknown flag name in :confval:`doctest_optionflags` now fails once at startup with a usage error that names the option, the unknown flags and the accepted ones, instead of raising a ``KeyError`` while collecting every doctest file and module.
