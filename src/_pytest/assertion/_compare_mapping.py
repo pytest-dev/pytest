@@ -15,23 +15,6 @@ from _pytest.assertion._typing import NO_TRUNCATION_BUDGET
 from _pytest.assertion._typing import TruncationBudget
 
 
-def _format_mapping(
-    mapping: Mapping[object, object],
-    highlighter: _HighlightFunc,
-    *,
-    max_lines: int | None = None,
-    max_chars: int | None = None,
-) -> Iterator[str]:
-    """Keep small mappings on one line; expand them when they do not fit."""
-    lines = PrettyPrinter().pformat_lines(
-        mapping,
-        max_lines=max_lines,
-        max_chars=max_chars,
-        compact_if_fits=True,
-    )
-    yield from (highlighter(line) for line in lines)
-
-
 def _keys_view(mapping: Mapping[object, object]) -> AbstractSet[object]:
     """Return a set-like view of ``mapping``'s keys.
 
@@ -63,7 +46,8 @@ def _compare_eq_mapping(
     elif same:
         yield "Common items:"
         ordered = {k: same[k] for k in sorted(same, key=_safe_key)}
-        yield from _format_mapping(ordered, highlighter)
+        pp = PrettyPrinter()
+        yield from (highlighter(line) for line in pp.pformat_lines(ordered))
     diff = {k for k in common if left[k] != right[k]}
     if diff:
         yield "Differing items:"
@@ -97,13 +81,12 @@ def _format_extra_items(
     max_lines = truncation_budget.max_lines
     if max_lines == 0 or len(keys) <= max_lines:
         # If no need to truncate, let the pretty printer handle it.
-        ordered = {k: mapping[k] for k in sorted(keys, key=_safe_key)}
-        yield from _format_mapping(
-            ordered,
-            highlighter,
+        lines = PrettyPrinter().pformat_lines(
+            {k: mapping[k] for k in sorted(keys, key=_safe_key)},
             max_lines=truncation_budget.max_lines or None,
             max_chars=truncation_budget.max_chars or None,
         )
+        yield from (highlighter(line) for line in lines)
     else:
         # To avoid spending effort on formatting entries that would be truncated,
         # only format the needed entries, keeping a deterministic key order.

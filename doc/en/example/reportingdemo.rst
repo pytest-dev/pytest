@@ -189,10 +189,10 @@ Here is a nice run of several failures and how ``pytest`` presents things:
     E         Differing items:
     E         {'b': 1} != {'b': 2}
     E         Left contains 1 more item:
-    E         {'c': 0}
-    E         Right contains 1 more item:
-    E         {'d': 0}
-    E         Use -v to get more diff
+    E         {
+    E             'c': 0,...
+    E
+    E         ...Full output truncated, use '-vv' to show
 
     failure_demo.py:73: AssertionError
     _________________ TestSpecialisedExplanations.test_eq_set __________________

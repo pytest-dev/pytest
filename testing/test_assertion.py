@@ -1106,7 +1106,9 @@ class TestAssert_reprcompare:
             "",
             "Omitting 1 identical items, use -vv to show",
             "Right contains 1 more item:",
-            "{'new': 1}",
+            "{",
+            "    'new': 1,",
+            "}",
             "",
             "Full diff: (-: missing in left side, +: extra in left side)",
             "  {",
@@ -1162,7 +1164,7 @@ class TestAssert_reprcompare:
         assert lines is not None
         assert lines[2].startswith("Common items:")
         assert "Omitting" not in lines[2]
-        assert lines[3] == "{'b': 1}"
+        assert lines[3:6] == ["{", "    'b': 1,", "}"]
 
     def test_dict_different_items(self) -> None:
         lines = callequal({"a": 0}, {"b": 1, "c": 2}, verbose=2)
@@ -1170,9 +1172,14 @@ class TestAssert_reprcompare:
             "{'a': 0} == {'b': 1, 'c': 2}",
             "",
             "Left contains 1 more item:",
-            "{'a': 0}",
+            "{",
+            "    'a': 0,",
+            "}",
             "Right contains 2 more items:",
-            "{'b': 1, 'c': 2}",
+            "{",
+            "    'b': 1,",
+            "    'c': 2,",
+            "}",
             "",
             "Full diff: (-: missing in left side, +: extra in left side)",
             "  {",
@@ -1188,9 +1195,14 @@ class TestAssert_reprcompare:
             "{'b': 1, 'c': 2} == {'a': 0}",
             "",
             "Left contains 2 more items:",
-            "{'b': 1, 'c': 2}",
+            "{",
+            "    'b': 1,",
+            "    'c': 2,",
+            "}",
             "Right contains 1 more item:",
-            "{'a': 0}",
+            "{",
+            "    'a': 0,",
+            "}",
             "",
             "Full diff: (-: missing in left side, +: extra in left side)",
             "  {",
@@ -1218,8 +1230,8 @@ class TestAssert_reprcompare:
         body = out[1:]
         assert body == [f"{{{i}: {i}}}" for i in range(5)]  # smallest 5, sorted
 
-    def test_dict_extra_items_small_stays_compact(self) -> None:
-        """Small mappings stay on one line under the truncation budget."""
+    def test_dict_extra_items_small_uses_expanded_format(self) -> None:
+        """Expand extra items that fit in the truncation budget."""
         out = list(
             _compare_eq_mapping(
                 {"b": 2, "a": 1},
@@ -1229,135 +1241,12 @@ class TestAssert_reprcompare:
                 TruncationBudget(max_lines=5, max_chars=350),
             )
         )
-        assert out == ["Left contains 2 more items:", "{'a': 1, 'b': 2}"]
-
-    def test_dict_extra_items_large_uses_expanded_format(self) -> None:
-        """Mappings that do not fit on one line are expanded."""
-        value = "x" * 80
-        out = list(
-            _compare_eq_mapping(
-                {"a": value},
-                {},
-                util.dummy_highlighter,
-                0,
-                TruncationBudget(max_lines=5, max_chars=350),
-            )
-        )
         assert out == [
-            "Left contains 1 more item:",
+            "Left contains 2 more items:",
             "{",
-            f"    'a': '{value}',",
+            "    'a': 1,",
+            "    'b': 2,",
             "}",
-        ]
-
-    def test_dict_extra_items_compact_nested_containers(self) -> None:
-        out = list(
-            _compare_eq_mapping(
-                {
-                    "f": b"z",
-                    "b": frozenset(),
-                    "e": {"x": 1},
-                    "a": set(),
-                    "d": (3,),
-                    "c": [1, 2],
-                },
-                {},
-                util.dummy_highlighter,
-                0,
-                NO_TRUNCATION_BUDGET,
-            )
-        )
-        assert out == [
-            "Left contains 6 more items:",
-            "{'a': set(), 'b': frozenset(), 'c': [1, 2], 'd': (3,), "
-            "'e': {'x': 1}, 'f': b'z'}",
-        ]
-
-    def test_dict_common_items_large_uses_expanded_format(self) -> None:
-        value = "x" * 80
-        out = list(
-            _compare_eq_mapping(
-                {"a": value, "c": 1, "b": 1},
-                {"a": value, "c": 1, "d": 1},
-                util.dummy_highlighter,
-                2,
-                NO_TRUNCATION_BUDGET,
-            )
-        )
-        assert out == [
-            "Common items:",
-            "{",
-            f"    'a': '{value}',",
-            "    'c': 1,",
-            "}",
-            "Left contains 1 more item:",
-            "{'b': 1}",
-            "Right contains 1 more item:",
-            "{'d': 1}",
-        ]
-
-    def test_dict_extra_items_multiline_repr_expands(self) -> None:
-        class MultiLine:
-            def __repr__(self) -> str:
-                return "line1\nline2"
-
-        out = list(
-            _compare_eq_mapping(
-                {"a": MultiLine()},
-                {},
-                util.dummy_highlighter,
-                0,
-                NO_TRUNCATION_BUDGET,
-            )
-        )
-        assert out == [
-            "Left contains 1 more item:",
-            "{",
-            "    'a': line1",
-            "line2,",
-            "}",
-        ]
-
-    def test_dict_extra_items_respects_chars_budget(self) -> None:
-        out = list(
-            _compare_eq_mapping(
-                {"a": 1},
-                {},
-                util.dummy_highlighter,
-                0,
-                TruncationBudget(max_lines=0, max_chars=7),
-            )
-        )
-        assert out == ["Left contains 1 more item:", "{", "    'a'"]
-
-    def test_dict_extra_items_dispatched_container_expands(self) -> None:
-        out = list(
-            _compare_eq_mapping(
-                {"a": MappingProxyType({"x": 1})},
-                {},
-                util.dummy_highlighter,
-                0,
-                NO_TRUNCATION_BUDGET,
-            )
-        )
-        assert out[0] == "Left contains 1 more item:"
-        assert out[1] == "{"
-        assert "    'a': mappingproxy({" in out
-        assert out[-1] == "}"
-
-    def test_dict_extra_items_default_budget_not_truncated(self) -> None:
-        config = mock_config(truncation_limit_lines="8", truncation_limit_chars="640")
-        lines = plugin.pytest_assertrepr_compare(
-            config, "==", {"a": 0}, {"b": 1, "c": 2}
-        )
-        assert lines == [
-            "{'a': 0} == {'b': 1, 'c': 2}",
-            "",
-            "Left contains 1 more item:",
-            "{'a': 0}",
-            "Right contains 2 more items:",
-            "{'b': 1, 'c': 2}",
-            "Use -v to get more diff",
         ]
 
     def test_mapping_different_items(self) -> None:
@@ -1388,7 +1277,9 @@ class TestAssert_reprcompare:
             "Differing items:",
             "{'a': 0} != {'a': 1}",
             "Right contains 1 more item:",
-            "{'c': 2}",
+            "{",
+            "    'c': 2,",
+            "}",
             "Use -v to get more diff",
         ]
 
@@ -1410,7 +1301,9 @@ class TestAssert_reprcompare:
             "Differing items:",
             "{'a': 0} != {'a': 1}",
             "Right contains 1 more item:",
-            "{'c': 2}",
+            "{",
+            "    'c': 2,",
+            "}",
             "Use -v to get more diff",
         ]
 
@@ -1488,7 +1381,9 @@ class TestAssert_reprcompare:
             "Differing items:",
             "{'a': 0} != {'a': 1}",
             "Right contains 1 more item:",
-            "{'c': 2}",
+            "{",
+            "    'c': 2,",
+            "}",
             "Use -v to get more diff",
         ]
 
@@ -3490,13 +3385,16 @@ def test_reprcompare_verbose_long() -> None:
             """,
             [
                 "{bold}{red}E         Common items:{reset}",
-                "{bold}{red}E         {reset}{{{str}'{hl-reset}{str}"
+                "{bold}{red}E         {reset}{{*",
+                "{bold}{red}E         {reset}    {str}'{hl-reset}{str}"
                 "number-is-1{hl-reset}{str}'{hl-reset}: {number}1*",
                 "{bold}{red}E         Left contains 1 more item:{reset}",
-                "{bold}{red}E         {reset}{{{str}'{hl-reset}{str}"
+                "{bold}{red}E         {reset}{{*",
+                "{bold}{red}E         {reset}    {str}'{hl-reset}{str}"
                 "number-is-5{hl-reset}{str}'{hl-reset}: {number}5*",
                 "{bold}{red}E         Right contains 1 more item:{reset}",
-                "{bold}{red}E         {reset}{{{str}'{hl-reset}{str}"
+                "{bold}{red}E         {reset}{{*",
+                "{bold}{red}E         {reset}    {str}'{hl-reset}{str}"
                 "number-is-0{hl-reset}{str}'{hl-reset}: {number}0*",
                 "{bold}{red}E         {reset}{light-gray} {hl-reset} {{{endline}{reset}",
                 "{bold}{red}E         {reset}{light-gray} {hl-reset}     'number-is-1': 1,{endline}{reset}",
