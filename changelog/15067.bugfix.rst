@@ -1,0 +1,1 @@
+Fixture finalizers now also run when fixture setup raises an exception like :class:`KeyboardInterrupt` or :class:`SystemExit`. A :class:`SystemExit` in setup no longer causes an internal assertion error in the next test using the fixture.
