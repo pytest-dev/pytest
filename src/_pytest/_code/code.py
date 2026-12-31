@@ -1080,10 +1080,14 @@ class ExceptionInfoFormatter:
             len(line) - len(line.lstrip())
         )
         # Count terminal columns, not characters: wide characters such as
-        # CJK ones take two columns.
-        padding = _display_width(line[: start - removed_indent])
+        # CJK ones take two columns. Keep tabs as they are, so that the carets
+        # land under the code wherever the terminal puts its tab stops.
+        padding = "".join(
+            c if c == "\t" else " " * _display_width(c)
+            for c in line[: start - removed_indent]
+        )
         num_carets = _display_width(raw_line[start:end])
-        return ["    " + " " * padding + "^" * num_carets]
+        return ["    " + padding + "^" * num_carets]
 
     def get_exconly(
         self,

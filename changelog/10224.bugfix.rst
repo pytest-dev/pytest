@@ -1,0 +1,1 @@
+Fixed the carets (``^^^``) in tracebacks being misaligned under code that is indented or spaced with tabs: the tabs are now copied into the line of carets, so it lines up wherever the terminal puts its tab stops.

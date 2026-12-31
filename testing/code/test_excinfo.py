@@ -1198,6 +1198,32 @@ raise ValueError()
         reason="Column level traceback info added in python 3.11",
     )
     @pytest.mark.parametrize("style", ["short", "long"])
+    def test_repr_traceback_entry_carets_tabs(
+        self, importasmod, style: TracebackStyle
+    ) -> None:
+        """Tabs before the expression are copied into the caret line, so the
+        carets line up whatever width the terminal gives a tab."""
+        mod = importasmod(
+            "def foo(a):\n"
+            "\traise ValueError\n"
+            "def entry():\n"
+            "\tif True:\n"
+            "\t\tr =\t0 + foo(1)\n"
+        )
+        with pytest.raises(ValueError) as excinfo:
+            mod.entry()
+        p = ExceptionInfoFormatter(style=style)
+        reprtb = p.repr_traceback_entry(excinfo.traceback[-2])
+        *_, code, carets = reprtb.lines
+        assert code.endswith("r =\t0 + foo(1)")
+        before = code[: code.index("foo(1)")]
+        assert carets == "".join(c if c == "\t" else " " for c in before) + "^^^^^^"
+
+    @pytest.mark.skipif(
+        "sys.version_info < (3,11)",
+        reason="Column level traceback info added in python 3.11",
+    )
+    @pytest.mark.parametrize("style", ["short", "long"])
     def test_repr_traceback_entry_carets_trailing_whitespace(
         self, importasmod, style
     ) -> None:
