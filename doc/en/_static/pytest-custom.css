@@ -19,3 +19,112 @@
     width: 50%;
   }
 }
+
+/* The picture of a pytest run in explanation/hook-lifecycle.rst */
+.hook-timeline {
+  --hook-row: 2.1rem;
+  --hook-indent: 1.4rem;
+  margin: 1.5rem 0 2.5rem;
+}
+
+.hook-timeline p { margin: 0; line-height: inherit; }
+.hook-timeline .container.container { padding: 0; }
+
+/* A row: the hook and what it means. The second column lines up at every depth. */
+.hook-timeline dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18rem;
+  align-items: baseline;
+  margin: 0;
+  line-height: var(--hook-row);
+}
+
+.hook-timeline dt,
+.hook-timeline dd { margin: 0; padding: 0; }
+.hook-timeline dt { position: relative; }
+.hook-timeline dd { color: var(--color-foreground-secondary); font-size: 0.9rem; }
+
+.hook-timeline code.literal {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.85rem;
+}
+
+.hook-timeline dt code.literal { font-weight: 700; }
+.hook-timeline a { text-decoration: none; }
+.hook-timeline a:hover { text-decoration: underline; }
+
+/* The time in which something is available: a tag, and a line down to the last hook. */
+.hook-timeline .hook-span.container,
+.hook-timeline .hook-before.container {
+  position: relative;
+  padding-left: var(--hook-indent);
+}
+
+.hook-span-config { --hook-color: #0079b3; }
+.hook-span-session { --hook-color: #647600; }
+.hook-span-fixtures { --hook-color: #c92c17; }
+.hook-before { --hook-color: var(--color-foreground-muted); }
+
+.hook-span::before {
+  content: "";
+  position: absolute;
+  top: 0.7rem;
+  bottom: calc(var(--hook-row) / 2);
+  left: 0.3rem;
+  width: 0.2rem;
+  background: var(--hook-color);
+}
+
+.hook-span > p:first-child {
+  position: relative;
+  width: max-content;
+  margin: 0.5rem 0 0.15rem calc(-1 * var(--hook-indent));
+  padding: 0.08rem 0.55rem 0;
+  border-radius: 1rem;
+  background: var(--hook-color);
+  color: #fff;
+  font-size: 0.78rem;
+  line-height: 1.4rem;
+}
+
+.hook-span > dl > dt::before,
+.hook-before > dl > dt::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--hook-row) / 2 - 0.35rem);
+  left: calc(0.4rem - 0.35rem - var(--hook-indent));
+  width: 0.7rem;
+  height: 0.7rem;
+  box-sizing: border-box;
+  border: 0.18rem solid var(--hook-color);
+  border-radius: 50%;
+  background: var(--color-background-primary);
+}
+
+/* A group of hooks */
+.hook-timeline .hook-box.container {
+  margin: 0.4rem 0;
+  padding: 0.4rem 0 0.5rem 0.7rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--hook-box-color) 10%, var(--color-background-primary));
+}
+
+.hook-box-collect { --hook-box-color: #647600; }
+.hook-box-test { --hook-box-color: #f07e16; }
+.hook-box > p:first-child { font-size: 0.85rem; line-height: 1.6rem; }
+.hook-box-test > p:first-child::before { content: "↻ "; }
+.hook-timeline .hook-box > .hook-report.container { padding-left: var(--hook-indent); }
+
+.hook-report { --hook-row: 1.6rem; margin-bottom: 0.35rem; }
+.hook-timeline .hook-report dt code.literal { font-size: 0.8rem; font-weight: 400; }
+.hook-timeline .hook-report dd { font-size: 0.85rem; }
+.hook-timeline .hook-report dd code.literal { font-size: 0.78rem; }
+
+@media (max-width: 46em) {
+  .hook-timeline { --hook-row: 1.6rem; }
+  .hook-timeline dl { grid-template-columns: minmax(0, 1fr); }
+  .hook-timeline dd { margin-bottom: 0.45rem; line-height: 1.25rem; }
+  .hook-span::before { bottom: 2.5rem; }
+}
