@@ -319,11 +319,8 @@ class Node(abc.ABC, metaclass=NodeMeta):
         return str(self._id)
 
     @property
-    def id(self) -> NodeId:  # pragma: no cover
-        """The structured (non-string) form of :attr:`nodeid`.
-
-        :meta private:
-        """
+    def id(self) -> NodeId:
+        """The structured (non-string) form of :attr:`nodeid`."""
         return self._id
 
     def setup(self) -> None:

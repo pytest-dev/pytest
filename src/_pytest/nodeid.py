@@ -13,8 +13,10 @@ The traditional ``::``-joined string form remains available via ``str(node_id)``
 from __future__ import annotations
 
 import dataclasses
+from typing import final
 
 
+@final
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class NodeId:
     """Structured identifier of a node in the collection tree.

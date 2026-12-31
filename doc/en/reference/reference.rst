@@ -1037,6 +1037,12 @@ Metafunc
 .. autoclass:: pytest.Metafunc()
     :members:
 
+NodeId
+~~~~~~
+
+.. autoclass:: pytest.NodeId()
+    :members:
+
 Parser
 ~~~~~~
 
