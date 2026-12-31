@@ -39,6 +39,7 @@ from _pytest.fixtures import fixture
 from _pytest.fixtures import FixtureRequest
 from _pytest.main import Session
 from _pytest.monkeypatch import MonkeyPatch
+from _pytest.nodeid import NodeId
 from _pytest.stash import StashKey
 from _pytest.terminal import TerminalReporter
 
@@ -823,7 +824,11 @@ class LoggingPlugin:
         if session.config.option.collectonly:
             return (yield)
 
-        if self._log_cli_enabled() and self._config.get_verbosity() < 1:
+        if (
+            self._log_cli_enabled()
+            and self._config.get_verbosity() < 1
+            and self._config.getini("log_cli")
+        ):
             # The verbose flag is needed to avoid messy test progress output.
             self._config.option.verbose = 1
 
@@ -832,9 +837,12 @@ class LoggingPlugin:
                 return (yield)  # Run all the tests.
 
     @hookimpl
-    def pytest_runtest_logstart(self) -> None:
+    def pytest_runtest_logstart(
+        self, nodeid: str, location: tuple[str, int | None, str]
+    ) -> None:
         self.log_cli_handler.reset()
         self.log_cli_handler.set_when("start")
+        self.log_cli_handler.set_item(nodeid, location)
 
     @hookimpl
     def pytest_runtest_logreport(self) -> None:
@@ -941,10 +949,15 @@ class _LiveLoggingStreamHandler(logging_StreamHandler):
         self.reset()
         self.set_when(None)
         self._test_outcome_written = False
+        self._item: tuple[str, tuple[str, int | None, str]] | None = None
 
     def reset(self) -> None:
         """Reset the handler; should be called before the start of each test."""
         self._first_record_emitted = False
+
+    def set_item(self, nodeid: str, location: tuple[str, int | None, str]) -> None:
+        """Remember the current test, so its name can be shown before its first log record."""
+        self._item = (nodeid, location)
 
     def set_when(self, when: str | None) -> None:
         """Prepare for the given test phase (setup/call/teardown)."""
@@ -961,6 +974,14 @@ class _LiveLoggingStreamHandler(logging_StreamHandler):
         )
         with ctx_manager:
             if not self._first_record_emitted:
+                if self._item is not None and not self.stream.showlongtestinfo:
+                    nodeid, (fspath, lineno, domain) = self._item
+                    line = self.stream._locationline(
+                        NodeId.parse(nodeid), fspath, lineno, domain
+                    )
+                    saved = self.stream.currentfspath
+                    self.stream.write_ensure_prefix(line, "")
+                    self.stream.currentfspath = saved
                 self.stream.write("\n")
                 self._first_record_emitted = True
             elif self._when in ("teardown", "finish"):
@@ -984,6 +1005,9 @@ class _LiveLoggingNullHandler(logging.NullHandler):
         pass
 
     def set_when(self, when: str) -> None:
+        pass
+
+    def set_item(self, nodeid: str, location: tuple[str, int | None, str]) -> None:
         pass
 
     def handleError(self, record: logging.LogRecord) -> None:

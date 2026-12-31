@@ -1,0 +1,1 @@
+Fixed an issue where ``--log-cli-level`` unnecessarily increased test output verbosity. Live log output now includes the test name while preserving compact test progress reporting.
