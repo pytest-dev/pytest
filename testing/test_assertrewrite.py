@@ -349,6 +349,35 @@ class TestAssertionRewrite:
         assert isinstance(m.body[1], ast.Assert)
         assert m.body[1].msg is None
 
+    def test_dont_rewrite_function(self) -> None:
+        mod = rewrite(
+            "def helper():\n"
+            "    'PYTEST_DONT_REWRITE'\n"
+            "    assert 1 == 2\n"
+            "def test_other():\n"
+            "    assert 3 == 4\n"
+        )
+        helper, other = mod.body[-2:]
+        assert isinstance(helper, ast.FunctionDef)
+        assert isinstance(helper.body[-1], ast.Assert)
+        assert not any(isinstance(node, ast.Assert) for node in ast.walk(other))
+
+    def test_dont_rewrite_class(self) -> None:
+        mod = rewrite(
+            "class Marked:\n"
+            "    'PYTEST_DONT_REWRITE'\n"
+            "    def method(self):\n"
+            "        assert 1 == 2\n"
+            "    async def async_method(self):\n"
+            "        assert 3 == 4\n"
+            "class Other:\n"
+            "    def method(self):\n"
+            "        assert 5 == 6\n"
+        )
+        marked, other = mod.body[-2:]
+        assert sum(isinstance(node, ast.Assert) for node in ast.walk(marked)) == 2
+        assert not any(isinstance(node, ast.Assert) for node in ast.walk(other))
+
     def test_dont_rewrite_plugin(self, pytester: Pytester) -> None:
         contents = {
             "conftest.py": "pytest_plugins = 'plugin'; import plugin",

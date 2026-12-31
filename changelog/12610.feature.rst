@@ -1,0 +1,1 @@
+``PYTEST_DONT_REWRITE`` in a function or class docstring now disables assertion rewriting in that scope, including nested functions and methods.
