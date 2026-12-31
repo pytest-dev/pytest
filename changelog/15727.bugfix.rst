@@ -1,0 +1,1 @@
+Arguments named ``--version`` or ``-V`` after the ``--`` end-of-options marker are now treated as paths.

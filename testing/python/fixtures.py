@@ -3930,6 +3930,34 @@ class TestShowFixtures:
             ]
         )
 
+    def test_show_fixtures_collection_error(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            def test_broken(:
+                pass
+            """
+        )
+
+        result = pytester.runpytest("--fixtures")
+
+        assert result.ret == ExitCode.INTERRUPTED
+        result.stdout.fnmatch_lines(["*Interrupted: 1 error during collection*"])
+
+    def test_show_fixtures_continue_on_collection_errors(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makepyfile(
+            """
+            def test_broken(:
+                pass
+            """
+        )
+
+        result = pytester.runpytest("--fixtures", "--continue-on-collection-errors")
+
+        assert result.ret == ExitCode.TESTS_FAILED
+        result.stdout.no_fnmatch_line("*Interrupted:*")
+
     def test_show_fixtures_verbose(self, pytester: Pytester) -> None:
         result = pytester.runpytest("--fixtures", "-v")
         result.stdout.fnmatch_lines(
@@ -6784,3 +6812,28 @@ def test_format_return_annotation_unreadable() -> None:
         broken.__annotations__ = {"return": Unprintable()}
 
     assert _format_return_annotation(broken) is None
+
+
+def test_endless_wrapped_chain_not_walked_during_collection(
+    pytester: Pytester,
+) -> None:
+    """Collecting a module with an object whose ``__wrapped__`` chain never ends
+    (like ``mock.call``'s) must only walk a bounded part of that chain, whatever
+    the recursion limit (#15281)."""
+    pytester.makepyfile(
+        """
+        class Endless:
+            lookups = 0
+
+            @property
+            def __wrapped__(self):
+                Endless.lookups += 1
+                return Endless()
+
+        endless = Endless()
+
+        def test_chain_not_walked():
+            assert Endless.lookups < 500
+        """
+    )
+    pytester.runpytest().assert_outcomes(passed=1)
