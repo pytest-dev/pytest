@@ -564,6 +564,12 @@ class RaisesExc(AbstractRaises[BaseExcT_co_default]):
         If it returns ``True`` it will be considered a match, if not it will
         be considered a failed match.
 
+        When used inside a :class:`RaisesGroup`, the callable may also use ``assert``:
+        an :exc:`AssertionError` only rules out that pairing of expected and raised
+        exception, and its message is included in the failure report if no match
+        is found. With exactly one expected and one raised exception the
+        :exc:`AssertionError` propagates.
+
     :meth:`RaisesExc.matches` can also be used standalone to check individual exceptions.
 
     Examples::
@@ -1238,6 +1244,28 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
             return f"\n{expected_type!r}: {indent(expected_type.fail_reason, '  ')}"
         return f"{expected_type!r}: {expected_type.fail_reason}"
 
+    @classmethod
+    def _check_pairing(
+        cls,
+        expected_type: (
+            type[BaseException] | RaisesExc[BaseException] | RaisesGroup[BaseException]
+        ),
+        exception: BaseException,
+    ) -> str | None:
+        """Like `_check_expected`, but an :exc:`AssertionError` raised by a ``check``
+        only rules out this pairing instead of aborting the whole match, so the
+        remaining pairings still get tried."""
+        try:
+            return cls._check_expected(expected_type, exception)
+        except AssertionError as e:
+            reason = f"{cls._repr_expected(expected_type)}: check raised AssertionError"
+            message = str(e)
+            if not message:
+                return reason
+            if "\n" in message:
+                return f"\n{reason}:\n{indent(message, '  ')}"
+            return f"{reason}: {message}"
+
     @staticmethod
     def _repr_expected(e: type[BaseException] | AbstractRaises[BaseException]) -> str:
         """Get the repr of an expected type/RaisesExc/RaisesGroup, but we only want
@@ -1277,10 +1305,18 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
         # successful greedy matches
         matches: dict[int, int] = {}
 
+        # With a single expected and a single raised exception there is no other
+        # pairing to try, so an AssertionError from a `check` propagates to the user.
+        check_pairing = (
+            self._check_expected
+            if 1 == len(actual_exceptions) == len(self.expected_exceptions)
+            else self._check_pairing
+        )
+
         # loop over expected exceptions first to get a more predictable result
         for i_exp, expected in enumerate(self.expected_exceptions):
             for i_rem in remaining_actual:
-                res = self._check_expected(expected, actual_exceptions[i_rem])
+                res = check_pairing(expected, actual_exceptions[i_rem])
                 results.set_result(i_exp, i_rem, res)
                 if res is None:
                     remaining_actual.remove(i_rem)
@@ -1306,7 +1342,7 @@ class RaisesGroup(AbstractRaises[BaseExceptionGroup[BaseExcT_co]]):
                 if results.has_result(i_exp, i_actual):
                     continue
                 results.set_result(
-                    i_exp, i_actual, self._check_expected(expected, actual)
+                    i_exp, i_actual, self._check_pairing(expected, actual)
                 )
 
         successful_str = (

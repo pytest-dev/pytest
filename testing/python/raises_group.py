@@ -3,6 +3,7 @@ from __future__ import annotations
 # several expected multi-line strings contain long lines. We don't wanna break them up
 # as that makes it confusing to see where the line breaks are.
 # ruff: noqa: E501
+from collections.abc import Callable
 from contextlib import AbstractContextManager
 import re
 import sys
@@ -485,6 +486,149 @@ def test_check_failure_with_multiple_expected_exceptions_has_no_hint() -> None:
         RaisesGroup(ValueError, TypeError, check=always_false),
     ):
         raise ExceptionGroup("", (ValueError(), TypeError()))
+
+
+def _check_arg(expected: str) -> Callable[[ValueError], bool]:
+    def check(exc: ValueError) -> bool:
+        assert exc.args[0] == expected
+        return True
+
+    return check
+
+
+@pytest.mark.parametrize("raised", [("foo", "bar"), ("bar", "foo")])
+def test_check_assertion_any_order_issue_14578(raised: tuple[str, str]) -> None:
+    # https://github.com/pytest-dev/pytest/issues/14578
+    # A failed `assert` in a `check` only rules out that pairing, so the
+    # exceptions match regardless of the order they are raised in.
+    with RaisesGroup(
+        RaisesExc(ValueError, check=_check_arg("foo")),
+        RaisesExc(ValueError, check=_check_arg("bar")),
+    ):
+        raise ExceptionGroup("", [ValueError(arg) for arg in raised])
+
+
+@pytest.mark.parametrize("raised", [("foo", "bar"), ("bar", "foo")])
+def test_check_assertion_nested_groups(raised: tuple[str, str]) -> None:
+    def group(arg: str) -> ExceptionGroup[ValueError]:
+        return ExceptionGroup("", [ValueError(arg)])
+
+    with RaisesGroup(
+        RaisesGroup(RaisesExc(ValueError, check=_check_arg("foo"))),
+        RaisesGroup(RaisesExc(ValueError, check=_check_arg("bar"))),
+    ):
+        raise ExceptionGroup("", [group(arg) for arg in raised])
+
+    # the same holds for an assertion in the `check` of a nested group
+    def check_group(arg: str) -> Callable[[ExceptionGroup[ValueError]], bool]:
+        def check(exc: ExceptionGroup[ValueError]) -> bool:
+            assert exc.exceptions[0].args[0] == arg
+            return True
+
+        return check
+
+    with RaisesGroup(
+        RaisesGroup(ValueError, check=check_group("foo")),
+        RaisesGroup(ValueError, check=check_group("bar")),
+    ):
+        raise ExceptionGroup("", [group(arg) for arg in raised])
+
+
+def test_check_assertion_message() -> None:
+    def check_foo(exc: ValueError) -> bool:
+        if exc.args[0] != "foo":
+            raise AssertionError("not foo")
+        return True
+
+    def check_multiline(exc: ValueError) -> bool:
+        raise AssertionError("first line\nsecond line")
+
+    def check_no_message(exc: ValueError) -> bool:
+        raise AssertionError
+
+    foo = RaisesExc(ValueError, check=check_foo)
+    multiline = RaisesExc(ValueError, check=check_multiline)
+    no_message = RaisesExc(ValueError, check=check_no_message)
+
+    # only one expected and one raised are left without a match
+    with (
+        fails_raises_group(
+            f"1 matched exception. {foo!r}: check raised AssertionError: not foo"
+        ),
+        RaisesGroup(foo, TypeError),
+    ):
+        raise ExceptionGroup("", [ValueError("bar"), TypeError()])
+
+    with (
+        fails_raises_group(
+            "\n"
+            "The following expected exceptions did not find a match:\n"
+            f"  {foo!r}\n"
+            f"  {multiline!r}\n"
+            f"  {no_message!r}\n"
+            "The following raised exceptions did not find a match\n"
+            "  ValueError('bar'):\n"
+            f"    {foo!r}: check raised AssertionError: not foo\n"
+            f"    {multiline!r}: check raised AssertionError:\n"
+            "      first line\n"
+            "      second line\n"
+            f"    {no_message!r}: check raised AssertionError\n"
+            "  TypeError():\n"
+            f"    {foo!r}: `TypeError()` is not an instance of `ValueError`\n"
+            f"    {multiline!r}: `TypeError()` is not an instance of `ValueError`\n"
+            f"    {no_message!r}: `TypeError()` is not an instance of `ValueError`"
+        ),
+        RaisesGroup(foo, multiline, no_message),
+    ):
+        raise ExceptionGroup("", [ValueError("bar"), TypeError()])
+
+
+def test_check_assertion_propagates_with_single_exception() -> None:
+    # With one expected and one raised exception there is no other pairing to
+    # try, so the AssertionError propagates and gets the usual introspection.
+    with pytest.raises(AssertionError, match="assert 'bar' == 'foo'"):
+        with RaisesGroup(RaisesExc(ValueError, check=_check_arg("foo"))):
+            raise ExceptionGroup("", [ValueError("bar")])
+
+
+def test_check_other_exceptions_propagate() -> None:
+    def check(exc: ValueError) -> bool:
+        raise KeyError("oops")
+
+    with pytest.raises(KeyError, match="oops"):
+        with RaisesGroup(RaisesExc(ValueError, check=check), ValueError):
+            raise ExceptionGroup("", [ValueError(), ValueError()])
+
+
+def test_check_assertion_introspection_in_message(pytester: Pytester) -> None:
+    pytester.makepyfile(
+        """
+        import sys
+        import pytest
+        if sys.version_info < (3, 11):
+            from exceptiongroup import ExceptionGroup
+
+        def check_foo(exc):
+            assert exc.args[0] == "foo"
+            return True
+
+        def test_it():
+            with pytest.RaisesGroup(
+                pytest.RaisesExc(ValueError, check=check_foo), TypeError
+            ):
+                raise ExceptionGroup("", [ValueError("bar"), TypeError()])
+        """
+    )
+    result = pytester.runpytest()
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(
+        [
+            "E   *RaisesExc(ValueError, check=*check_foo*): check raised AssertionError:",
+            "E         assert 'bar' == 'foo'",
+            "E           - foo",
+            "E           + bar",
+        ]
+    )
 
 
 def test_unwrapped_match_check() -> None:
