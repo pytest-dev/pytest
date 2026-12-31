@@ -259,7 +259,17 @@ def _main(
             return ExitCode.INTERNAL_ERROR
 
         try:
-            ret: ExitCode | int = config.hook.pytest_cmdline_main(config=config)
+            try:
+                ret: ExitCode | int = config.hook.pytest_cmdline_main(config=config)
+            except SystemExit:
+                warnings.warn(
+                    PytestConfigWarning(
+                        "A plugin raised SystemExit in pytest_cmdline_main; "
+                        "pytest_cmdline_main implementations should return an ExitCode or int instead."
+                    ),
+                    stacklevel=2,
+                )
+                raise
             try:
                 return ExitCode(ret)
             except ValueError:
