@@ -1,4 +1,4 @@
-:meth:`~_pytest.nodes.Node.iter_markers` and :meth:`~_pytest.nodes.Node.get_closest_marker`
+:meth:`~pytest.Node.iter_markers` and :meth:`~pytest.Node.get_closest_marker`
 now walk the class MRO closest-first, so a marker on a subclass takes precedence over the
 same marker on one of its base classes. This includes :ref:`skipif <pytest.mark.skipif ref>`
 and :ref:`xfail <pytest.mark.xfail ref>`: a subclass' mark now decides, where previously the

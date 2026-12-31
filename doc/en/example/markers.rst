@@ -240,7 +240,7 @@ A test's own name is only one of its keywords.  The others are:
   ``device``);
 * attributes set on the test function, as in the legacy ``test_func.slow = True``
   style;
-* any :attr:`extra keywords <_pytest.nodes.Node.extra_keyword_matches>`
+* any :attr:`extra keywords <pytest.Node.extra_keyword_matches>`
   explicitly added to it or to its parents.
 
 Marker names being keywords is why ``-k webtest`` selects ``test_send_http``,

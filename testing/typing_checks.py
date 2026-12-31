@@ -84,3 +84,11 @@ def check_mypy_bug_with_argvalues(x) -> None:
 
 def check_local_path_join(tmpdir: LocalPath) -> None:
     tmpdir.join("subdir", Path("example.txt"))
+
+
+# Issue #7469.
+def check_node_parents(item: pytest.Item) -> list[str]:
+    parent: pytest.Node | None = item.parent
+    chain: list[pytest.Node] = item.listchain()
+    assert parent is None or parent in chain
+    return [node.name for node in item.iter_parents()]

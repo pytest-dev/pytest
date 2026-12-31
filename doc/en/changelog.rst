@@ -133,7 +133,7 @@ Improvements in existing functionality
 - `#12860 <https://github.com/pytest-dev/pytest/issues/12860>`_: Assertion diffs for ``dict.items()`` and ``dict.keys()`` comparisons (``>=``, ``<=``, ``>``, ``<``, ``==``) now show which items are missing, the same way set comparisons do.
 
 
-- `#13354 <https://github.com/pytest-dev/pytest/issues/13354>`_: :meth:`Node.get_closest_marker <_pytest.nodes.Node.get_closest_marker>` now also accepts a :class:`~pytest.MarkDecorator` as its ``default``, for example ``item.get_closest_marker("foo", pytest.mark.foo(1))``, and returns the wrapped :class:`~pytest.Mark`.
+- `#13354 <https://github.com/pytest-dev/pytest/issues/13354>`_: :meth:`Node.get_closest_marker <pytest.Node.get_closest_marker>` now also accepts a :class:`~pytest.MarkDecorator` as its ``default``, for example ``item.get_closest_marker("foo", pytest.mark.foo(1))``, and returns the wrapped :class:`~pytest.Mark`.
 
   Previously the only way to build a ``default`` was to instantiate :class:`~pytest.Mark` directly, which is private and warns.
 
@@ -198,7 +198,7 @@ Improvements in existing functionality
 - `#15254 <https://github.com/pytest-dev/pytest/issues/15254>`_: :fixture:`tmp_path` and :meth:`TempPathFactory.mktemp <pytest.TempPathFactory.mktemp>` no longer list the whole base temporary directory on every call, which made sessions with many temporary directories quadratically slow. Numbers are now handed out from a per-prefix counter, skipping names that already exist.
 
 
-- `#4569 <https://github.com/pytest-dev/pytest/issues/4569>`_: :meth:`Node.add_marker <_pytest.nodes.Node.add_marker>` now stores a :class:`~pytest.Mark` in ``node.keywords``, matching what marks applied during collection store. Previously it stored a :class:`~pytest.MarkDecorator`.
+- `#4569 <https://github.com/pytest-dev/pytest/issues/4569>`_: :meth:`Node.add_marker <pytest.Node.add_marker>` now stores a :class:`~pytest.Mark` in ``node.keywords``, matching what marks applied during collection store. Previously it stored a :class:`~pytest.MarkDecorator`.
 
 
 - `#9436 <https://github.com/pytest-dev/pytest/issues/9436>`_: Avoided formatting tracebacks for tests marked with ``xfail(run=False)``.
@@ -405,7 +405,7 @@ Improved documentation
 - `#15242 <https://github.com/pytest-dev/pytest/issues/15242>`_: The :ref:`installation instructions <installation>` and :ref:`install-package-with-pip` now show how to install pytest into a virtual environment with venv and pip, uv or virtualenv, and explain the ``externally-managed-environment`` error.
 
 
-- `#4569 <https://github.com/pytest-dev/pytest/issues/4569>`_: ``pytest --help``, the :option:`-k` reference entry and :ref:`select-tests` no longer describe :option:`-k` as a Python expression matched against test names only; :ref:`keyword expressions` now shows marker names being matched as well. The examples that looked up a marker use :meth:`Node.get_closest_marker <_pytest.nodes.Node.get_closest_marker>` rather than ``item.keywords``.
+- `#4569 <https://github.com/pytest-dev/pytest/issues/4569>`_: ``pytest --help``, the :option:`-k` reference entry and :ref:`select-tests` no longer describe :option:`-k` as a Python expression matched against test names only; :ref:`keyword expressions` now shows marker names being matched as well. The examples that looked up a marker use :meth:`Node.get_closest_marker <pytest.Node.get_closest_marker>` rather than ``item.keywords``.
 
 
 - `#9614 <https://github.com/pytest-dev/pytest/issues/9614>`_: Clarified that ``session.items`` and ``session.testscollected`` exclude deselected tests in the :hook:`pytest_collection` documentation.
@@ -2333,8 +2333,8 @@ Improvements
   This means that installed packages will be imported under their canonical name if possible first, for example ``app.core.models``, instead of having the module name always be derived from their path (for example ``.env310.lib.site_packages.app.core.models``).
 
 
-- `#11801 <https://github.com/pytest-dev/pytest/issues/11801>`_: Added the :func:`iter_parents() <_pytest.nodes.Node.iter_parents>` helper method on nodes.
-  It is similar to :func:`listchain <_pytest.nodes.Node.listchain>`, but goes from bottom to top, and returns an iterator, not a list.
+- `#11801 <https://github.com/pytest-dev/pytest/issues/11801>`_: Added the :func:`iter_parents() <pytest.Node.iter_parents>` helper method on nodes.
+  It is similar to :func:`listchain <pytest.Node.listchain>`, but goes from bottom to top, and returns an iterator, not a list.
 
 
 - `#11850 <https://github.com/pytest-dev/pytest/issues/11850>`_: Added support for :data:`sys.last_exc` for post-mortem debugging on Python>=3.12.
@@ -2593,7 +2593,7 @@ A deprecation period for these changes was not possible.
   This work is now done by the :func:`recursive expansion process <pytest.Collector.collect>` of directory collector nodes.
 
   :attr:`session.name <pytest.Session.name>` is now ``""``; previously it was the rootdir directory name.
-  This matches :attr:`session.nodeid <_pytest.nodes.Node.nodeid>` which has always been `""`.
+  This matches :attr:`session.nodeid <pytest.Node.nodeid>` which has always been `""`.
 
   The collection tree now contains directories/packages up to the :ref:`rootdir <rootdir>`,
   for initial arguments that are found within the rootdir.
@@ -2655,7 +2655,7 @@ A deprecation period for these changes was not possible.
   Code/plugins which rely on a specific shape of the collection tree might need to update.
 
 
-- `#11676 <https://github.com/pytest-dev/pytest/issues/11676>`_: The classes :class:`~_pytest.nodes.Node`, :class:`~pytest.Collector`, :class:`~pytest.Item`, :class:`~pytest.File`, :class:`~_pytest.nodes.FSCollector` are now marked abstract (see :mod:`abc`).
+- `#11676 <https://github.com/pytest-dev/pytest/issues/11676>`_: The classes :class:`~pytest.Node`, :class:`~pytest.Collector`, :class:`~pytest.Item`, :class:`~pytest.File`, :class:`~_pytest.nodes.FSCollector` are now marked abstract (see :mod:`abc`).
 
   We do not expect this change to affect users and plugin authors, it will only cause errors when the code is already wrong or problematic.
 
@@ -3327,7 +3327,7 @@ Bug Fixes
 
   When inheriting marks from super-classes, marks from the sub-classes are now ordered before marks from the super-classes, in MRO order. Previously it was the reverse.
 
-  When inheriting marks from super-classes, the `pytestmark` attribute of the sub-class now only contains the marks directly applied to it. Previously, it also contained marks from its super-classes. Please note that this attribute should not normally be accessed directly; use :func:`Node.iter_markers <_pytest.nodes.Node.iter_markers>` instead.
+  When inheriting marks from super-classes, the `pytestmark` attribute of the sub-class now only contains the marks directly applied to it. Previously, it also contained marks from its super-classes. Please note that this attribute should not normally be accessed directly; use :func:`Node.iter_markers <pytest.Node.iter_markers>` instead.
 
 
 - `#9159 <https://github.com/pytest-dev/pytest/issues/9159>`_: Showing inner exceptions by forcing native display in ``ExceptionGroups`` even when using display options other than ``--tb=native``. A temporary step before full implementation of pytest-native display for inner exceptions in ``ExceptionGroups``.
@@ -3684,7 +3684,7 @@ Deprecations
   ``py.path.local`` arguments to Node constructors have been deprecated. See :ref:`the deprecation note <node-ctor-fspath-deprecation>` for full details.
 
   .. note::
-      The name of the :class:`~_pytest.nodes.Node` arguments and attributes (the
+      The name of the :class:`~pytest.Node` arguments and attributes (the
       new attribute being ``path``) is **the opposite** of the situation for hooks
       (the old argument being ``path``).
 
@@ -3817,7 +3817,7 @@ Features
   - :hook:`pytest_report_collectionfinish` - The ``start_path`` parameter (equivalent to existing ``startdir`` parameter).
 
   .. note::
-      The name of the :class:`~_pytest.nodes.Node` arguments and attributes (the
+      The name of the :class:`~pytest.Node` arguments and attributes (the
       new attribute being ``path``) is **the opposite** of the situation for hooks
       (the old argument being ``path``).
 
@@ -3830,7 +3830,7 @@ Features
   due to the ongoing migration of methods like :meth:`~pytest.Item.reportinfo`, we expect to deprecate it in a future release.
 
   .. note::
-      The name of the :class:`~_pytest.nodes.Node` arguments and attributes (the
+      The name of the :class:`~pytest.Node` arguments and attributes (the
       new attribute being ``path``) is **the opposite** of the situation for hooks
       (the old argument being ``path``).
 
@@ -3855,7 +3855,7 @@ Features
 - `#8789 <https://github.com/pytest-dev/pytest/issues/8789>`_: Switch TOML parser from ``toml`` to ``tomli`` for TOML v1.0.0 support in ``pyproject.toml``.
 
 
-- `#8920 <https://github.com/pytest-dev/pytest/issues/8920>`_: Added :class:`pytest.Stash`, a facility for plugins to store their data on :class:`~pytest.Config` and :class:`~_pytest.nodes.Node`\s in a type-safe and conflict-free manner.
+- `#8920 <https://github.com/pytest-dev/pytest/issues/8920>`_: Added :class:`pytest.Stash`, a facility for plugins to store their data on :class:`~pytest.Config` and :class:`~pytest.Node`\s in a type-safe and conflict-free manner.
   See :ref:`plugin-stash` for details.
 
 
@@ -4283,7 +4283,7 @@ Improvements
 - :issue:`7527`: When a comparison between :func:`namedtuple <collections.namedtuple>` instances of the same type fails, pytest now shows the differing field names (possibly nested) instead of their indexes.
 
 
-- :issue:`7615`: :meth:`Node.warn <_pytest.nodes.Node.warn>` now permits any subclass of :class:`Warning`, not just :class:`PytestWarning <pytest.PytestWarning>`.
+- :issue:`7615`: :meth:`Node.warn <pytest.Node.warn>` now permits any subclass of :class:`Warning`, not just :class:`PytestWarning <pytest.PytestWarning>`.
 
 
 - :issue:`7701`: Improved reporting when using ``--collected-only``. It will now show the number of collected tests in the summary stats.
@@ -5010,7 +5010,7 @@ Bug Fixes
   parameter when Python is called with the ``-bb`` flag.
 
 
-- :issue:`7143`: Fix :meth:`pytest.File.from_parent <_pytest.nodes.Node.from_parent>` so it forwards extra keyword arguments to the constructor.
+- :issue:`7143`: Fix :meth:`pytest.File.from_parent <pytest.Node.from_parent>` so it forwards extra keyword arguments to the constructor.
 
 
 - :issue:`7145`: Classes with broken ``__getattribute__`` methods are displayed correctly during failures.

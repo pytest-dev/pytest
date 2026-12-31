@@ -32,7 +32,7 @@ class Stash:
     where it (the ``Stash``) is created.
 
     Usually you will be given an object which has a ``Stash``, for example
-    :class:`~pytest.Config` or a :class:`~_pytest.nodes.Node`:
+    :class:`~pytest.Config` or a :class:`~pytest.Node`:
 
     .. code-block:: python
 

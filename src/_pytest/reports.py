@@ -370,7 +370,7 @@ class TestReport(BaseReport):
         #: The line number is 0-based.
         self.location: tuple[str, int | None, str] = location
 
-        #: The names in :attr:`Node.keywords <_pytest.nodes.Node.keywords>`
+        #: The names in :attr:`Node.keywords <pytest.Node.keywords>`
         #: of the item, each mapping to ``1``: only the names survive into the
         #: report, the values of the node keywords are not carried over.
         self.keywords: Mapping[str, Literal[1]] = keywords
