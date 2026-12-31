@@ -1,0 +1,1 @@
+Clarified how collection events and reports are handled in the hook reference, including that :hook:`pytest_make_collect_report` runs a collector and creates its report.
