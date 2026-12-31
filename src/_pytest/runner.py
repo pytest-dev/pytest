@@ -711,7 +711,7 @@ class SetupState:
                 fin = finalizers.pop()
                 try:
                     fin()
-                except TEST_OUTCOME as e:
+                except (*TEST_OUTCOME, BaseExceptionGroup) as e:
                     these_exceptions.append(e)
                 except Exit as e:
                     # Not collected with the others, because wrapped in an
