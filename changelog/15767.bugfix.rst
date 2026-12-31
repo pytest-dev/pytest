@@ -1,0 +1,1 @@
+Fixed incorrect :func:`pytest.approx` comparisons between Python numbers and NumPy ``float16``, ``float32`` or ``complex64`` values.
