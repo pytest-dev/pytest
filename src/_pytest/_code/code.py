@@ -1279,14 +1279,14 @@ class ExceptionInfoFormatter:
                 # See https://github.com/pytest-dev/pytest/issues/9159
                 reprtraceback: ReprTraceback | ReprTracebackNative
                 if isinstance(e, BaseExceptionGroup):
-                    traceback = filter_excinfo_traceback(self.tbfilter, excinfo)
+                    traceback = filter_excinfo_traceback(self.tbfilter, excinfo_)
                     extraline = (
                         "All traceback entries are hidden. Pass `--full-trace` to see hidden and internal frames."
                         if not traceback
                         else None
                     )
-                    tb_exc = TracebackException.from_exception(excinfo.value)
-                    _filter_tracebackexception(tb_exc, excinfo.value, self.tbfilter)
+                    tb_exc = TracebackException.from_exception(e)
+                    _filter_tracebackexception(tb_exc, e, self.tbfilter)
                     reprtraceback = ReprTracebackNative(
                         list(tb_exc.format()),
                         extraline=extraline,
