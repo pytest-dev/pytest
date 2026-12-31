@@ -8,7 +8,7 @@ from _pytest.pytester import Pytester
 from _pytest.runner import runtestprotocol
 from _pytest.skipping import evaluate_skip_marks
 from _pytest.skipping import evaluate_xfail_marks
-from _pytest.skipping import pytest_runtest_setup
+from _pytest.skipping import pytest_runtest_setup_evaluate_marks
 import pytest
 
 
@@ -654,6 +654,93 @@ class TestXFail:
         result = pytester.runpytest(p)
         result.stdout.fnmatch_lines(["*1 xfailed*"])
 
+    @pytest.mark.parametrize(
+        ("mark_args", "expected"),
+        [
+            ("reason='dynamic'", {"xfailed": 1}),
+            ("reason='dynamic', raises=RuntimeError", {"xfailed": 1}),
+            ("reason='dynamic', raises=ValueError", {"errors": 1}),
+            ("False, reason='dynamic'", {"errors": 1}),
+        ],
+    )
+    def test_dynamic_xfail_setup_fails(
+        self, pytester: Pytester, mark_args: str, expected: dict[str, int]
+    ) -> None:
+        """A mark added by a fixture applies if a later fixture fails (#10800)."""
+        pytester.makepyfile(
+            f"""
+            import pytest
+
+            @pytest.fixture
+            def add_mark(request):
+                request.node.add_marker(pytest.mark.xfail({mark_args}))
+
+            @pytest.fixture
+            def broken(add_mark):
+                raise RuntimeError("setup failed")
+
+            def test_this(broken):
+                pass
+            """
+        )
+        pytester.runpytest().assert_outcomes(**expected)
+
+    def test_dynamic_xfail_setup_fails_runxfail(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture
+            def broken(request):
+                request.node.add_marker(pytest.mark.xfail)
+                raise RuntimeError("setup failed")
+
+            def test_this(broken):
+                pass
+            """
+        )
+        pytester.runpytest("--runxfail").assert_outcomes(errors=1)
+
+    @pytest.mark.parametrize("phase", ["setup", "call"])
+    @pytest.mark.parametrize(
+        ("action", "ret", "expected"),
+        [
+            ("pytest.skip('explicit')", 0, {"skipped": 1}),
+            ("pytest.xfail('explicit')", 0, {"xfailed": 1}),
+            ("pytest.exit('explicit', returncode=23)", 23, {}),
+        ],
+    )
+    def test_dynamic_xfail_invalid_condition_keeps_explicit_outcome(
+        self,
+        pytester: Pytester,
+        phase: str,
+        action: str,
+        ret: int,
+        expected: dict[str, int],
+    ) -> None:
+        """An invalid condition added late does not replace an explicit outcome."""
+        pytester.makepyfile(
+            f"""
+            import pytest
+
+            def run(request):
+                request.node.add_marker(pytest.mark.xfail("undefined", reason="r"))
+                {action}
+
+            @pytest.fixture
+            def fix(request):
+                if {phase == "setup"}:
+                    run(request)
+
+            def test_this(request, fix):
+                run(request)
+            """
+        )
+        result = pytester.runpytest("-rsx")
+        assert result.ret == ret
+        result.assert_outcomes(**expected)
+        result.stdout.fnmatch_lines(["*explicit*"])
+
     def test_dynamic_xfail_set_during_runtest_failed(self, pytester: Pytester) -> None:
         # Issue #7486.
         p = pytester.makepyfile(
@@ -1034,7 +1121,9 @@ class TestSkipif:
                 pass
         """
         )
-        x = pytest.raises(pytest.skip.Exception, lambda: pytest_runtest_setup(item))
+        x = pytest.raises(
+            pytest.skip.Exception, lambda: pytest_runtest_setup_evaluate_marks(item)
+        )
         assert x.value.msg == "condition: hasattr(os, 'sep')"
 
     @pytest.mark.parametrize(
@@ -1063,7 +1152,7 @@ class TestSkipif:
         """
         )
         with pytest.raises(pytest.skip.Exception):
-            pytest_runtest_setup(item)
+            pytest_runtest_setup_evaluate_marks(item)
 
     @pytest.mark.parametrize(
         "marker, msg1, msg2",

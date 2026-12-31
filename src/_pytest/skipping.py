@@ -18,8 +18,10 @@ from _pytest.config import hookimpl
 from _pytest.config.argparsing import Parser
 from _pytest.mark.structures import Mark
 from _pytest.nodes import Item
+from _pytest.outcomes import Exit
 from _pytest.outcomes import fail
 from _pytest.outcomes import skip
+from _pytest.outcomes import TEST_OUTCOME
 from _pytest.outcomes import xfail
 from _pytest.raises import AbstractRaises
 from _pytest.reports import BaseReport
@@ -277,12 +279,12 @@ def evaluate_xfail_marks(item: Item) -> Xfail | None:
     return None
 
 
-# Saves the xfail mark evaluation. Can be refreshed during call if None.
+# Saves the xfail mark evaluation. Refreshed after setup and call if None.
 xfailed_key = StashKey[Xfail | None]()
 
 
-@hookimpl(tryfirst=True)
-def pytest_runtest_setup(item: Item) -> None:
+@hookimpl(tryfirst=True, specname="pytest_runtest_setup")
+def pytest_runtest_setup_evaluate_marks(item: Item) -> None:
     skipped = evaluate_skip_marks(item)
     if skipped:
         raise skip.Exception(skipped.reason, _use_item_location=True)
@@ -292,22 +294,33 @@ def pytest_runtest_setup(item: Item) -> None:
         raise xfail.Exception("[NOTRUN] " + xfailed.reason, pytrace=False)
 
 
-@hookimpl(wrapper=True)
-def pytest_runtest_call(item: Item) -> Generator[None]:
-    xfailed = item.stash.get(xfailed_key, None)
-    if xfailed is None:
-        item.stash[xfailed_key] = xfailed = evaluate_xfail_marks(item)
+def _refresh_xfail(item: Item) -> None:
+    """Pick up an xfail mark added by a fixture or by the test itself."""
+    if xfailed_key in item.stash and item.stash[xfailed_key] is None:
+        item.stash[xfailed_key] = evaluate_xfail_marks(item)
 
+
+@hookimpl(wrapper=True)
+def _xfail_runtest_phase(item: Item) -> Generator[None]:
+    """Apply xfail marks to the setup and call phases alike."""
+    xfailed = item.stash.get(xfailed_key, None)
     if xfailed and not item.config.option.runxfail and not xfailed.run:
         raise xfail.Exception("[NOTRUN] " + xfailed.reason, pytrace=False)
 
     try:
-        return (yield)
-    finally:
-        # The test run may have added an xfail mark dynamically.
-        xfailed = item.stash.get(xfailed_key, None)
-        if xfailed is None:
-            item.stash[xfailed_key] = xfailed = evaluate_xfail_marks(item)
+        result = yield
+    except (Exit, skip.Exception, xfail.Exception):
+        # Explicit outcomes must not be replaced by an invalid xfail condition.
+        raise
+    except TEST_OUTCOME:
+        _refresh_xfail(item)
+        raise
+    _refresh_xfail(item)
+    return result
+
+
+pytest_runtest_setup = _xfail_runtest_phase
+pytest_runtest_call = _xfail_runtest_phase
 
 
 @hookimpl(wrapper=True)
