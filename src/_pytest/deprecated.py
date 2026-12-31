@@ -109,6 +109,14 @@ SKIP_DURING_TEARDOWN = UnformattedWarning(
     "See https://docs.pytest.org/en/stable/deprecations.html#skip-during-teardown",
 )
 
+PYTESTER_PLUGINS_INPROCESS = UnformattedWarning(
+    PytestRemovedIn11Warning,
+    "pytester.plugins is ignored by in-process runs (inline_run, runpytest_inprocess); "
+    "in pytest 11 it will be used there too.\n"
+    "Pass the plugins as runpytest(plugins=...) or inline_run(plugins=...) instead.\n"
+    "See https://docs.pytest.org/en/stable/deprecations.html#pytester-plugins-in-process",
+)
+
 PASTEBIN = UnformattedWarning(
     PytestRemovedIn10Warning,
     "The --pastebin option is deprecated. "
