@@ -1,0 +1,1 @@
+Corrected the documentation and ``--help`` text of :option:`--lfnf=none <--lfnf>`: pytest exits with code 5 when there are no known failures, not successfully.
