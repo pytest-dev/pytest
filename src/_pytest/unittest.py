@@ -37,6 +37,7 @@ from _pytest.python import Function
 from _pytest.python import Module
 from _pytest.runner import CallInfo
 from _pytest.runner import check_interactive_exception
+from _pytest.subtests import call_subtest_makereport
 from _pytest.subtests import failed_subtests_key
 from _pytest.subtests import SubtestContext
 from _pytest.subtests import SubtestReport
@@ -452,7 +453,7 @@ class TestCaseFunction(Function):
             _ispytest=True,
         )
         msg = None if test._message is _subtest_msg_sentinel else str(test._message)  # type: ignore[attr-defined]
-        report = self.ihook.pytest_runtest_makereport(item=self, call=call_info)
+        report = call_subtest_makereport(self, call_info)
         sub_report = SubtestReport._new(
             report,
             SubtestContext(msg=msg, kwargs=dict(test.params)),  # type: ignore[attr-defined]
