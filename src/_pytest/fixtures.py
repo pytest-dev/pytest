@@ -2038,17 +2038,22 @@ class FixtureManager:
                         yield name
 
     def _is_autouse(self, name: str, node: nodes.Node) -> bool:
-        """Return whether autouse for ``name`` survives overrides; an override
-        that requests the overridden fixture keeps it, and any other
-        non-autouse override cancels it (#3225).
-        """
+        """Return whether autouse for ``name`` survives its overrides."""
         fixturedefs = self.getfixturedefs(name, node)
         if not fixturedefs:
             return True
+
+        def getfixturedefs(argname: str) -> Sequence[FixtureDef[Any]] | None:
+            return self.getfixturedefs(argname, node)
+
         for fixturedef in reversed(fixturedefs):
             if fixturedef._autouse:
                 return True
-            if name not in fixturedef.argnames:
+            if name in fixturedef.argnames:
+                continue
+            if name not in traverse_fixture_closure(
+                fixturedef.argnames, getfixturedefs=getfixturedefs
+            ):
                 return False
         return False
 

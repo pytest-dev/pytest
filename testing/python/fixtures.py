@@ -2643,7 +2643,7 @@ class TestAutouseManagement:
 
             @pytest.fixture(autouse=True)
             def foo():
-                pass
+                raise AssertionError("parent autouse fixture ran")
             """
         )
         pytester.makepyfile(
@@ -2652,7 +2652,7 @@ class TestAutouseManagement:
 
             @pytest.fixture()
             def foo():
-                assert False
+                raise AssertionError("override fixture ran")
 
             def test_bar(foo):
                 pass
@@ -2661,10 +2661,26 @@ class TestAutouseManagement:
                 pass
             """
         )
-        result = pytester.runpytest()
+        result = pytester.runpytest("-v")
         result.assert_outcomes(passed=1, errors=1)
-        result = pytester.runpytest("-o", "usefixtures=foo")
+        result.stdout.fnmatch_lines(
+            [
+                "*::test_bar ERROR*",
+                "*::test_baz PASSED*",
+                "*AssertionError: override fixture ran*",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*parent autouse fixture ran*")
+        result = pytester.runpytest("-v", "-o", "usefixtures=foo")
         result.assert_outcomes(errors=2)
+        result.stdout.fnmatch_lines(
+            [
+                "*::test_bar ERROR*",
+                "*::test_baz ERROR*",
+                "*AssertionError: override fixture ran*",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*parent autouse fixture ran*")
 
     def test_autouse_cancelled_by_non_autouse_class_override(
         self, pytester: Pytester
@@ -2795,6 +2811,41 @@ class TestAutouseManagement:
                 ),
                 encoding="utf-8",
             )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=1)
+
+    def test_override_requesting_super_indirectly_keeps_autouse(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makeconftest(
+            """
+            import builtins
+            import pytest
+
+            @pytest.fixture(autouse=True)
+            def foo():
+                builtins.log.append("parent")
+            """
+        )
+        pytester.makepyfile(
+            """
+            import builtins
+            import pytest
+
+            builtins.log = []
+
+            @pytest.fixture
+            def helper(foo):
+                builtins.log.append("helper")
+
+            @pytest.fixture
+            def foo(helper):
+                builtins.log.append("override")
+
+            def test_it():
+                assert builtins.log == ["parent", "helper", "override"]
+            """
+        )
         result = pytester.runpytest()
         result.assert_outcomes(passed=1)
 
