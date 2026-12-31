@@ -142,8 +142,8 @@ class Parser:
         file_or_dir_arg.completer = filescompleter  # type: ignore
 
         self._inidict: dict[str, tuple[str, IniType, Any]] = {}
-        # Maps alias -> canonical name.
-        self._ini_aliases: dict[str, str] = {}
+        # Maps every name of an ini option, canonical or alias, to its canonical name.
+        self._ini_names: dict[str, str] = {}
 
     @property
     def prog(self) -> str:
@@ -354,16 +354,15 @@ class Parser:
                 )
             default = get_ini_default_for_type(ini_type)
 
-        self._inidict[name] = (help, ini_type, default)
-
-        for alias in aliases:
-            if alias in self._inidict:
+        names = (name, *aliases)
+        for key in names:
+            if (owner := self._ini_names.get(key, name)) != name:
                 raise ValueError(
-                    f"alias {alias!r} conflicts with existing configuration option"
+                    f"cannot register ini option {name!r}: "
+                    f"{key!r} is already a name of ini option {owner!r}"
                 )
-            if (already := self._ini_aliases.get(alias)) is not None:
-                raise ValueError(f"{alias!r} is already an alias of {already!r}")
-            self._ini_aliases[alias] = name
+        self._ini_names.update(dict.fromkeys(names, name))
+        self._inidict[name] = (help, ini_type, default)
 
 
 def get_ini_default_for_type(type: _IniTypeTag) -> Any:
