@@ -249,25 +249,28 @@ place the objects you want to appear in the doctest namespace:
 .. code-block:: python
 
     # content of conftest.py
+    import math
+
     import pytest
-    import numpy
 
 
     @pytest.fixture(autouse=True)
-    def add_np(doctest_namespace):
-        doctest_namespace["np"] = numpy
+    def add_math(doctest_namespace):
+        doctest_namespace["math"] = math
 
 which can then be used in your doctests directly:
 
 .. code-block:: python
 
-    # content of numpy.py
-    def arange():
+    # content of example.py
+    def square_root():
         """
-        >>> a = np.arange(10)
-        >>> len(a)
-        10
+        >>> math.sqrt(81)
+        9.0
         """
+
+Save both files in the same directory and run
+``pytest --doctest-modules example.py`` from that directory.
 
 Note that like the normal ``conftest.py``, the fixtures are discovered in the directory tree conftest is in.
 Meaning that if you put your doctest with your source code, the relevant conftest.py needs to be in the same directory tree.
