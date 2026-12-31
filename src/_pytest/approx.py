@@ -746,9 +746,20 @@ class ApproxTimedelta(Approx[datetime | timedelta]):
     def __repr__(self) -> str:
         return f"{self.expected} ± {self.abs}"
 
+    def _absolute_difference(self, actual: Any) -> Any:
+        # timedelta.max is larger than -timedelta.min. Subtract the smaller
+        # duration from the larger to avoid overflowing before abs() runs.
+        if (
+            isinstance(self.expected, timedelta)
+            and isinstance(actual, timedelta)
+            and self.expected < actual
+        ):
+            return actual - self.expected
+        return builtins.abs(self.expected - actual)
+
     def __eq__(self, actual) -> bool:
         try:
-            return bool(builtins.abs(self.expected - actual) <= self.abs)
+            return bool(self._absolute_difference(actual) <= self.abs)
         except (TypeError, OverflowError):
             return False
 
@@ -757,7 +768,7 @@ class ApproxTimedelta(Approx[datetime | timedelta]):
 
     def _repr_compare(self, other_side: Any) -> list[str]:
         try:
-            abs_diff = builtins.abs(self.expected - other_side)
+            abs_diff = self._absolute_difference(other_side)
         except (TypeError, OverflowError):
             abs_diff = "N/A"
         return [

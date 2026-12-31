@@ -1681,6 +1681,22 @@ class TestApproxDatetime:
         assert "0:01:40" in result  # 100 seconds
         assert "0:00:01" in result  # 1 second tolerance
 
+    def test_timedelta_asymmetric_range(self):
+        from datetime import timedelta
+
+        zero = timedelta()
+        limit = timedelta.max
+        assert zero == approx(limit, abs=limit)
+        assert limit == approx(zero, abs=limit)
+
+        # One microsecond outside the tolerance still has a representable difference.
+        smaller = approx(zero, abs=limit - timedelta.resolution)
+        assert limit != smaller
+        assert f"Absolute difference: {limit}" in smaller._repr_compare(limit)
+
+        # The distance between the two extremes cannot fit in a timedelta.
+        assert limit != approx(timedelta.min, abs=limit)
+
     def test_datetime_symmetry(self):
         """Approx comparison should work on both sides of ==."""
         from datetime import datetime

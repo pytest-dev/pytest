@@ -1,0 +1,1 @@
+Fixed :func:`pytest.approx` incorrectly rejecting a :class:`datetime.timedelta` difference within the absolute tolerance when only its positive value is representable.
