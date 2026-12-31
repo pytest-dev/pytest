@@ -12,6 +12,54 @@ from _pytest.assertion.highlight import dummy_highlighter
 from _pytest.compat import assert_never
 
 
+# Above this many line pairs in one replaced block, ``_ndiff_lines`` skips the
+# character-level pass (the ``?`` hint lines): its cost grows with the
+# product of the block sizes, and ~1000 pairs is already ~0.1s (#7206).
+_NDIFF_MAX_REPLACE_PAIRS = 1000
+
+
+def _ndiff_lines(a: list[str], b: list[str]) -> Iterator[str]:
+    """``difflib.ndiff(a, b)`` that stays fast on large input.
+
+    Lines are matched the same way. A replaced block small enough keeps
+    ndiff's intraline ``?`` hints; a larger one is shown as removed and
+    added lines, so every line is still there (#7206).
+    """
+    import difflib
+
+    if len(a) * len(b) <= _NDIFF_MAX_REPLACE_PAIRS:
+        yield from difflib.ndiff(a, b)
+        return
+    # Equal leading and trailing lines first: SequenceMatcher treats lines
+    # repeated many times (e.g. runs of zero bytes) as junk and would
+    # otherwise mark them all as changed.
+    start = 0
+    while start < min(len(a), len(b)) and a[start] == b[start]:
+        start += 1
+    end = 0
+    while end < min(len(a), len(b)) - start and a[-1 - end] == b[-1 - end]:
+        end += 1
+    yield from ("  " + line for line in a[:start])
+    a_mid, b_mid = a[start : len(a) - end], b[start : len(b) - end]
+    matcher = difflib.SequenceMatcher(None, a_mid, b_mid)
+    for op, i1, i2, j1, j2 in matcher.get_opcodes():
+        if op == "equal":
+            yield from ("  " + line for line in a_mid[i1:i2])
+        elif op == "replace" and (i2 - i1) * (j2 - j1) <= _NDIFF_MAX_REPLACE_PAIRS:
+            yield from difflib.ndiff(a_mid[i1:i2], b_mid[j1:j2])
+        else:
+            # Like ndiff's own plain replace: the shorter block first.
+            removed = ["- " + line for line in a_mid[i1:i2]]
+            added = ["+ " + line for line in b_mid[j1:j2]]
+            if len(added) < len(removed):
+                yield from added
+                yield from removed
+            else:
+                yield from removed
+                yield from added
+    yield from ("  " + line for line in a[len(a) - end :])
+
+
 def _compare_eq_text(
     left: str,
     right: str,
@@ -43,11 +91,10 @@ def _format_text_block_lines(text: str) -> Iterator[str]:
 
 
 def _ndiff(expected: list[str], actual: list[str]) -> Iterator[str]:
-    """Align difflib's intraline markers with terminal columns."""
-    from difflib import ndiff
-
+    """Like ``difflib.ndiff``, fast on large input (see ``_ndiff_lines``),
+    with intraline markers aligned to terminal columns."""
     previous = ""
-    for line in ndiff(expected, actual):
+    for line in _ndiff_lines(expected, actual):
         if line.startswith("? ") and not previous.isascii():
             # ndiff emits one marker per code point, omits trailing spaces
             # and copies whitespace such as tabs from the source line.

@@ -1,0 +1,2 @@
+The verbose assertion "Full diff" no longer marks nested values as differing when they compare equal but have different representations, such as :data:`unittest.mock.ANY`.
+At ``-v`` it now folds long runs of equal items to the 3 items around each change; ``-vv`` still shows everything.
