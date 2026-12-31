@@ -1,0 +1,1 @@
+:globalvar:`pytest_plugins` now accepts relative module names such as ``".fixtures"``, resolved against the package of the module that declares them.
