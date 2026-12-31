@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 from pathlib import Path
+from typing import Any
 from typing import Literal
 
 from typing_extensions import assert_type
@@ -84,3 +85,13 @@ def check_mypy_bug_with_argvalues(x) -> None:
 
 def check_local_path_join(tmpdir: LocalPath) -> None:
     tmpdir.join("subdir", Path("example.txt"))
+
+
+# Issue #8073.
+def check_fixture_request_param_type(request: pytest.FixtureRequest[str]) -> None:
+    assert_type(request.param, str)
+
+
+# Issue #8073.
+def check_fixture_request_param_default(request: pytest.FixtureRequest) -> None:
+    assert_type(request.param, Any)
