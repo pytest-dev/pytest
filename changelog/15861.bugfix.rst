@@ -1,0 +1,1 @@
+Fixed ``--junitxml`` producing invalid XML when a ``record_property`` or ``record_testsuite_property`` name contained characters which are not valid in XML, by escaping property names like property values. ``record_xml_attribute`` now raises a ``ValueError`` for names which are not valid XML attribute names, instead of writing invalid XML.

@@ -1418,6 +1418,65 @@ def test_record_property_same_name(
     pnodes[1].assert_attr(name="foo", value="baz")
 
 
+def test_record_property_name_escaped(
+    pytester: Pytester, run_and_parse: RunAndParse
+) -> None:
+    """Property names are escaped like values, so control characters in a
+    name do not produce invalid XML."""
+    pytester.makepyfile(
+        r"""
+        def test_record(record_property):
+            record_property("weird\x01 key", "value\x02")
+        """
+    )
+    # run_and_parse parses the generated XML, which fails if it is not
+    # well-formed.
+    _result, dom = run_and_parse()
+    node = dom.get_first_by_tag("testsuite")
+    tnode = node.get_first_by_tag("testcase")
+    psnode = tnode.get_first_by_tag("properties")
+    pnode = psnode.get_first_by_tag("property")
+    pnode.assert_attr(name="weird#x01 key", value="value#x02")
+
+
+@pytest.mark.filterwarnings("ignore::pytest.PytestExperimentalApiWarning")
+@pytest.mark.parametrize(
+    "name",
+    ["weird name", "weird\x01name", "1abc", "", "a:b", 'a"b', "a=b"],
+)
+def test_record_attribute_invalid_name(pytester: Pytester, name: str) -> None:
+    """Attribute names cannot be escaped into validity, so invalid XML
+    attribute names are rejected with a clear error."""
+    pytester.makepyfile(
+        f"""
+        def test_record(record_xml_attribute):
+            record_xml_attribute({name!r}, "value")
+        """
+    )
+    result = pytester.runpytest("--junitxml=tests.xml", "-o", "junit_family=xunit1")
+    result.assert_outcomes(failed=1)
+    result.stdout.fnmatch_lines(
+        ["*ValueError: record_xml_attribute name * is not a valid XML attribute name*"]
+    )
+
+
+@pytest.mark.filterwarnings("ignore::pytest.PytestExperimentalApiWarning")
+def test_record_attribute_unusual_valid_name(
+    pytester: Pytester, run_and_parse: RunAndParse
+) -> None:
+    pytester.makepyfile(
+        """
+        def test_record(record_xml_attribute):
+            record_xml_attribute("my-attr.v2", "1")
+            record_xml_attribute("éclair", "2")
+        """
+    )
+    _result, dom = run_and_parse()
+    node = dom.get_first_by_tag("testsuite")
+    tnode = node.get_first_by_tag("testcase")
+    tnode.assert_attr(**{"my-attr.v2": "1", "éclair": "2"})
+
+
 @pytest.mark.parametrize("fixture_name", ["record_property", "record_xml_attribute"])
 def test_record_fixtures_without_junitxml(
     pytester: Pytester, fixture_name: str
@@ -1836,6 +1895,27 @@ def test_record_testsuite_property_type_checking(
     result.stdout.fnmatch_lines(
         ["*TypeError: name parameter needs to be a string, but int given"]
     )
+
+
+def test_record_testsuite_property_name_escaped(
+    pytester: Pytester, run_and_parse: RunAndParse
+) -> None:
+    """Testsuite property names are escaped like values, so control
+    characters in a name do not produce invalid XML."""
+    pytester.makepyfile(
+        r"""
+        def test_func(record_testsuite_property):
+            record_testsuite_property("bad\x03 name", "value\x04")
+        """
+    )
+    # run_and_parse parses the generated XML, which fails if it is not
+    # well-formed.
+    result, dom = run_and_parse()
+    assert result.ret == 0
+    node = dom.get_first_by_tag("testsuite")
+    properties_node = node.get_first_by_tag("properties")
+    pnode = properties_node.get_first_by_tag("property")
+    pnode.assert_attr(name="bad#x03 name", value="value#x04")
 
 
 @pytest.mark.parametrize("suite_name", ["my_suite", ""])

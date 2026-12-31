@@ -73,6 +73,24 @@ def bin_xml_escape(arg: object) -> str:
     return re.sub(illegal_xml_re, repl, str(arg))
 
 
+# A valid XML attribute name (the ``Name`` production, without namespace
+# prefixes, which would be unbound in the generated document): a letter or
+# underscore, followed by letters, digits, underscores, hyphens, or periods.
+# Unlike attribute *values*, names cannot be escaped into validity -- a name
+# containing a space or a control character can never appear in a
+# well-formed document -- so invalid names are rejected instead.
+_xml_attribute_name_re = re.compile(r"(?:[^\W\d_]|_)[\w.-]*\Z")
+
+
+def _check_xml_attribute_name(name: str) -> None:
+    __tracebackhide__ = True
+    if not _xml_attribute_name_re.match(name):
+        raise ValueError(
+            f"record_xml_attribute name {name!r} is not a valid XML "
+            "attribute name; use record_property for arbitrary names"
+        )
+
+
 # Budget for the ``message`` attribute of <failure> and <error> elements.
 # The full report is always written as the element text.
 MESSAGE_ATTR_BUDGET = 500
@@ -146,9 +164,10 @@ class _NodeReporter:
         self.nodes.append(node)
 
     def add_property(self, name: str, value: object) -> None:
-        self.properties.append((str(name), bin_xml_escape(value)))
+        self.properties.append((bin_xml_escape(name), bin_xml_escape(value)))
 
     def add_attribute(self, name: str, value: object) -> None:
+        _check_xml_attribute_name(str(name))
         self.attrs[str(name)] = bin_xml_escape(value)
 
     def make_properties_node(self) -> ET.Element | None:
@@ -357,7 +376,8 @@ def record_xml_attribute(request: FixtureRequest) -> Callable[[str, object], Non
     """Add extra xml attributes to the tag for the calling test.
 
     The fixture is callable with ``name, value``. The value is
-    automatically XML-encoded.
+    automatically XML-encoded. The name must be a valid XML attribute
+    name; use ``record_property`` for arbitrary names.
     """
     from _pytest.warning_types import PytestExperimentalApiWarning
 
@@ -382,6 +402,7 @@ def record_xml_attribute(request: FixtureRequest) -> Callable[[str, object], Non
         xml_attributes = request.node.stash.setdefault(xml_attributes_key, {})
 
         def add_attr(name: str, value: object) -> None:
+            _check_xml_attribute_name(str(name))
             xml_attributes[str(name)] = str(value)
 
         attr_func = add_attr
@@ -783,7 +804,7 @@ class LogXML:
     def add_global_property(self, name: str, value: object) -> None:
         __tracebackhide__ = True
         _check_record_param_type("name", name)
-        self.global_properties.append((name, bin_xml_escape(value)))
+        self.global_properties.append((bin_xml_escape(name), bin_xml_escape(value)))
 
     def _get_global_properties_node(self) -> ET.Element | None:
         """Return a Junit node containing custom properties, if any."""
