@@ -1904,6 +1904,26 @@ def test_pyargs_ignore_relative_path(
     result.assert_outcomes(passed=1)
 
 
+def test_pyargs_ignore_doctest_module(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    site_packages = pytester.path / "site-packages"
+    monkeypatch.syspath_prepend(site_packages)
+    pytester.makepyfile(
+        **{
+            "site-packages/pkg/__init__.py": "",
+            "site-packages/pkg/develop.py": '"""\n>>> 1 + 1\n3\n"""',
+            "site-packages/pkg/test_keep.py": "def test_keep(): pass",
+        }
+    )
+
+    result = pytester.runpytest(
+        "--doctest-modules", "--pyargs", "pkg", "--ignore=develop.py"
+    )
+    assert result.ret == 0
+    result.assert_outcomes(passed=1)
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows is case-insensitive")
 def test_pyargs_ignore_relative_path_case_insensitive(
     pytester: Pytester, monkeypatch: MonkeyPatch
