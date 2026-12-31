@@ -1985,3 +1985,207 @@ def test_shadowed_namespace_dir(
     if want is not None:
         (path.parent / "__init__.py").touch()
         assert _shadowed_namespace_dir(path, module_name, root_paths) is None
+
+
+class TestWarnings:
+    """Tests for warning output in doctests (#4732)."""
+
+    def test_warning_not_shown_by_default(self, pytester: Pytester) -> None:
+        """Without SHOW_WARNINGS or stderr redirection, warnings stay silent
+        in doctest output while remaining recorded in the summary."""
+        pytester.makeini(
+            """
+            [pytest]
+            filterwarnings = always
+            """
+        )
+        pytester.maketxtfile(
+            test_doc="""
+            >>> import warnings
+            >>> warnings.warn("Testing", UserWarning)
+        """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=1)
+        assert "1 warning" in result.stdout.str()
+
+    @pytest.mark.parametrize("config_mode", ["ini", "comment"])
+    def test_show_warnings(self, pytester: Pytester, config_mode: str) -> None:
+        """SHOW_WARNINGS renders each warning as ``Category: message`` in the
+        example output while still recording it in the warnings summary."""
+        if config_mode == "ini":
+            pytester.makeini(
+                """
+                [pytest]
+                doctest_optionflags = SHOW_WARNINGS
+                filterwarnings = always
+                """
+            )
+            comment = ""
+        else:
+            comment = "# doctest: +SHOW_WARNINGS"
+            pytester.makeini(
+                """
+                [pytest]
+                filterwarnings = always
+                """
+            )
+
+        pytester.maketxtfile(
+            test_doc=f"""
+            >>> import warnings
+            >>> warnings.warn("Testing", UserWarning) {comment}
+            UserWarning: Testing
+        """
+        )
+        pytester.makepyfile(
+            foo=f"""
+            def foo():
+                '''
+                >>> import warnings
+                >>> warnings.warn("Testing", UserWarning) {comment}
+                UserWarning: Testing
+                '''
+        """
+        )
+        result = pytester.runpytest("--doctest-modules")
+        result.assert_outcomes(passed=2)
+        assert "2 warnings" in result.stdout.str()
+
+    def test_show_warnings_keeps_return_value(self, pytester: Pytester) -> None:
+        """The warning appears before the example's return value."""
+        pytester.makeini(
+            """
+            [pytest]
+            filterwarnings = always
+            """
+        )
+        pytester.maketxtfile(
+            test_doc="""
+            >>> import warnings
+            >>> def f():
+            ...     warnings.warn("Testing", UserWarning)
+            ...     return 42
+            >>> f()  # doctest: +SHOW_WARNINGS
+            UserWarning: Testing
+            42
+        """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=1)
+        assert "1 warning" in result.stdout.str()
+
+    def test_show_warnings_only_for_flagged_example(self, pytester: Pytester) -> None:
+        """Inline +SHOW_WARNINGS affects only the example that enables it."""
+        pytester.makeini(
+            """
+            [pytest]
+            filterwarnings = always
+            """
+        )
+        pytester.maketxtfile(
+            test_doc="""
+            >>> import warnings
+            >>> warnings.warn("Shown", UserWarning)  # doctest: +SHOW_WARNINGS
+            UserWarning: Shown
+
+            >>> warnings.warn("Silent", UserWarning)
+        """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=1)
+        assert "2 warnings" in result.stdout.str()
+
+    def test_show_warnings_not_duplicated_with_stderr_redirect(
+        self, pytester: Pytester
+    ) -> None:
+        """Combining +SHOW_WARNINGS with stderr redirection emits the warning once."""
+        pytester.makeini(
+            """
+            [pytest]
+            filterwarnings = always
+            """
+        )
+        pytester.maketxtfile(
+            test_doc="""
+            >>> import sys, warnings
+            >>> sys.stderr = sys.stdout
+            >>> warnings.warn("Testing", UserWarning)  # doctest: +SHOW_WARNINGS
+            UserWarning: Testing
+        """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=1)
+        assert "1 warning" in result.stdout.str()
+
+    def test_show_warnings_without_warnings_plugin(self, pytester: Pytester) -> None:
+        """With -p no:warnings, +SHOW_WARNINGS does not duplicate warnings to stderr."""
+        pytester.maketxtfile(
+            test_doc="""
+            >>> import warnings
+            >>> warnings.warn("Testing", UserWarning)  # doctest: +SHOW_WARNINGS
+            UserWarning: Testing
+        """
+        )
+        result = pytester.runpytest_subprocess("-p", "no:warnings", "-s")
+        result.assert_outcomes(passed=1)
+        result.stderr.no_fnmatch_line("*UserWarning*")
+
+    def test_stderr_redirect(self, pytester: Pytester) -> None:
+        """A doctest redirecting sys.stderr to sys.stdout sees the warning text
+        as under ``python -m doctest``, and the warning is still recorded."""
+        pytester.makeini(
+            """
+            [pytest]
+            filterwarnings = always
+            """
+        )
+        pytester.maketxtfile(
+            test_doc="""
+            >>> import sys, warnings
+            >>> sys.stderr = sys.stdout
+            >>> warnings.warn("Testing", UserWarning)  # doctest: +ELLIPSIS
+            <...>:...: UserWarning: Testing
+              ...
+        """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=1)
+        assert "1 warning" in result.stdout.str()
+
+    def test_stderr_redirect_without_warnings_plugin(self, pytester: Pytester) -> None:
+        """With -p no:warnings, a redirected doctest does not print warnings twice."""
+        pytester.maketxtfile(
+            test_doc="""
+            >>> import sys, warnings
+            >>> sys.stderr = sys.stdout
+            >>> warnings.warn("Testing", UserWarning)  # doctest: +ELLIPSIS
+            <...>:...: UserWarning: Testing
+              ...
+        """
+        )
+        result = pytester.runpytest_subprocess("-p", "no:warnings")
+        result.assert_outcomes(passed=1)
+        assert "warnings summary" not in result.stdout.str()
+
+    def test_stderr_redirect_to_buffer(self, pytester: Pytester) -> None:
+        """Warnings are written to whatever stream replaced sys.stderr."""
+        pytester.makeini(
+            """
+            [pytest]
+            filterwarnings = always
+            """
+        )
+        pytester.maketxtfile(
+            test_doc="""
+            >>> import io, sys, warnings
+            >>> buf = io.StringIO()
+            >>> sys.stderr = buf
+            >>> warnings.warn("Testing", UserWarning)
+            >>> "UserWarning: Testing" in buf.getvalue()
+            True
+        """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=1)
+        assert "1 warning" in result.stdout.str()

@@ -276,6 +276,11 @@ This plugin is enabled by default but can be disabled entirely in your configura
 Or passing ``-p no:warnings`` in the command-line. This might be useful if your test suite handles warnings
 using an external system.
 
+.. note::
+
+    For matching warnings inside doctests, see
+    :ref:`warnings in doctests <doctest-warnings>`.
+
 
 .. _`deprecation-warnings`:
 

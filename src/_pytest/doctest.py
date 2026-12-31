@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from contextlib import contextmanager
 import functools
 import inspect
+import io
 import os
 from pathlib import Path
 import platform
@@ -20,6 +21,7 @@ import sys
 import traceback
 import types
 from typing import Any
+from typing import TextIO
 from typing import TYPE_CHECKING
 import warnings
 
@@ -301,9 +303,15 @@ class DoctestItem(Item):
         failures: list[doctest.DocTestFailure] = []
         optionflags = self.runner.optionflags
         try:
-            # Type ignored because we change the type of `out` from what
-            # doctest expects.
-            self.runner.run(self.dtest, out=failures)  # type: ignore[arg-type]
+            with _show_warnings_in_doctest(
+                self.runner,
+                # Without the warnings plugin, warnings are not recorded but
+                # written to stderr by the interpreter itself.
+                recorded=self.config.pluginmanager.hasplugin("warnings"),
+            ):
+                # Type ignored because we change the type of `out` from what
+                # doctest expects.
+                self.runner.run(self.dtest, out=failures)  # type: ignore[arg-type]
         finally:
             # Our runner can raise before doctest restores its option flags.
             self.runner.optionflags = optionflags
@@ -403,6 +411,7 @@ def _get_flag_lookup() -> dict[str, int]:
         ALLOW_UNICODE=_get_allow_unicode_flag(),
         ALLOW_BYTES=_get_allow_bytes_flag(),
         NUMBER=_get_number_flag(),
+        SHOW_WARNINGS=_get_show_warnings_flag(),
     )
 
 
@@ -464,6 +473,62 @@ def _check_all_skipped(test: doctest.DocTest) -> None:
     all_skipped = all(x.options.get(doctest.SKIP, False) for x in test.examples)
     if all_skipped:
         skip("all tests skipped by +SKIP option")
+
+
+@contextmanager
+def _show_warnings_in_doctest(
+    runner: doctest.DocTestRunner, *, recorded: bool
+) -> Generator[None]:
+    """Make warnings raised by doctest examples visible in doctest output.
+
+    pytest's warnings plugin runs every test inside
+    ``warnings.catch_warnings(record=True)``, which records warnings instead of
+    writing them to ``sys.stderr`` (#4732).
+
+    Two ways of matching warnings in doctests are supported:
+
+    * Examples with the ``SHOW_WARNINGS`` option flag receive each warning in
+      their output as ``Category: message``.
+    * Doctests that replaced ``sys.stderr`` (e.g. ``sys.stderr = sys.stdout``)
+      receive the formatted warning text on ``sys.stderr``, matching
+      ``python -m doctest``.
+
+    In both cases the warning is still recorded and shown in the warnings
+    summary. Only the public ``warnings.showwarning`` hook is wrapped so this
+    works uniformly across supported Python versions.
+    """
+    original_showwarning = warnings.showwarning
+    original_stderr = sys.stderr
+    show_warnings_flag = _get_show_warnings_flag()
+    # Absorb stderr output when SHOW_WARNINGS is active with `-p no:warnings`
+    # so the warning is not emitted a second time.
+    sink = io.StringIO()
+
+    def _showwarning(
+        message: Warning | str,
+        category: type[Warning],
+        filename: str,
+        lineno: int,
+        file: TextIO | None = None,
+        line: str | None = None,
+    ) -> None:
+        if runner.optionflags & show_warnings_flag:
+            sys.stdout.write(f"{category.__name__}: {message}\n")
+            target_file = (None if recorded else sink) if file is None else file
+            original_showwarning(message, category, filename, lineno, target_file, line)
+            return
+
+        original_showwarning(message, category, filename, lineno, file, line)
+        if recorded and file is None and sys.stderr is not original_stderr:
+            sys.stderr.write(
+                warnings.formatwarning(message, category, filename, lineno, line=line)
+            )
+
+    warnings.showwarning = _showwarning
+    try:
+        yield
+    finally:
+        warnings.showwarning = original_showwarning
 
 
 def _is_mocked(obj: object) -> bool:
@@ -750,6 +815,13 @@ def _get_number_flag() -> int:
     import doctest
 
     return doctest.register_optionflag("NUMBER")
+
+
+def _get_show_warnings_flag() -> int:
+    """Register and return the SHOW_WARNINGS flag."""
+    import doctest
+
+    return doctest.register_optionflag("SHOW_WARNINGS")
 
 
 def _get_report_choice(key: str) -> int:

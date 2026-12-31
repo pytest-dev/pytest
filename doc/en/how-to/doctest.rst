@@ -169,6 +169,84 @@ pytest also introduces new options:
 
   .. versionadded:: 5.1
 
+* ``SHOW_WARNINGS``: when enabled, warnings raised by an example are written to
+  the example's output as ``Category: message``::
+
+      >>> warnings.warn("Testing", UserWarning)  # doctest: +SHOW_WARNINGS
+      UserWarning: Testing
+
+  The warning is still recorded and shown in the warnings summary.
+  See :ref:`warnings in doctests <doctest-warnings>` for details.
+
+  .. versionadded:: 10.0
+
+
+.. _doctest-warnings:
+
+Warnings in doctests
+--------------------
+
+pytest :ref:`records warnings <warnings>` instead of writing them to
+``sys.stderr``, so warnings raised by a doctest example are normally not part
+of the example's output.
+
+To match a warning directly in doctest output, enable the ``SHOW_WARNINGS``
+option flag::
+
+    >>> import warnings
+    >>> def old_api():
+    ...     warnings.warn("use new_api() instead", DeprecationWarning)
+    ...     return 42
+    >>> old_api()  # doctest: +SHOW_WARNINGS
+    DeprecationWarning: use new_api() instead
+    42
+
+Each warning is written as ``Category: message`` without a path or line number,
+so no ``ELLIPSIS`` wildcard is needed and the return value is preserved. The
+warning is still recorded in pytest's warnings summary.
+
+The flag can also be enabled globally via :confval:`doctest_optionflags`:
+
+.. tab:: toml
+
+    .. code-block:: toml
+
+        [pytest]
+        doctest_optionflags = ["SHOW_WARNINGS"]
+
+.. tab:: ini
+
+    .. code-block:: ini
+
+        [pytest]
+        doctest_optionflags = SHOW_WARNINGS
+
+.. note::
+
+    ``SHOW_WARNINGS`` is a pytest-specific flag; doctests using it cannot be
+    run with plain ``python -m doctest``.
+
+Alternatively, doctests that redirect ``sys.stderr`` (such as
+``sys.stderr = sys.stdout``) also receive the standard formatted warning text
+on ``sys.stderr``, matching ``python -m doctest`` while still recording the
+warning in the summary::
+
+    >>> import sys, warnings
+    >>> sys.stderr = sys.stdout
+    >>> warnings.warn("Testing", UserWarning)  # doctest: +ELLIPSIS
+    <...>:...: UserWarning: Testing
+      ...
+
+.. note::
+
+    A doctest that redirects ``sys.stderr`` and expects no output will fail if
+    a warning is emitted. Warnings raised inside doctests also do not carry
+    ``tracemalloc`` allocation-site hints in the warnings summary.
+
+When the warnings plugin is disabled with ``-p no:warnings``, Python writes
+warnings directly to ``sys.stderr`` without recording them, and neither
+``SHOW_WARNINGS`` nor ``sys.stderr`` redirection emits duplicate output.
+
 
 Continue on failure
 -------------------
