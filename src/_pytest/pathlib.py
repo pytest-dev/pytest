@@ -873,17 +873,18 @@ def spec_matches_module_path(module_spec: ModuleSpec | None, module_path: Path) 
     return False
 
 
-# Implement a special _is_same function on Windows which returns True if the two filenames
-# compare equal, to circumvent os.path.samefile returning False for mounts in UNC (#7678).
-if sys.platform.startswith("win"):
+def _is_same(f1: str, f2: str) -> bool:
+    """Return whether two paths refer to the same file, following symlinks.
 
-    def _is_same(f1: str, f2: str) -> bool:
-        return Path(f1) == Path(f2) or os.path.samefile(f1, f2)
-
-else:
-
-    def _is_same(f1: str, f2: str) -> bool:
-        return os.path.samefile(f1, f2)
+    os.path.samefile() alone is not enough, because not every file system provides
+    a usable inode number / file ID: it can be 0 for every file (#14864), or change
+    between two calls for the same file (#7678, #15736). So only a matching file ID
+    is conclusive, otherwise the paths decide.
+    """
+    p1, p2 = Path(f1), Path(f2)
+    return (
+        p1 == p2 or _same_file_id(p1.stat(), p2.stat()) or p1.resolve() == p2.resolve()
+    )
 
 
 def module_name_from_path(path: Path, root: Path) -> str:
@@ -1174,17 +1175,20 @@ def safe_exists(p: Path) -> bool:
         return False
 
 
+def _same_file_id(s1: os.stat_result, s2: os.stat_result) -> bool:
+    """Like os.path.samestat(), but treat a zero file ID as unknown, not as equal.
+
+    On Windows st_ino is the file ID, which file systems are free to not support,
+    in which case it is 0 for every file -- WinFsp mounts such as sshfs-win are one
+    example. os.path.samestat() would then consider any two files on the volume to
+    be the same (python/cpython#78116, #14864).
+    """
+    return s1.st_ino != 0 and os.path.samestat(s1, s2)
+
+
 def samefile_nofollow(p1: Path, p2: Path) -> bool:
     """Test whether two paths reference the same actual file or directory.
 
     Unlike Path.samefile(), does not resolve symlinks.
     """
-    s1, s2 = p1.lstat(), p2.lstat()
-    # On Windows st_ino is the file ID, which file systems are free to not support,
-    # in which case it is 0 for every file -- WinFsp mounts such as sshfs-win are one
-    # example. os.path.samestat() would then consider any two files on the volume to
-    # be the same (python/cpython#78116), so treat a zero file ID as "unknown" and
-    # leave the caller with plain path comparison (#14864).
-    if s1.st_ino == 0 or s2.st_ino == 0:
-        return False
-    return os.path.samestat(s1, s2)
+    return _same_file_id(p1.lstat(), p2.lstat())
