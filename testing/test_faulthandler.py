@@ -1,11 +1,17 @@
 # mypy: allow-untyped-defs
 from __future__ import annotations
 
+import bdb
 import io
 import os
 import sys
 
+from _pytest import faulthandler as faulthandler_plugin
+from _pytest.debugging import pytestPDB
+from _pytest.faulthandler import dump_traceback_timer_key
+from _pytest.faulthandler import DumpTracebackTimer
 from _pytest.pytester import Pytester
+from _pytest.timing import MockTiming
 import pytest
 
 
@@ -212,26 +218,146 @@ def test_timeout_and_exit(pytester: Pytester, exit_on_timeout: bool) -> None:
     assert result.ret == 1
 
 
-@pytest.mark.parametrize("hook_name", ["pytest_enter_pdb", "pytest_exception_interact"])
-def test_cancel_timeout_on_hook(monkeypatch, hook_name) -> None:
-    """Make sure that we are cancelling any scheduled traceback dumping due
-    to timeout before entering pdb (pytest-dev/pytest-faulthandler#12) or any
-    other interactive exception (pytest-dev/pytest-faulthandler#14)."""
-    import faulthandler
+@pytest.mark.parametrize("name", ["test_call", "test_setup", "test_subtest"])
+def test_timeout_after_failure(pytester: Pytester, name: str) -> None:
+    """The timeout still covers whatever runs after a failure (#15180)."""
+    p = pytester.makepyfile(
+        """
+        import time
+        import pytest
 
-    from _pytest import faulthandler as faulthandler_plugin
+        @pytest.fixture
+        def hang():
+            yield
+            time.sleep(30)
 
-    called = []
+        @pytest.fixture
+        def broken(hang):
+            assert 0
 
-    monkeypatch.setattr(
-        faulthandler, "cancel_dump_traceback_later", lambda: called.append(1)
+        def test_call(hang):
+            assert 0
+
+        def test_setup(broken):
+            pass
+
+        def test_subtest(subtests):
+            with subtests.test():
+                assert 0
+            time.sleep(30)
+        """
     )
+    pytester.makeini(
+        """
+        [pytest]
+        faulthandler_timeout = 1
+        faulthandler_exit_on_timeout = true
+        """
+    )
+    result = pytester.runpytest_subprocess(f"{p}::{name}")
+    result.stderr.fnmatch_lines(["*most recent call first*"])
+    result.stdout.no_fnmatch_line("*1 failed*")
+    assert result.ret == 1
 
-    # call our hook explicitly, we can trust that pytest will call the hook
-    # for us at the appropriate moment
-    hook_func = getattr(faulthandler_plugin, hook_name)
-    hook_func()
-    assert called == [1]
+
+class TestDumpTracebackTimer:
+    @pytest.fixture
+    def armed(self, monkeypatch: pytest.MonkeyPatch) -> list[float]:
+        """The timeouts passed to faulthandler, emptied when cancelled."""
+        import faulthandler
+
+        armed: list[float] = []
+        monkeypatch.setattr(
+            faulthandler,
+            "dump_traceback_later",
+            lambda timeout, file, exit: armed.append(timeout),
+        )
+        monkeypatch.setattr(faulthandler, "cancel_dump_traceback_later", armed.clear)
+        return armed
+
+    @pytest.fixture
+    def item(self, pytester: Pytester) -> pytest.Item:
+        return pytester.getitem("def test_func(): pass")
+
+    @pytest.fixture
+    def timer(
+        self, armed: list[float], mock_timing: MockTiming, item: pytest.Item
+    ) -> DumpTracebackTimer:
+        """A running timer with a timeout of 10s, used by the plugin's hooks."""
+        timer = DumpTracebackTimer(10, file=2, exit=False)
+        item.config.stash[dump_traceback_timer_key] = timer
+        timer.resume()
+        return timer
+
+    def test_paused_time_does_not_count(
+        self, timer: DumpTracebackTimer, armed: list[float], mock_timing: MockTiming
+    ) -> None:
+        assert armed == [10]
+        mock_timing.sleep(4)
+        assert timer.pause()
+        assert not timer.pause()
+        assert armed == []
+        mock_timing.sleep(100)
+        timer.resume()
+        timer.resume()
+        assert armed == [6]
+
+    def test_not_resumed_when_expired(
+        self, timer: DumpTracebackTimer, armed: list[float], mock_timing: MockTiming
+    ) -> None:
+        mock_timing.sleep(11)
+        assert timer.pause()
+        timer.resume()
+        assert armed == []
+
+    def test_pdb(
+        self, timer: DumpTracebackTimer, armed: list[float], item: pytest.Item
+    ) -> None:
+        debugger = bdb.Bdb()
+        faulthandler_plugin.pytest_enter_pdb(item.config)
+        assert armed == []
+        faulthandler_plugin.pytest_leave_pdb(item.config, debugger)
+        assert armed == [10]
+
+    def test_pdb_might_prompt_again(
+        self,
+        timer: DumpTracebackTimer,
+        armed: list[float],
+        item: pytest.Item,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Stay paused with breakpoints left, and in a recursive debugger."""
+        debugger = bdb.Bdb()
+        faulthandler_plugin.pytest_enter_pdb(item.config)
+
+        with monkeypatch.context() as mp:
+            mp.setattr(debugger, "breaks", {__file__: [1]})
+            faulthandler_plugin.pytest_leave_pdb(item.config, debugger)
+            assert armed == []
+        with monkeypatch.context() as mp:
+            mp.setattr(pytestPDB, "_recursive_debug", 1)
+            faulthandler_plugin.pytest_leave_pdb(item.config, debugger)
+            assert armed == []
+
+        # A later failure does not resume it either.
+        hook = faulthandler_plugin.pytest_exception_interact(item)
+        next(hook)
+        with pytest.raises(StopIteration):
+            next(hook)
+        assert armed == []
+
+    def test_exception_interact(
+        self,
+        timer: DumpTracebackTimer,
+        armed: list[float],
+        item: pytest.Item,
+    ) -> None:
+        hook = faulthandler_plugin.pytest_exception_interact(item)
+        next(hook)
+        assert armed == []
+        with pytest.raises(StopIteration):
+            next(hook)
+        assert armed == [10]
 
 
 def test_already_initialized_crash(pytester: Pytester) -> None:
