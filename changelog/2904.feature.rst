@@ -1,0 +1,2 @@
+Static and class method tests are now collected from test classes that define ``__init__`` or ``__new__``; pytest runs them without instantiating the class.
+Instance methods of such classes are still not collected, and a :class:`~pytest.PytestCollectionWarning` names them.

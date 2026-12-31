@@ -500,7 +500,14 @@ class PyCollector(PyobjMixin, nodes.Collector, abc.ABC):
         if hasattr(module, "pytest_generate_tests"):
             methods.append(module.pytest_generate_tests)
         if cls is not None and hasattr(cls, "pytest_generate_tests"):
-            methods.append(cls().pytest_generate_tests)
+            assert clscol is not None
+            if clscol._has_constructor():
+                # The class is never instantiated (#2904), so only a
+                # static or class method hook can be called.
+                if _is_static_or_classmethod(cls, "pytest_generate_tests"):
+                    methods.append(cls.pytest_generate_tests)
+            else:
+                methods.append(cls().pytest_generate_tests)
         self.ihook.pytest_generate_tests.call_extra(methods, dict(metafunc=metafunc))
 
         if not metafunc._calls:
@@ -856,27 +863,54 @@ class Class(PyCollector):
     def newinstance(self):
         return self.obj()
 
+    def _has_constructor(self) -> bool:
+        """Whether the class defines its own ``__init__`` or ``__new__``.
+
+        pytest does not instantiate such classes; only their static and class
+        methods can be collected as tests (#2904).
+        """
+        return hasinit(self.obj) or hasnew(self.obj)
+
+    def _collect_without_instance(self) -> list[nodes.Item | nodes.Collector]:
+        """Collect a class that has its own constructor, without instantiating
+        it: only its static and class method tests run (#2904)."""
+        assert self.parent is not None
+        constructor = "__init__" if hasinit(self.obj) else "__new__"
+        self._register_setup_class_fixture()
+        self.session._fixturemanager.parsefactories(holder=self.obj, node=self)
+        items: list[nodes.Item | nodes.Collector] = []
+        skipped: list[str] = []
+        for item in super().collect():
+            if isinstance(item, Function) and not _is_static_or_classmethod(
+                self.obj, item.originalname
+            ):
+                skipped.append(item.originalname)
+            else:
+                items.append(item)
+        if not items:
+            self.warn(
+                PytestCollectionWarning(
+                    f"cannot collect test class {self.obj.__name__!r} because it has a "
+                    f"{constructor} constructor (from: {self.parent.nodeid})"
+                )
+            )
+        elif skipped:
+            self.warn(
+                PytestCollectionWarning(
+                    f"cannot collect test methods {', '.join(dict.fromkeys(skipped))} "
+                    f"of test class "
+                    f"{self.obj.__name__!r} because it has a {constructor} constructor, "
+                    f"only static and class methods are collected "
+                    f"(from: {self.parent.nodeid})"
+                )
+            )
+        return items
+
     def collect(self) -> Iterable[nodes.Item | nodes.Collector]:
         if not safe_getattr(self.obj, "__test__", True):
             return []
-        if hasinit(self.obj):
-            assert self.parent is not None
-            self.warn(
-                PytestCollectionWarning(
-                    f"cannot collect test class {self.obj.__name__!r} because it has a "
-                    f"__init__ constructor (from: {self.parent.nodeid})"
-                )
-            )
-            return []
-        elif hasnew(self.obj):
-            assert self.parent is not None
-            self.warn(
-                PytestCollectionWarning(
-                    f"cannot collect test class {self.obj.__name__!r} because it has a "
-                    f"__new__ constructor (from: {self.parent.nodeid})"
-                )
-            )
-            return []
+        if self._has_constructor():
+            return self._collect_without_instance()
 
         self._register_setup_class_fixture()
         self._register_setup_method_fixture()
@@ -951,6 +985,11 @@ class Class(PyCollector):
             scope="function",
             autouse=True,
         )
+
+
+def _is_static_or_classmethod(cls: type, name: str) -> bool:
+    attr = inspect.getattr_static(cls, name, None)
+    return isinstance(attr, staticmethod | classmethod)
 
 
 def hasinit(obj: object) -> bool:
@@ -1881,6 +1920,10 @@ class Function(PyobjMixin, nodes.Item):
 
     def _getinstance(self):
         if isinstance(self.parent, Class):
+            if self.parent._has_constructor():
+                # Static and class methods of a class with its own
+                # constructor run without an instance (#2904).
+                return None
             # Each Function gets a fresh class instance.
             return self.parent.newinstance()
         else:
