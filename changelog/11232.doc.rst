@@ -1,0 +1,1 @@
+The HTML plugin list now supports filtering and sorting by name, summary, release date, status, and requirements.

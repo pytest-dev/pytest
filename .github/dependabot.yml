@@ -27,3 +27,10 @@ updates:
     github-actions:
       patterns:
       - "*"
+- package-ecosystem: npm
+  directory: "/doc/en"
+  schedule:
+    interval: weekly
+    time: "03:00"
+  cooldown:
+    default-days: 7
