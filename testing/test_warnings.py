@@ -1279,3 +1279,134 @@ def test_pythonwarnings_not_duplicated(pytester: Pytester) -> None:
     warnings_list = config.known_args_namespace.pythonwarnings
     assert warnings_list is not None
     assert warnings_list == ["error"]
+
+
+class TestWarningsTraceback:
+    """-vv shows where a warning was issued from (#3559)."""
+
+    @pytest.fixture
+    def warning_in_helper(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            import warnings
+            import pytest
+
+            def lib():
+                warnings.warn("old api", DeprecationWarning, stacklevel=2)
+
+            def helper():
+                lib()
+
+            @pytest.fixture
+            def fx():
+                helper()
+
+            def test_direct():
+                helper()
+
+            def test_fixture(fx):
+                pass
+            """
+        )
+
+    @pytest.mark.parametrize("verbosity", ["-q", "", "-v"])
+    def test_hidden_below_vv(
+        self, pytester: Pytester, warning_in_helper, verbosity: str
+    ) -> None:
+        result = pytester.runpytest(*filter(None, [verbosity]))
+        result.stdout.fnmatch_lines(
+            [
+                "*test_hidden_below_vv.py::test_direct",
+                "*test_hidden_below_vv.py::test_fixture",
+                "*DeprecationWarning: old api",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*Issued from:*")
+
+    def test_shows_user_stack(self, pytester: Pytester, warning_in_helper) -> None:
+        result = pytester.runpytest("-vv")
+        result.stdout.fnmatch_lines(
+            [
+                "*test_shows_user_stack.py::test_direct",
+                "*DeprecationWarning: old api",
+                "*Issued from:",
+                '*File "*test_shows_user_stack.py", line *, in test_direct',
+                '*File "*test_shows_user_stack.py", line *, in helper',
+                '*File "*test_shows_user_stack.py", line *, in lib',
+                "*test_shows_user_stack.py::test_fixture",
+                "*DeprecationWarning: old api",
+                "*Issued from:",
+                '*File "*test_shows_user_stack.py", line *, in fx',
+                '*File "*test_shows_user_stack.py", line *, in helper',
+                '*File "*test_shows_user_stack.py", line *, in lib',
+                "*2 passed, 2 warnings*",
+            ]
+        )
+        # pytest and pluggy internals are cut off.
+        result.stdout.no_fnmatch_line("*_pytest/*")
+        result.stdout.no_fnmatch_line("*pluggy/*")
+
+    @pytest.mark.filterwarnings("always::UserWarning")
+    def test_collection_warning(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            import warnings
+            warnings.warn(UserWarning("at import"))
+
+            def test_it():
+                pass
+            """
+        )
+        result = pytester.runpytest("-vv")
+        result.stdout.fnmatch_lines(
+            [
+                "*UserWarning: at import",
+                "*Issued from:",
+                '*File "*test_collection_warning.py", line 2, in <module>',
+            ]
+        )
+        result.stdout.no_fnmatch_line("*importlib*")
+
+    def test_recwarn_unaffected(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            import warnings
+            import pytest
+
+            def test_it():
+                with pytest.warns(UserWarning, match="caught"):
+                    warnings.warn(UserWarning("caught"))
+            """
+        )
+        result = pytester.runpytest("-vv")
+        result.assert_outcomes(passed=1, warnings=0)
+
+    def test_keeps_tracemalloc_source(
+        self, pytester: Pytester, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        pytest.importorskip("tracemalloc")
+        monkeypatch.setenv("PYTHONTRACEMALLOC", "20")
+        pytester.makepyfile(
+            """
+            def test_resource_warning(tmp_path):
+                p = tmp_path.joinpath("foo.txt")
+                p.write_text("hello", encoding="utf-8")
+                f = p.open("r", encoding="utf-8")
+                del f
+            """
+        )
+        result = pytester.run(sys.executable, "-Xdev", "-m", "pytest", "-vv")
+        result.stdout.fnmatch_lines(
+            ["*ResourceWarning* unclosed file*", "*Object allocated at*", "*1 passed*"]
+        )
+
+    def test_direct_showwarning_call(self) -> None:
+        """Called outside warnings._showwarnmsg(), the record is rebuilt."""
+        from _pytest.warnings import record_warning_with_stack
+
+        log: list[warnings.WarningMessage] = []
+        record_warning_with_stack(log, UserWarning("direct"), UserWarning, "x.py", 3)
+        [msg] = log
+        assert str(msg.message) == "direct"
+        assert (msg.filename, msg.lineno, msg.source) == ("x.py", 3, None)
+        assert msg._pytest_stack[-1].name == "test_direct_showwarning_call"  # type: ignore[attr-defined]
