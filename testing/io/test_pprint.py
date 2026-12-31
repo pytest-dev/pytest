@@ -603,6 +603,13 @@ class TestPformatLines:
         assert pp.pformat_lines(obj, max_lines=5) == pp.pformat(obj).splitlines()
 
 
+def test_pformat_counter_with_unorderable_counts() -> None:
+    pp = PrettyPrinter()
+    assert pp.pformat(Counter({"x": "s", "y": 1})) == (
+        "Counter({\n    'x': 's',\n    'y': 1,\n})"
+    )
+
+
 def test_pformat_sorts_heterogeneous_set() -> None:
     # The set sort tries a natural sort first and falls back to a key
     # that compares the element types' names only for unorderable
