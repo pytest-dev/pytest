@@ -1,0 +1,1 @@
+Fixed live logging (:confval:`log_cli`) with :ref:`subtests <subtests>`: records logged after a subtest no longer start a new ``live log logreport`` section, and are no longer written on the same line as the subtest's outcome.

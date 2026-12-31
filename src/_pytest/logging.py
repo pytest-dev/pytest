@@ -39,6 +39,7 @@ from _pytest.fixtures import fixture
 from _pytest.fixtures import FixtureRequest
 from _pytest.main import Session
 from _pytest.monkeypatch import MonkeyPatch
+from _pytest.reports import TestReport
 from _pytest.stash import StashKey
 from _pytest.terminal import TerminalReporter
 
@@ -837,7 +838,15 @@ class LoggingPlugin:
         self.log_cli_handler.set_when("start")
 
     @hookimpl
-    def pytest_runtest_logreport(self) -> None:
+    def pytest_runtest_logreport(self, report: TestReport) -> None:
+        # Imported here: the subtests module imports this one.
+        from _pytest.subtests import SubtestReport
+
+        # A subtest is reported while its test phase is still running, so its
+        # report does not end the phase: keep showing the live logs of the
+        # phase in its own section.
+        if isinstance(report, SubtestReport):
+            return
         self.log_cli_handler.set_when("logreport")
 
     @contextmanager
@@ -967,6 +976,10 @@ class _LiveLoggingStreamHandler(logging_StreamHandler):
                 if not self._test_outcome_written:
                     self._test_outcome_written = True
                     self.stream.write("\n")
+            if self.stream._width_of_current_line > 0:
+                # Something else was written to the current line, e.g. the
+                # outcome of a subtest: start the log record on a new line.
+                self.stream.write("\n")
             if not self._section_name_shown and self._when:
                 self.stream.section("live log " + self._when, sep="-", bold=True)
                 self._section_name_shown = True
