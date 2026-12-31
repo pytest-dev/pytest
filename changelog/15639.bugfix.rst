@@ -1,0 +1,1 @@
+Subtest results of :meth:`unittest.TestCase.subTest` blocks are now written to the terminal, instead of ending up in the test's captured stdout under the default ``--capture=fd``.
