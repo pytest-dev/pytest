@@ -72,6 +72,7 @@ ADDITIONAL_PROJECTS = {  # set of additional projects to consider as plugins
     "databricks-labs-pytester",
     "tursu",
     "syrupy",
+    "httpx2-respx",
 }
 
 
