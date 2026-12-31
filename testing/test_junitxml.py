@@ -2074,3 +2074,58 @@ def test_shorten_message_before_escaping() -> None:
     """Shortening happens on the raw text, so escapes are never split."""
     escaped = bin_xml_escape(shorten_message("\x1b" * 20, budget=5))
     assert escaped == "#x1B" * 5 + "...\n[truncated; full report in element text]"
+
+
+@pytest.mark.parametrize(
+    ("env", "cli_args"),
+    [
+        pytest.param({"PY_COLORS": "1"}, (), id="PY_COLORS=1"),
+        pytest.param({"FORCE_COLOR": "1"}, (), id="FORCE_COLOR=1"),
+        pytest.param({}, ("--color=yes",), id="--color=yes"),
+    ],
+)
+def test_junitxml_no_ansi_escape_codes(
+    pytester: Pytester,
+    run_and_parse: RunAndParse,
+    monkeypatch: MonkeyPatch,
+    env: dict[str, str],
+    cli_args: tuple[str, ...],
+) -> None:
+    """ANSI escape sequences from terminal coloring must not leak into JUnit XML (#2560)."""
+    # Clear pytester's default PY_COLORS=0 so FORCE_COLOR takes effect cleanly.
+    monkeypatch.delenv("PY_COLORS", raising=False)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+
+    pytester.makepyfile(
+        test_fail="""
+            def test_fail():
+                assert False
+
+            def test_missing_fixture(unknown_fixture):
+                pass
+        """,
+        test_collect_err="syntax error\n",
+    )
+
+    result, dom = run_and_parse(
+        "--continue-on-collection-errors", *cli_args, family="xunit2"
+    )
+    assert result.ret != 0
+
+    # Terminal output should still be colored.
+    assert "\x1b[" in result.stdout.str()
+
+    # JUnit XML must not contain raw or bin_xml_escape'd ANSI escape codes.
+    xml_text = dom.toxml()
+    assert "\x1b" not in xml_text
+    assert "#x1B" not in xml_text
+
+    fnode = dom.get_first_by_tag("failure")
+    fnode.assert_attr(message="assert False")
+    assert "E       assert False" in fnode.text
+
+    errors = dom.find_by_tag("error")
+    assert len(errors) == 2
+    assert any("unknown_fixture" in e.text for e in errors)
+    assert any("SyntaxError" in e.text for e in errors)
