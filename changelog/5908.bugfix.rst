@@ -1,0 +1,1 @@
+Live logging (``--log-cli-level``) no longer suspends output capture to write its records, so it no longer replaces streams a test installed over capture, such as those of doctest or :func:`contextlib.redirect_stdout`; previously their output was lost.

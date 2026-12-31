@@ -725,6 +725,13 @@ class LoggingPlugin:
             assert terminal_reporter is not None
             capture_manager = config.pluginmanager.get_plugin("capturemanager")
             # if capturemanager plugin is disabled, live logging still works.
+            # A replacement reporter that does not set the flag keeps the
+            # suspending behaviour.
+            if getattr(terminal_reporter, "_bypasses_capture", False):
+                # The reporter writes past capture (#8973), so there is no need
+                # to suspend it -- which would replace streams that tests or
+                # doctest installed over the capture ones (#5908).
+                capture_manager = None
             self.log_cli_handler: (
                 _LiveLoggingStreamHandler | _LiveLoggingNullHandler
             ) = _LiveLoggingStreamHandler(terminal_reporter, capture_manager)
