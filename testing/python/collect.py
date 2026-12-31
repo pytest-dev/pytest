@@ -95,6 +95,121 @@ class TestModule:
             ]
         )
 
+    def test_duplicate_package_init_hint(self, pytester: Pytester) -> None:
+        a = pytester.mkdir("a")
+        a_tests = a / "tests"
+        a_tests.mkdir()
+        a_tests.joinpath("__init__.py").touch()
+        a_tests.joinpath("test_a.py").write_text(
+            "def test_a(): pass\n", encoding="utf-8"
+        )
+
+        b = pytester.mkdir("b")
+        b_tests = b / "tests"
+        b_tests.mkdir()
+        b_tests.joinpath("__init__.py").touch()
+        b_tests.joinpath("test_b.py").write_text(
+            "def test_b(): pass\n", encoding="utf-8"
+        )
+
+        result = pytester.runpytest()
+        result.stdout.fnmatch_lines(
+            [
+                "ImportError while importing test module*test_b.py*",
+                "Hint: parent package 'tests' is already imported from '*a*tests', which conflicts with '*b*tests'.",
+                "To fix this, you can:",
+                "  - add __init__.py to the parent directories,",
+                "  - rename one of the packages,",
+                "  - set consider_namespace_packages = true, or",
+                "  - use --import-mode=importlib.",
+            ]
+        )
+
+    def test_missing_third_party_import_keeps_old_hint(
+        self, pytester: Pytester
+    ) -> None:
+        pkg = pytester.mkdir("pkg")
+        pkg.joinpath("__init__.py").touch()
+        pkg.joinpath("test_missing.py").write_text(
+            "import nonexistent_third_party_pkg_xyz\ndef test_a(): pass\n",
+            encoding="utf-8",
+        )
+        result = pytester.runpytest()
+        result.stdout.fnmatch_lines(
+            [
+                "ImportError while importing test module*test_missing.py*",
+                "Hint: make sure your test modules/packages have valid Python names.",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*parent package*")
+
+    def test_importlib_mode_skips_parent_package_hint(self, pytester: Pytester) -> None:
+        a = pytester.mkdir("a")
+        a_tests = a / "tests"
+        a_tests.mkdir()
+        a_tests.joinpath("__init__.py").touch()
+        a_tests.joinpath("test_a.py").write_text(
+            "def test_a(): pass\n", encoding="utf-8"
+        )
+
+        b = pytester.mkdir("b")
+        b_tests = b / "tests"
+        b_tests.mkdir()
+        b_tests.joinpath("__init__.py").touch()
+        b_tests.joinpath("test_b.py").write_text(
+            "import nonexistent_third_party_pkg_xyz\ndef test_b(): pass\n",
+            encoding="utf-8",
+        )
+
+        result = pytester.runpytest("--import-mode=importlib")
+        result.stdout.fnmatch_lines(
+            [
+                "ImportError while importing test module*test_b.py*",
+                "Hint: make sure your test modules/packages have valid Python names.",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*parent package*")
+
+    def test_package_init_missing_import_keeps_old_hint(
+        self, pytester: Pytester
+    ) -> None:
+        pkg = pytester.mkdir("pkg")
+        pkg.joinpath("__init__.py").write_text(
+            "import nonexistent_third_party_pkg_xyz\n", encoding="utf-8"
+        )
+        pkg.joinpath("test_a.py").write_text("def test_a(): pass\n", encoding="utf-8")
+
+        result = pytester.runpytest()
+        result.stdout.fnmatch_lines(
+            [
+                "ImportError while importing test module*test_a.py*",
+                "Hint: make sure your test modules/packages have valid Python names.",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*parent package*")
+
+    def test_module_shadowing_package_reports_conflict(
+        self, pytester: Pytester
+    ) -> None:
+        a = pytester.mkdir("a")
+        a.joinpath("tests.py").write_text("def test_a(): pass\n", encoding="utf-8")
+
+        b = pytester.mkdir("b")
+        b_tests = b / "tests"
+        b_tests.mkdir()
+        b_tests.joinpath("__init__.py").touch()
+        b_tests.joinpath("test_b.py").write_text(
+            "def test_b(): pass\n", encoding="utf-8"
+        )
+
+        result = pytester.runpytest("a/tests.py", "b/tests/test_b.py")
+        result.stdout.fnmatch_lines(
+            [
+                "Hint: parent package 'tests' is already imported from '*tests.py', "
+                "which conflicts with '*b*tests'.",
+            ]
+        )
+
     @pytest.mark.parametrize("verbose", [0, 1, 2])
     def test_show_traceback_import_error(
         self, pytester: Pytester, verbose: int

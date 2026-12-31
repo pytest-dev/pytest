@@ -76,6 +76,7 @@ from _pytest.mark.structures import MarkDecorator
 from _pytest.mark.structures import normalize_mark_list
 from _pytest.outcomes import fail
 from _pytest.outcomes import skip
+from _pytest.pathlib import find_conflicting_parent_package
 from _pytest.pathlib import fnmatch_ex
 from _pytest.pathlib import import_path
 from _pytest.pathlib import ImportPathMismatchError
@@ -563,9 +564,30 @@ def importtestmodule(
             else exc_info.exconly()
         )
         formatted_tb = str(exc_repr)
+        conflict = None
+        if config.getoption("importmode") != "importlib":
+            conflict = find_conflicting_parent_package(
+                path,
+                consider_namespace_packages=config.getini(
+                    "consider_namespace_packages"
+                ),
+            )
+        if conflict is not None:
+            pkg_name, existing_dir, expected_dir = conflict
+            hint = (
+                f"Hint: parent package '{pkg_name}' is already imported from "
+                f"'{existing_dir}', which conflicts with '{expected_dir}'.\n"
+                "To fix this, you can:\n"
+                "  - add __init__.py to the parent directories,\n"
+                "  - rename one of the packages,\n"
+                "  - set consider_namespace_packages = true, or\n"
+                "  - use --import-mode=importlib."
+            )
+        else:
+            hint = "Hint: make sure your test modules/packages have valid Python names."
         raise nodes.Collector.CollectError(
             f"ImportError while importing test module '{path}'.\n"
-            "Hint: make sure your test modules/packages have valid Python names.\n"
+            f"{hint}\n"
             "Traceback:\n"
             f"{formatted_tb}"
         ) from e
