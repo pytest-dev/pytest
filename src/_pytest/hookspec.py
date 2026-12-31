@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from _pytest.config.argparsing import Parser
     from _pytest.fixtures import FixtureDef
     from _pytest.fixtures import SubRequest
+    from _pytest.looponfail import LoopOnFailWatcher
     from _pytest.main import Session
     from _pytest.nodes import Collector
     from _pytest.nodes import Item
@@ -1263,6 +1264,26 @@ def pytest_exception_interact(
 
     Any conftest file can implement this hook. For a given node, only conftest
     files in parent directories of the node are consulted.
+    """
+
+
+@hookspec(firstresult=True)
+def pytest_looponfail_watcher(config: Config) -> LoopOnFailWatcher | None:
+    """Return the object which waits for file changes for ``--looponfail``.
+
+    It is called once, before the first test run. The object needs a ``wait()`` method
+    which blocks until a file has changed since the hook was called, or since the last
+    time ``wait()`` returned.
+
+    Stops at first non-None result, see :ref:`firstresult`. By default, Python files
+    below the :ref:`rootdir <rootdir>` are polled.
+
+    :param config: The pytest config object.
+
+    Use in conftest plugins
+    =======================
+
+    This hook is only called for :ref:`initial conftests <pluginorder>`.
     """
 
 
