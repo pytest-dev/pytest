@@ -54,6 +54,8 @@ class Scope(Enum):
         return _ALL_SCOPES[index + 1]
 
     def __lt__(self, other: Scope) -> bool:
+        if not isinstance(other, Scope):
+            return NotImplemented
         self_index = _SCOPE_INDICES[self]
         other_index = _SCOPE_INDICES[other]
         return self_index < other_index
