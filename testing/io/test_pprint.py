@@ -558,6 +558,15 @@ class TestPformatLines:
         lines = pp.pformat_lines(data, max_chars=640)
         assert sum(len(line) for line in lines) < 200_000  # bailed, didn't format all 3
 
+    def test_char_budget_counts_visible_characters(self) -> None:
+        pp = PrettyPrinter()
+        data = list(range(50))
+        full = pp.pformat(data).splitlines()
+        lines = pp.pformat_lines(data, max_chars=100)
+        assert len(lines) < len(full)
+        assert lines[:-1] == full[: len(lines) - 1]
+        assert sum(len(line) for line in lines) > 100
+
     def test_nested_element_respects_line_budget(self) -> None:
         # ``len(object)`` is only a *lower* bound on the line count: a
         # single nested element expands to many lines. The lazy pull must
@@ -592,6 +601,13 @@ class TestPformatLines:
         pp = PrettyPrinter()
         obj = Sized()
         assert pp.pformat_lines(obj, max_lines=5) == pp.pformat(obj).splitlines()
+
+
+def test_pformat_counter_with_unorderable_counts() -> None:
+    pp = PrettyPrinter()
+    assert pp.pformat(Counter({"x": "s", "y": 1})) == (
+        "Counter({\n    'x': 's',\n    'y': 1,\n})"
+    )
 
 
 def test_pformat_sorts_heterogeneous_set() -> None:

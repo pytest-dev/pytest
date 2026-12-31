@@ -113,7 +113,7 @@ class PrettyPrinter:
         reach it, so a huge object costs O(budget) rather than O(N).
 
         The budget is a stopping condition, not a precise cut: formatting
-        stops on the first piece of output that reaches it, so the result
+        stops on the first piece of output that exceeds it, so the result
         may slightly overshoot the bound.
         """
         if max_lines is None and max_chars is None:
@@ -124,14 +124,14 @@ class PrettyPrinter:
         for chunk in self._format(object, 0, 0, set(), 0):
             chunks.append(chunk)
             if max_chars is not None:
-                n_chars += len(chunk)
+                n_chars += len(chunk) - chunk.count("\n")
             if max_lines is not None and "\n" in chunk:
                 # Guard the count: most chunks (brackets, indents, item
                 # reprs) have no newline, and skipping the call on them
                 # is meaningfully cheaper than counting every chunk.
                 n_lines += chunk.count("\n")
             if (max_lines is not None and n_lines >= max_lines) or (
-                max_chars is not None and n_chars >= max_chars
+                max_chars is not None and n_chars > max_chars
             ):
                 break
         return "".join(chunks).splitlines()
@@ -535,7 +535,10 @@ class PrettyPrinter:
 
         if object:
             yield "{"
-            items = object.most_common()
+            try:
+                items = object.most_common()
+            except TypeError:
+                items = object.items()
             yield from self._format_dict_items(items, indent, allowance, context, level)
             yield "}"
 

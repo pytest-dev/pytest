@@ -1083,6 +1083,34 @@ class TestApprox:
         ):
             approx(x)
 
+    def test_nested_mapping_error_uses_expanded_format(self) -> None:
+        with pytest.raises(TypeError) as excinfo:
+            approx({"outer": {"inner": 1}})
+
+        assert str(excinfo.value) == (
+            "pytest.approx() does not support nested dictionaries: "
+            "key='outer' value={'inner': 1}\n"
+            "  full mapping={\n"
+            "    'outer': {\n"
+            "        'inner': 1,\n"
+            "    },\n"
+            "}"
+        )
+
+    def test_nested_sequence_error_uses_expanded_format(self) -> None:
+        with pytest.raises(TypeError) as excinfo:
+            approx([[1]])
+
+        assert str(excinfo.value) == (
+            "pytest.approx() does not support nested data structures: "
+            "[1] at index 0\n"
+            "  full sequence: [\n"
+            "    [\n"
+            "        1,\n"
+            "    ],\n"
+            "]"
+        )
+
     @pytest.mark.parametrize(
         "expected, actual",
         [

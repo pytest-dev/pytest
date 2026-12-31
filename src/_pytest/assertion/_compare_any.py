@@ -5,8 +5,8 @@ from collections.abc import Mapping
 from collections.abc import Sequence
 from collections.abc import Set as AbstractSet
 import dataclasses
-import pprint
 
+from _pytest._io.pprint import PrettyPrinter
 from _pytest.assertion._compare_mapping import _compare_eq_mapping
 from _pytest.assertion._compare_sequence import _compare_eq_iterable
 from _pytest.assertion._compare_sequence import _compare_eq_sequence
@@ -95,6 +95,15 @@ def _compare_eq_any(
         )
 
 
+def _format_field_names(names: list[str], highlighter: _HighlightFunc) -> Iterator[str]:
+    """Keep short field lists inline so the drill-down is not truncated."""
+    formatted = repr(names)
+    if len(formatted) <= 80:
+        yield highlighter(formatted)
+    else:
+        yield from (highlighter(line) for line in PrettyPrinter().pformat_lines(names))
+
+
 def _compare_eq_cls(
     left: object,
     right: object,
@@ -130,10 +139,10 @@ def _compare_eq_cls(
         yield f"Omitting {len(same)} identical items, use -vv to show"
     elif same:
         yield "Matching attributes:"
-        yield from highlighter(pprint.pformat(same)).splitlines()
+        yield from _format_field_names(same, highlighter)
     if diff:
         yield "Differing attributes:"
-        yield from highlighter(pprint.pformat(diff)).splitlines()
+        yield from _format_field_names(diff, highlighter)
         for field in diff:
             field_left = getattr(left, field)
             field_right = getattr(right, field)

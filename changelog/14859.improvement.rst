@@ -1,0 +1,1 @@
+pytest now formats supported containers with one item per line in assertion explanations, ``pytest.warns`` failure messages, and ``pytest.approx`` errors. Dictionaries keep their insertion order in ``pytest.approx`` mapping errors.
