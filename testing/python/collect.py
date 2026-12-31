@@ -1538,7 +1538,9 @@ def test_keep_duplicates(pytester: Pytester) -> None:
         ),
         encoding="utf-8",
     )
-    result = pytester.runpytest("--keep-duplicates", str(a), str(a))
+    result = pytester.runpytest(
+        "--keep-duplicates", "-W", "ignore::pytest.PytestWarning", str(a), str(a)
+    )
     result.stdout.fnmatch_lines(["*collected 2 item*"])
 
 
@@ -1713,7 +1715,12 @@ def test_collection_hierarchy(pytester: Pytester) -> None:
     result.stdout.fnmatch_lines(full, consecutive=True)
 
     result = pytester.runpytest(
-        "top/aaa", "top/aaa/pkg", "--collect-only", "--keep-duplicates"
+        "top/aaa",
+        "top/aaa/pkg",
+        "--collect-only",
+        "--keep-duplicates",
+        "-W",
+        "ignore::pytest.PytestWarning",
     )
     result.stdout.fnmatch_lines(
         [
@@ -1733,7 +1740,12 @@ def test_collection_hierarchy(pytester: Pytester) -> None:
     )
 
     result = pytester.runpytest(
-        "top/aaa/pkg", "top/aaa", "--collect-only", "--keep-duplicates"
+        "top/aaa/pkg",
+        "top/aaa",
+        "--collect-only",
+        "--keep-duplicates",
+        "-W",
+        "ignore::pytest.PytestWarning",
     )
     result.stdout.fnmatch_lines(
         [
