@@ -1,0 +1,1 @@
+With ``--import-mode=importlib``, an ``__init__.py`` that fails to import is now an error for every test module in the package, instead of only the first one.
