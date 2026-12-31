@@ -5,6 +5,8 @@ import ast
 from bisect import bisect_right
 from collections.abc import Iterable
 from collections.abc import Iterator
+from functools import cached_property
+from functools import lru_cache
 import inspect
 import linecache
 import textwrap
@@ -95,6 +97,11 @@ class Source:
         newsource.lines = [(indent + line) for line in self.lines]
         return newsource
 
+    @cached_property
+    def statement_linenos(self) -> tuple[int, ...]:
+        """Sorted 0-based line numbers of all statements in this source."""
+        return _statement_linenos(str(self))
+
     def getstatement(self, lineno: int) -> Source:
         """Return Source statement which contains the given linenumber
         (counted from 0)."""
@@ -106,8 +113,7 @@ class Source:
         which containing the given lineno."""
         if not (0 <= lineno < len(self)):
             raise IndexError("lineno out of range")
-        _ast, start, end = getstatementrange_ast(lineno, self)
-        return start, end
+        return getstatementrange_ast(lineno, self)
 
     def deindent(self) -> Source:
         """Return a new Source object deindented."""
@@ -143,10 +149,42 @@ def findsource(obj) -> tuple[Source | None, int]:
         if not sourcelines:
             return None, -1
         lineno = code.co_firstlineno - 1
+    return _file_source(_FileLines(sourcelines)), lineno
+
+
+class _FileLines:
+    """The lines of a file, as a cache key which is cheap to look up.
+
+    linecache returns the same list until it reads the file again, so a look-up
+    rarely needs to compare the text, and never hashes it.
+    """
+
+    def __init__(self, lines: list[str]) -> None:
+        self.lines = lines
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, _FileLines):
+            return NotImplemented
+        return self.lines is other.lines or self.lines == other.lines
+
+    def __hash__(self) -> int:
+        return len(self.lines)
+
+
+@lru_cache(maxsize=128)
+def _file_source(file_lines: _FileLines) -> Source:
+    """The source of a file, shared by the failures which show it.
+
+    Finding the statements of a file needs a parse of all of it, while a test run
+    asks for the same few files once per traceback entry, for every failure. So
+    this keeps the 128 files used last, and evicts older ones: their lines, as read
+    and stripped, and the line numbers of their statements, but not the parsed
+    tree, which is far bigger.
+    """
     source = Source()
-    source.lines = [line.rstrip() for line in sourcelines]
-    source.raw_lines = sourcelines
-    return source, lineno
+    source.lines = [line.rstrip() for line in file_lines.lines]
+    source.raw_lines = file_lines.lines
+    return source
 
 
 def getrawcode(obj: object, trycall: bool = True) -> types.CodeType:
@@ -166,19 +204,16 @@ def deindent(lines: Iterable[str]) -> list[str]:
     return textwrap.dedent("\n".join(lines)).splitlines()
 
 
-def _statement_linenos(node: ast.AST) -> list[int]:
-    """Sorted 0-based line numbers of all statements below ``node``.
-
-    Walking the tree is proportional to the size of the whole module, while a
-    traceback asks for many line numbers of the same module -- so the result is
-    memoized on the node, which shares the lifetime of the caller's ast cache.
-    """
-    values: list[int] | None = getattr(node, "_pytest_statement_linenos", None)
-    if values is not None:
-        return values
+def _statement_linenos(content: str) -> tuple[int, ...]:
+    """Sorted 0-based line numbers of all statements in the given module source."""
+    # See #4260:
+    # Don't produce duplicate warnings when compiling source to find AST.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        node = ast.parse(content, "source", "exec")
     # Flatten all statements, except handlers and match cases into one lineno-list.
     # AST's line numbers start indexing at 1.
-    values = []
+    values: list[int] = []
     for x in ast.walk(node):
         if isinstance(x, ast.stmt | ast.ExceptHandler):
             # The lineno points to the class/def, so need to include the decorators.
@@ -199,16 +234,11 @@ def _statement_linenos(node: ast.AST) -> list[int]:
                     assert previous.end_lineno is not None
                     values.append(previous.end_lineno)
                     previous = case.body[-1]
-    values.sort()
-    try:
-        node._pytest_statement_linenos = values  # type: ignore[attr-defined]
-    except AttributeError:  # pragma: no cover - defensive
-        pass
-    return values
+    return tuple(sorted(values))
 
 
-def get_statement_startend2(lineno: int, node: ast.AST) -> tuple[int, int | None]:
-    values = _statement_linenos(node)
+def get_statement_startend2(lineno: int, source: Source) -> tuple[int, int | None]:
+    values = source.statement_linenos
     insert_index = bisect_right(values, lineno)
     if insert_index == 0:
         return 0, None
@@ -224,17 +254,8 @@ def getstatementrange_ast(
     lineno: int,
     source: Source,
     assertion: bool = False,
-    astnode: ast.AST | None = None,
-) -> tuple[ast.AST, int, int]:
-    if astnode is None:
-        content = str(source)
-        # See #4260:
-        # Don't produce duplicate warnings when compiling source to find AST.
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            astnode = ast.parse(content, "source", "exec")
-
-    start, end = get_statement_startend2(lineno, astnode)
+) -> tuple[int, int]:
+    start, end = get_statement_startend2(lineno, source)
     # We need to correct the end:
     # - ast-parsing strips comments
     # - there might be empty lines
@@ -267,4 +288,4 @@ def getstatementrange_ast(
             end -= 1
         else:
             break
-    return astnode, start, end
+    return start, end
