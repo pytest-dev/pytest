@@ -1,0 +1,1 @@
+Documented that ``--import-mode=importlib`` cannot pass functions defined in test modules to ``multiprocessing`` workers using the ``spawn`` or ``forkserver`` start methods.
