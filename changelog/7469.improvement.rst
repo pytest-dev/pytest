@@ -1,0 +1,1 @@
+Exposed :class:`pytest.SubRequest`, the type of the ``request`` fixture in fixture functions and of the ``request`` argument of the :hook:`pytest_fixture_setup` and :hook:`pytest_fixture_post_finalizer` hooks, for use in type annotations.

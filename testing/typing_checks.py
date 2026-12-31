@@ -84,3 +84,10 @@ def check_mypy_bug_with_argvalues(x) -> None:
 
 def check_local_path_join(tmpdir: LocalPath) -> None:
     tmpdir.join("subdir", Path("example.txt"))
+
+
+# Issue #7469.
+@pytest.fixture(params=["a", "b"])
+def check_subrequest_annotation(request: pytest.SubRequest) -> str:
+    assert_type(request.param_index, int)
+    return str(request.param)
