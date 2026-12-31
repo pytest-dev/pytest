@@ -117,8 +117,9 @@ class TempPathFactory:
                 stacklevel=2,
             )
         if count < 0:
-            raise ValueError(
-                f"tmp_path_retention_count must be >= 0. Current input: {count}."
+            raise UsageError(
+                f"{config.inipath}: config option 'tmp_path_retention_count' "
+                f"must be >= 0, got {count}"
             )
 
         policy: RetentionType = config.getini("tmp_path_retention_policy")

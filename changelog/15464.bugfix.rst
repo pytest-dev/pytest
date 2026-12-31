@@ -1,0 +1,1 @@
+A negative :confval:`tmp_path_retention_count` is now reported as a usage error naming the option, instead of an internal error.

@@ -264,6 +264,19 @@ class TestConfigTmpPath:
         )
         result.stdout.no_fnmatch_line("*INTERNALERROR*")
 
+    def test_retention_count_negative(self, pytester: Pytester) -> None:
+        """A negative count is a usage error, not an internal error."""
+        pytester.maketoml("[pytest]\ntmp_path_retention_count = -1\n")
+        pytester.makepyfile("def test(): pass")
+
+        result = pytester.runpytest()
+
+        assert result.ret == pytest.ExitCode.USAGE_ERROR
+        result.stderr.fnmatch_lines(
+            ["*config option 'tmp_path_retention_count' must be >= 0, got -1"]
+        )
+        result.stdout.no_fnmatch_line("*INTERNALERROR*")
+
     @pytest.mark.parametrize("policy", ['"failed"', '"all"'])
     @pytest.mark.parametrize("count", [0, 1, 3])
     def test_retention_count(self, pytester: Pytester, policy, count) -> None:
