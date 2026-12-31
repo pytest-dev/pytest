@@ -536,9 +536,7 @@ def test_check_assertion_nested_groups(raised: tuple[str, str]) -> None:
 
 def test_check_assertion_message() -> None:
     def check_foo(exc: ValueError) -> bool:
-        if exc.args[0] != "foo":
-            raise AssertionError("not foo")
-        return True
+        raise AssertionError("not foo")
 
     def check_multiline(exc: ValueError) -> bool:
         raise AssertionError("first line\nsecond line")
