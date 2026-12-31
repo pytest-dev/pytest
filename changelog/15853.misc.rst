@@ -1,0 +1,1 @@
+Skip ``test_argcomplete`` when bash outputs non-UTF-8 bytes instead of failing with ``UnicodeDecodeError``.
