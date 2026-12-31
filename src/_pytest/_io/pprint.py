@@ -64,6 +64,27 @@ def _safe_tuple(t):
     return _safe_key(t[0]), _safe_key(t[1])
 
 
+class _TooLong(Exception):
+    pass
+
+
+class _Budget:
+    __slots__ = ("remaining",)
+
+    def __init__(self, limit: int) -> None:
+        self.remaining = limit
+
+    def take(self, count: int) -> None:
+        self.remaining -= count
+        if self.remaining < 0:
+            raise _TooLong
+
+
+def _take(budget: _Budget | None, count: int) -> None:
+    if budget is not None:
+        budget.take(count)
+
+
 class PrettyPrinter:
     def __init__(
         self,
@@ -103,6 +124,7 @@ class PrettyPrinter:
         *,
         max_lines: int | None = None,
         max_chars: int | None = None,
+        compact_if_fits: bool = False,
     ) -> list[str]:
         """Pretty-print ``object`` and return its lines.
 
@@ -112,10 +134,20 @@ class PrettyPrinter:
         When a bound is given the object is only formatted far enough to
         reach it, so a huge object costs O(budget) rather than O(N).
 
+        When ``compact_if_fits`` is true, return a single compact line if
+        the full compact representation fits within ``width`` (and
+        ``max_chars``), falling back to the expanded layout otherwise. The
+        compact attempt is bounded too, so a huge value is not fully
+        formatted just to be rejected.
+
         The budget is a stopping condition, not a precise cut: formatting
         stops on the first piece of output that exceeds it, so the result
         may slightly overshoot the bound.
         """
+        if compact_if_fits and (max_lines is None or max_lines > 0):
+            compact = self._compact_line(object, max_chars)
+            if compact is not None:
+                return [compact]
         if max_lines is None and max_chars is None:
             return self.pformat(object).splitlines()
         n_lines = 0
@@ -135,6 +167,16 @@ class PrettyPrinter:
             ):
                 break
         return "".join(chunks).splitlines()
+
+    def _compact_line(self, object: Any, max_chars: int | None) -> str | None:
+        limit = self._width if max_chars is None else min(self._width, max_chars)
+        try:
+            rep = self._safe_repr(object, set(), self._depth, 0, _Budget(limit))
+        except _TooLong:
+            return None
+        if "\n" in rep or "\r" in rep:
+            return None
+        return rep
 
     def _format(
         self,
@@ -619,11 +661,23 @@ class PrettyPrinter:
     _dispatch[_collections.UserString.__repr__] = _pprint_user_string
 
     def _safe_repr(
-        self, object: Any, context: set[int], maxlevels: int | None, level: int
+        self,
+        object: Any,
+        context: set[int],
+        maxlevels: int | None,
+        level: int,
+        budget: _Budget | None = None,
     ) -> str:
         typ = type(object)
         if typ in _builtin_scalars:
-            return repr(object)
+            if budget is not None and typ in (str, bytes, bytearray):
+                minimum = len(object) + (2 if typ is str else 3)
+                if minimum > budget.remaining:
+                    raise _TooLong
+            value = repr(object)
+            if budget is not None:
+                budget.take(len(value))
+            return value
 
         r = getattr(typ, "__repr__", None)
 
@@ -637,62 +691,104 @@ class PrettyPrinter:
 
         if (issubclass(typ, dict) and r is dict.__repr__) or is_frozendict:
             if not object:
-                if is_frozendict:
-                    return f"{typ.__name__}()"
-                else:
-                    return "{}"
+                rep = f"{typ.__name__}()" if is_frozendict else "{}"
+                _take(budget, len(rep))
+                return rep
             objid = id(object)
             if maxlevels and level >= maxlevels:
-                if is_frozendict:
-                    return f"{typ.__name__}({{...}})"
-                else:
-                    return "{...}"
+                rep = f"{typ.__name__}({{...}})" if is_frozendict else "{...}"
+                _take(budget, len(rep))
+                return rep
             if objid in context:
+                if budget is not None:
+                    raise _TooLong
                 return _recursion(object)
+            prefix = f"{typ.__name__}({{" if is_frozendict else "{"
+            suffix = "})" if is_frozendict else "}"
             context.add(objid)
             components: list[str] = []
             append = components.append
             level += 1
-            for k, v in object.items():
-                krepr = self._safe_repr(k, context, maxlevels, level)
-                vrepr = self._safe_repr(v, context, maxlevels, level)
+            _take(budget, len(prefix))
+            for index, (k, v) in enumerate(object.items()):
+                if index:
+                    _take(budget, 2)
+                krepr = self._safe_repr(k, context, maxlevels, level, budget)
+                _take(budget, 2)
+                vrepr = self._safe_repr(v, context, maxlevels, level, budget)
                 append(f"{krepr}: {vrepr}")
             context.remove(objid)
-            rep = "{{{}}}".format(", ".join(components))
-            if is_frozendict:
-                return f"{typ.__name__}({rep})"
-            else:
-                return rep
+            _take(budget, len(suffix))
+            return f"{prefix}{', '.join(components)}{suffix}"
 
         if (issubclass(typ, list) and r is list.__repr__) or (
             issubclass(typ, tuple) and r is tuple.__repr__
         ):
             if issubclass(typ, list):
                 if not object:
+                    _take(budget, 2)
                     return "[]"
-                format = "[%s]"
+                left, right = "[", "]"
             elif len(object) == 1:
-                format = "(%s,)"
+                left, right = "(", ",)"
             else:
                 if not object:
+                    _take(budget, 2)
                     return "()"
-                format = "(%s)"
+                left, right = "(", ")"
             objid = id(object)
             if maxlevels and level >= maxlevels:
-                return format % "..."
+                rep = left + "..." + right
+                _take(budget, len(rep))
+                return rep
             if objid in context:
+                if budget is not None:
+                    raise _TooLong
                 return _recursion(object)
             context.add(objid)
             components = []
             append = components.append
             level += 1
-            for o in object:
-                orepr = self._safe_repr(o, context, maxlevels, level)
+            _take(budget, len(left))
+            for index, o in enumerate(object):
+                if index:
+                    _take(budget, 2)
+                orepr = self._safe_repr(o, context, maxlevels, level, budget)
                 append(orepr)
             context.remove(objid)
-            return format % ", ".join(components)
+            _take(budget, len(right))
+            return f"{left}{', '.join(components)}{right}"
 
-        return repr(object)
+        if budget is not None and (
+            (issubclass(typ, set) and r is set.__repr__)
+            or (issubclass(typ, frozenset) and r is frozenset.__repr__)
+        ):
+            if not object:
+                rep = "set()" if issubclass(typ, set) else "frozenset()"
+                budget.take(len(rep))
+                return rep
+            if issubclass(typ, set):
+                left, right = "{", "}"
+            else:
+                left, right = "frozenset({", "})"
+            components = []
+            level += 1
+            budget.take(len(left))
+            for index, item in enumerate(object):
+                if index:
+                    budget.take(2)
+                components.append(
+                    self._safe_repr(item, context, maxlevels, level, budget)
+                )
+            budget.take(len(right))
+            return f"{left}{', '.join(components)}{right}"
+
+        if budget is not None and r in self._dispatch:
+            raise _TooLong
+
+        rep = repr(object)
+        _take(budget, len(rep))
+        return rep
 
 
 _builtin_scalars = frozenset(

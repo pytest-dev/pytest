@@ -520,6 +520,59 @@ def test_consistent_pretty_printer(data: Any, expected: str) -> None:
     assert PrettyPrinter().pformat(data) == textwrap.dedent(expected).strip()
 
 
+class TestCompactIfFits:
+    def test_small_container_stays_on_one_line(self) -> None:
+        pp = PrettyPrinter()
+        data = {"outer": [1, {"inner": 2}]}
+        assert pp.pformat_lines(data, compact_if_fits=True) == [
+            "{'outer': [1, {'inner': 2}]}"
+        ]
+        assert pp.pformat_lines(data) == pp.pformat(data).splitlines()
+
+    def test_large_container_uses_expanded_lines(self) -> None:
+        pp = PrettyPrinter()
+        data = {"a": "x" * 80}
+        assert (
+            pp.pformat_lines(data, compact_if_fits=True)
+            == pp.pformat(data).splitlines()
+        )
+
+    def test_max_chars_prevents_compact_line(self) -> None:
+        pp = PrettyPrinter()
+        data = {"a": 1}
+        assert pp.pformat_lines(data, max_chars=7, compact_if_fits=True) == [
+            "{",
+            "    'a'",
+        ]
+        assert pp.pformat_lines(data, max_chars=8, compact_if_fits=True) == ["{'a': 1}"]
+
+    def test_multiline_repr_uses_expanded_lines(self) -> None:
+        class MultiLine:
+            def __repr__(self) -> str:
+                return "line1\nline2"
+
+        pp = PrettyPrinter()
+        assert pp.pformat_lines({"a": MultiLine()}, compact_if_fits=True) == [
+            "{",
+            "    'a': line1",
+            "line2,",
+            "}",
+        ]
+
+    def test_dispatched_container_uses_expanded_lines(self) -> None:
+        pp = PrettyPrinter()
+        lines = pp.pformat_lines(
+            {"a": MappingProxyType({"x": 1})}, compact_if_fits=True
+        )
+        assert lines[0] == "{"
+        assert "    'a': mappingproxy({" in lines
+        assert lines[-1] == "}"
+
+    def test_max_lines_zero_skips_compact(self) -> None:
+        pp = PrettyPrinter()
+        assert pp.pformat_lines({"a": 1}, max_lines=0, compact_if_fits=True) == ["{"]
+
+
 class TestPformatLines:
     """``pformat_lines`` returns the pretty-printed lines, pulling from
     the lazy formatter only until a line/char budget is reached so an

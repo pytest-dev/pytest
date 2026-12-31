@@ -156,17 +156,11 @@ TESTCASES = [
         >       assert result == expected
         E       AssertionError: assert {1: 'spam', 3: 'eggs'} == {1: 'spam', 2: 'eggs'}
         E         Common items:
-        E         {
-        E             1: 'spam',
-        E         }
+        E         {1: 'spam'}
         E         Left contains 1 more item:
-        E         {
-        E             3: 'eggs',
-        E         }
+        E         {3: 'eggs'}
         E         Right contains 1 more item:
-        E         {
-        E             2: 'eggs',
-        E         }
+        E         {2: 'eggs'}
         E         Full diff: (-: missing in left side, +: extra in left side)
         E           {
         E               1: 'spam',
@@ -189,9 +183,7 @@ TESTCASES = [
         >       assert result == expected
         E       AssertionError: assert {1: 'spam', 2: 'eggs'} == {1: 'spam', 2: 'bacon'}
         E         Common items:
-        E         {
-        E             1: 'spam',
-        E         }
+        E         {1: 'spam'}
         E         Differing items:
         E         {2: 'eggs'} != {2: 'bacon'}
         E         Full diff: (-: missing in left side, +: extra in left side)
@@ -214,17 +206,11 @@ TESTCASES = [
         >       assert result == expected
         E       AssertionError: assert {1: 'spam', 2: 'eggs'} == {1: 'spam', 3: 'bacon'}
         E         Common items:
-        E         {
-        E             1: 'spam',
-        E         }
+        E         {1: 'spam'}
         E         Left contains 1 more item:
-        E         {
-        E             2: 'eggs',
-        E         }
+        E         {2: 'eggs'}
         E         Right contains 1 more item:
-        E         {
-        E             3: 'bacon',
-        E         }
+        E         {3: 'bacon'}
         E         Full diff: (-: missing in left side, +: extra in left side)
         E           {
         E               1: 'spam',
