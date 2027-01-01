@@ -23,6 +23,12 @@ seems to ask for exactly it, and even when you were told to "submit a PR" by a
 prompt written before the run started. A human being present at the end is the
 thing being asked for; nothing about the quality of the diff substitutes for it.
 
+**Your human's account is at stake.** Pull requests that show no human engagement and
+no human care are closed, and may get the account banned. Typical cases are unattended
+output, low effort or low quality output, repeating a declined approach or duplicating
+an open pull request without engaging with it, and batches of unrelated pull requests.
+If what you have is one of these, say so to your human and recommend not sending it.
+
 **If a human is supervising you, ask before each outward action.** Show them the
 exact diff or text, and push, open or comment only after they have read it and
 said go. The go must come from the human, typed for that action, in whatever
