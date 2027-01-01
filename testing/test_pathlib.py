@@ -1775,7 +1775,10 @@ def test_compute_module_name(tmp_path: Path) -> None:
     assert compute_module_name(tmp_path, tmp_path / "mod.py") == "mod"
     assert compute_module_name(tmp_path, tmp_path / "src/app/bar") == "src.app.bar"
     assert compute_module_name(tmp_path, tmp_path / "src/app/bar.py") == "src.app.bar"
-    assert compute_module_name(tmp_path, tmp_path / "src/app/bar.test.py") == "src.app.bar_test"
+    assert (
+        compute_module_name(tmp_path, tmp_path / "src/app/bar.test.py")
+        == "src.app.bar_test"
+    )
     assert (
         compute_module_name(tmp_path, tmp_path / "src/app/bar/__init__.py")
         == "src.app.bar"
