@@ -1059,6 +1059,7 @@ def compute_module_name(root: Path, module_path: Path) -> str | None:
         return None
     if names[-1] == "__init__":
         names.pop()
+    names = [name.replace(".", "_") for name in names]
     return ".".join(names)
 
 
