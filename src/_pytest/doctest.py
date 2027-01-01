@@ -31,6 +31,7 @@ from _pytest._io import TerminalWriter
 from _pytest.approx import approx
 from _pytest.compat import safe_getattr
 from _pytest.config import Config
+from _pytest.config.exceptions import UsageError
 from _pytest.config.argparsing import Parser
 from _pytest.fixtures import fixture
 from _pytest.fixtures import FixtureFunctionDefinition
@@ -411,8 +412,16 @@ def get_optionflags(config: Config) -> int:
     flag_lookup_table = _get_flag_lookup()
     flag_acc = 0
     for flag in optionflags_str:
-        flag_acc |= flag_lookup_table[flag]
+        try:
+            flag_acc |= flag_lookup_table[flag]
+        except KeyError:
+            raise UsageError(f"unknown doctest option flag: {flag}") from None
     return flag_acc
+
+
+def pytest_configure(config: Config) -> None:
+    # Validate configured flags before collection so malformed settings produce a usage error.
+    get_optionflags(config)
 
 
 def _get_continue_on_failure(config: Config) -> bool:

@@ -1985,3 +1985,19 @@ def test_shadowed_namespace_dir(
     if want is not None:
         (path.parent / "__init__.py").touch()
         assert _shadowed_namespace_dir(path, module_name, root_paths) is None
+
+def test_invalid_doctest_optionflag_is_a_usage_error(pytester: Pytester) -> None:
+    pytester.makeini("[pytest]\ndoctest_optionflags = BOGUS")
+    pytester.makepyfile(
+        """
+        def example():
+            \"\"\"
+            >>> 1 + 1
+            2
+            \"\"\"
+        """
+    )
+    result = pytester.runpytest("--doctest-modules")
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    result.stderr.fnmatch_lines(["*unknown doctest option flag: BOGUS*"])
+
