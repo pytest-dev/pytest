@@ -2957,6 +2957,44 @@ class TestAutouseManagement:
         result = pytester.runpytest()
         result.assert_outcomes(passed=1)
 
+    def test_autouse_override_direct_parametrized_transitive(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            calls = []
+
+            @pytest.fixture(autouse=True)
+            def username():
+                calls.append("parent")
+                return "parent"
+            """
+        )
+        pytester.makepyfile(
+            """
+            import pytest
+            from conftest import calls
+
+            @pytest.fixture
+            def username():
+                calls.append("override")
+                return "override"
+
+            @pytest.fixture
+            def other_username(username):
+                return "other-" + username
+
+            @pytest.mark.parametrize("username", ["direct"])
+            def test_it(other_username):
+                assert other_username == "other-direct"
+                assert calls == []
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=1)
+
     def test_autouse_override_dynamic_request_does_not_keep_autouse(
         self, pytester: Pytester
     ) -> None:
@@ -2964,24 +3002,28 @@ class TestAutouseManagement:
             """
             import pytest
 
+            calls = []
+
             @pytest.fixture(autouse=True)
             def foo():
+                calls.append("parent")
                 return "parent"
             """
         )
         pytester.makepyfile(
             """
             import pytest
-
-            calls = []
+            from conftest import calls
 
             @pytest.fixture
-            def foo(request):
+            def foo():
                 calls.append("override")
-                return request.getfixturevalue("foo")
+                return "override"
 
-            def test_it():
+            def test_it(request):
                 assert calls == []
+                assert request.getfixturevalue("foo") == "override"
+                assert calls == ["override"]
             """
         )
         result = pytester.runpytest()
