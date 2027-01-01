@@ -398,6 +398,34 @@ class TestCustomConftests:
         assert result.ret == ExitCode.NO_TESTS_COLLECTED
         result.stdout.fnmatch_lines(["*collected 0 items*"])
 
+    def test_explicit_subpath_collected_under_ignored_parent(
+        self, pytester: Pytester
+    ) -> None:
+        proj = pytester.mkdir("my-project")
+        (proj / "test_root.py").write_text("def test_root(): pass\n", encoding="utf-8")
+        sub = proj / "subproject"
+        sub.mkdir()
+        (sub / "test_sub.py").write_text("def test_sub(): pass\n", encoding="utf-8")
+        ignored_child = sub / "2501"
+        ignored_child.mkdir()
+        (ignored_child / "test_2501.py").write_text(
+            "def test_2501(): pass\n", encoding="utf-8"
+        )
+        explicit_child = sub / "2502"
+        explicit_child.mkdir()
+        (explicit_child / "test_2502.py").write_text(
+            "def test_2502(): pass\n", encoding="utf-8"
+        )
+
+        result = pytester.runpytest(
+            "--ignore",
+            "my-project/subproject",
+            "my-project",
+            "my-project/subproject/2502",
+        )
+        assert result.ret == 0
+        result.stdout.fnmatch_lines(["*2 passed*"])
+
     def test_collectignore_exclude_on_option(self, pytester: Pytester) -> None:
         pytester.makeconftest(
             """
