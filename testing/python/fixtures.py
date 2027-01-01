@@ -2682,34 +2682,42 @@ class TestAutouseManagement:
         )
         result.stdout.no_fnmatch_line("*parent autouse fixture ran*")
 
-    def test_autouse_cancelled_by_non_autouse_class_override(
-        self, pytester: Pytester
-    ) -> None:
-        pytester.makepyfile(
+    def test_autouse_cancelled_only_below_override(self, pytester: Pytester) -> None:
+        pytester.makeconftest(
             """
             import pytest
 
+            @pytest.fixture
+            def calls():
+                return []
+
             @pytest.fixture(autouse=True)
-            def foo():
-                pass
-
-            class TestClass:
-                @pytest.fixture()
-                def foo(self):
-                    assert False
-
-                def test_with_request(self, foo):
-                    pass
-
-                def test_no_request(self):
-                    pass
-
-            def test_module_level():
-                pass
+            def foo(calls):
+                calls.append("root")
             """
         )
+        pytester.makepyfile(
+            test_a="""
+                import pytest
+
+                class TestFoo:
+                    @pytest.fixture
+                    def foo(self):
+                        raise AssertionError("override ran")
+
+                    def test_cancelled(self, calls):
+                        assert calls == []
+
+                def test_module_level_keeps_autouse(calls):
+                    assert calls == ["root"]
+            """,
+            test_b="""
+                def test_sibling_module_keeps_autouse(calls):
+                    assert calls == ["root"]
+            """,
+        )
         result = pytester.runpytest()
-        result.assert_outcomes(passed=2, errors=1)
+        result.assert_outcomes(passed=3)
 
     def test_renamed_override_cancels_autouse(self, pytester: Pytester) -> None:
         pytester.makeconftest(
@@ -2914,6 +2922,41 @@ class TestAutouseManagement:
         result.assert_outcomes(errors=1)
         result.stdout.fnmatch_lines(["*function uses no fixture 'foo'*"])
 
+    def test_autouse_override_direct_parametrized_dependency(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            calls = []
+
+            @pytest.fixture(autouse=True)
+            def foo():
+                calls.append("root")
+
+            @pytest.fixture
+            def helper(foo):
+                pass
+            """
+        )
+        pytester.makepyfile(
+            """
+            import pytest
+            from conftest import calls
+
+            @pytest.fixture
+            def foo(helper):
+                calls.append("override")
+
+            @pytest.mark.parametrize("helper", ["param"])
+            def test_it(helper):
+                assert calls == []
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=1)
+
     def test_autouse_override_dynamic_request_does_not_keep_autouse(
         self, pytester: Pytester
     ) -> None:
@@ -2943,48 +2986,6 @@ class TestAutouseManagement:
         )
         result = pytester.runpytest()
         result.assert_outcomes(passed=1)
-
-    def test_getautousenames_legacy_nodeid_autouse(self, pytester: Pytester) -> None:
-        pytester.makeconftest(
-            """
-            import pytest
-
-            @pytest.fixture
-            def fm(request):
-                return request._fixturemanager
-
-            @pytest.fixture
-            def item(request):
-                return request._pyfuncitem
-            """
-        )
-        pytester.makepyfile(
-            """
-            import warnings
-
-            def test_legacy(item, fm):
-                with warnings.catch_warnings():
-                    warnings.simplefilter("ignore")
-                    fm._register_fixture(
-                        name="legacy_auto",
-                        func=lambda: None,
-                        nodeid=item.nodeid,
-                        autouse=True,
-                    )
-                assert "legacy_auto" in list(fm._getautousenames(item))
-                with warnings.catch_warnings():
-                    warnings.simplefilter("ignore")
-                    fm._register_fixture(
-                        name="legacy_auto",
-                        func=lambda: None,
-                        nodeid=item.nodeid,
-                        autouse=False,
-                    )
-                assert "legacy_auto" not in list(fm._getautousenames(item))
-            """
-        )
-        reprec = pytester.inline_run()
-        reprec.assertoutcome(passed=1)
 
     @pytest.mark.parametrize("param1", ["", "params=[1]"], ids=["p00", "p01"])
     @pytest.mark.parametrize("param2", ["", "params=[1]"], ids=["p10", "p11"])

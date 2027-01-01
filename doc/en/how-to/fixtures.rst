@@ -1932,46 +1932,39 @@ a non-parametrized fixture is overridden with a parametrized version for certain
 The same applies for the test directory level obviously.
 
 
+.. _`override autouse fixture`:
+
 Override an autouse fixture
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. versionchanged:: 10.0
 
-An override of an autouse fixture no longer runs automatically unless it sets
+An overriding fixture no longer runs automatically unless it sets
 ``autouse=True`` or requests the fixture it overrides:
 
-.. code-block:: python
+::
 
     # conftest.py
     @pytest.fixture(autouse=True)
     def db():
-        return "test-db"
+        return 'test-db'
 
     # test_database.py
     @pytest.fixture
     def db():
-        return "mock-db"
+        return 'mock-db'
 
     def test_unrelated():
-        pass  # pytest does not run the override
+        pass  # pytest doesn't run the override
 
     def test_report(db):
-        assert db == "mock-db"  # pytest runs the override here only
+        assert db == 'mock-db'  # pytest runs the override here
 
 To keep the override running automatically, set ``autouse=True`` on it or
-request the fixture it overrides, either directly (``def db(db)``) or through
-another fixture. Requesting the overridden fixture works only while that
-fixture still runs automatically. Pytest does not count
-:meth:`request.getfixturevalue() <pytest.FixtureRequest.getfixturevalue>` as
-a request.
-
-Pytest expands the override's ``params`` only for tests that request it.
-Request the override as a test argument, with the
-:ref:`usefixtures <usefixtures>` marker, or with the :confval:`usefixtures`
-configuration option. Indirect parametrization does not request the override
-on its own, so the test must request it too. Each override in a chain follows
-the same rule. If one override stops running automatically, a nested override
-must set ``autouse=True`` to make it run automatically again.
+request the fixture it overrides. Only tests that request the override use its
+``params``. Indirect parametrization and
+:meth:`request.getfixturevalue() <pytest.FixtureRequest.getfixturevalue>` do not
+count as requests, and direct parametrization needs a matching test argument.
 
 
 Using fixtures from other projects

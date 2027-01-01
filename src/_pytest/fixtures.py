@@ -1930,11 +1930,10 @@ class FixtureManager:
             argnames = getfuncargnames(func, name=node.name, cls=cls)
         else:
             argnames = ()
-        usefixturesnames = self._getusefixturesnames(node)
-        autousenames = self._getautousenames(node)
-        initialnames = deduplicate_names(autousenames, usefixturesnames, argnames)
-
         direct_parametrize_args = _get_direct_parametrize_args(node)
+        usefixturesnames = self._getusefixturesnames(node)
+        autousenames = self._getautousenames(node, direct_parametrize_args)
+        initialnames = deduplicate_names(autousenames, usefixturesnames, argnames)
 
         names_closure, arg2fixturedefs = self.getfixtureclosure(
             parentnode=node,
@@ -2025,7 +2024,11 @@ class FixtureManager:
         """
         self._pending_conftests.clear()
 
-    def _getautousenames(self, node: nodes.Node) -> Iterator[str]:
+    def _getautousenames(
+        self,
+        node: nodes.Node,
+        ignore_args: AbstractSet[str] = frozenset(),
+    ) -> Iterator[str]:
         """Return the names of autouse fixtures visible to node."""
         yield from self._global_usefixtures
         for parentnode in node.listchain():
@@ -2037,28 +2040,33 @@ class FixtureManager:
                 if names:
                     for name in names:
                         if name not in self._non_autouse_names or self._is_autouse(
-                            name, node
+                            name, node, ignore_args
                         ):
                             yield name
 
-    def _is_autouse(self, name: str, node: nodes.Node) -> bool:
+    def _is_autouse(
+        self, name: str, node: nodes.Node, ignore_args: AbstractSet[str]
+    ) -> bool:
         """Return whether ``name`` is still autouse for ``node``."""
 
         def getfixturedefs(argname: str) -> Sequence[FixtureDef[Any]] | None:
+            if argname in ignore_args:
+                return None
             return self.getfixturedefs(argname, node)
 
-        result = False
-        for fixturedef in reversed(getfixturedefs(name) or ()):
-            if fixturedef._autouse:
-                result = True
-                break
-            if name in fixturedef.argnames:
-                continue
-            if name not in traverse_fixture_closure(
-                fixturedef.argnames, getfixturedefs=getfixturedefs
-            ):
-                break
-        return result
+        deciding = next(
+            (
+                fixturedef
+                for fixturedef in reversed(getfixturedefs(name) or ())
+                if fixturedef._autouse
+                or name
+                not in traverse_fixture_closure(
+                    fixturedef.argnames, getfixturedefs=getfixturedefs
+                )
+            ),
+            None,
+        )
+        return deciding is not None and deciding._autouse
 
     def _getusefixturesnames(self, node: nodes.Item) -> Iterator[str]:
         """Return the names of usefixtures fixtures visible to node."""
