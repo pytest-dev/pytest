@@ -164,6 +164,36 @@ def test_with_statement_at_level(caplog: pytest.LogCaptureFixture) -> None:
     assert "CRITICAL" in caplog.text
 
 
+def test_at_level_named_logger_does_not_drop_other_loggers(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Setting a level for a named logger must not filter other loggers (#7656)."""
+    with caplog.at_level(logging.INFO):
+        with caplog.at_level(logging.CRITICAL, logger=sublogger.name):
+            logger.info("root INFO level")
+            sublogger.warning("logger WARNING level")
+            sublogger.critical("logger CRITICAL level")
+
+    assert "root INFO level" in caplog.text
+    assert "logger WARNING level" not in caplog.text
+    assert "logger CRITICAL level" in caplog.text
+
+
+def test_set_level_named_logger_does_not_drop_other_loggers(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Setting a level for a named logger must not filter other loggers (#7656)."""
+    caplog.set_level(logging.INFO)
+    caplog.set_level(logging.CRITICAL, logger=sublogger.name)
+    logger.info("root INFO level")
+    sublogger.warning("logger WARNING level")
+    sublogger.critical("logger CRITICAL level")
+
+    assert "root INFO level" in caplog.text
+    assert "logger WARNING level" not in caplog.text
+    assert "logger CRITICAL level" in caplog.text
+
+
 def test_with_statement_at_level_logging_disabled(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
