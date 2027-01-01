@@ -183,14 +183,15 @@ failures or when no cached ``lastfailed`` data was found.
 There are two options:
 
 * ``all``:  when there are no known test failures, runs all tests (the full test suite). This is the default.
-* ``none``: when there are no known test failures, just emits a message stating this and exit successfully.
+* ``none``: when there are no known test failures, just emits a message stating this and exits with
+  exit code 5 because no tests are collected.
 
 Example:
 
 .. code-block:: bash
 
     pytest --last-failed --last-failed-no-failures all    # runs the full test suite (default behavior)
-    pytest --last-failed --last-failed-no-failures none   # runs no tests and exits successfully
+    pytest --last-failed --last-failed-no-failures none   # runs no tests and exits with code 5
 
 The new config.cache object
 --------------------------------
