@@ -67,9 +67,8 @@ class TestEvaluation:
                 pass
         """
         )
-        skipped = evaluate_skip_marks(item)
-        assert skipped
-        assert skipped.reason == "hello world"
+        with pytest.raises(TypeError, match="unexpected keyword argument.*attr"):
+            evaluate_skip_marks(item)
 
     def test_marked_one_arg_twice(self, pytester: Pytester) -> None:
         lines = [
