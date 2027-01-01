@@ -1007,6 +1007,7 @@ class TerminalReporter:
             ExitCode.OK,
             ExitCode.TESTS_FAILED,
             ExitCode.INTERRUPTED,
+            ExitCode.COLLECTION_ERROR,
             ExitCode.USAGE_ERROR,
             ExitCode.NO_TESTS_COLLECTED,
             ExitCode.MAX_WARNINGS_ERROR,
@@ -1031,7 +1032,7 @@ class TerminalReporter:
                 )
         if session.shouldfail:
             self.write_sep("!", str(session.shouldfail), red=True)
-        if exitstatus == ExitCode.INTERRUPTED:
+        if exitstatus in (ExitCode.INTERRUPTED, ExitCode.COLLECTION_ERROR):
             self._report_keyboardinterrupt()
             self._keyboardinterrupt_memo = None
         elif session.shouldstop:
@@ -1063,6 +1064,10 @@ class TerminalReporter:
         self._keyboardinterrupt_memo = excinfo.getrepr(funcargs=True)
 
     def pytest_unconfigure(self) -> None:
+        # Reports as a fallback because wrap_session skips sessionfinish
+        # for interrupts raised before the session starts (initstate < 2).
+        # sessionfinish clears the memo after reporting, so this cannot
+        # double-print.
         if self._keyboardinterrupt_memo is not None:
             self._report_keyboardinterrupt()
 
