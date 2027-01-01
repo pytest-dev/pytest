@@ -2635,6 +2635,401 @@ class TestAutouseManagement:
         reprec = pytester.inline_run()
         reprec.assertoutcome(passed=1)
 
+    def test_autouse_cancelled_by_non_autouse_override(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.fixture(autouse=True)
+            def foo():
+                raise AssertionError("parent autouse fixture ran")
+            """
+        )
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture()
+            def foo():
+                raise AssertionError("override fixture ran")
+
+            def test_bar(foo):
+                pass
+
+            def test_baz():
+                pass
+            """
+        )
+        result = pytester.runpytest("-v")
+        result.assert_outcomes(passed=1, errors=1)
+        result.stdout.fnmatch_lines(
+            [
+                "*::test_bar ERROR*",
+                "*::test_baz PASSED*",
+                "*AssertionError: override fixture ran*",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*parent autouse fixture ran*")
+        result = pytester.runpytest("-v", "-o", "usefixtures=foo")
+        result.assert_outcomes(errors=2)
+        result.stdout.fnmatch_lines(
+            [
+                "*::test_bar ERROR*",
+                "*::test_baz ERROR*",
+                "*AssertionError: override fixture ran*",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*parent autouse fixture ran*")
+
+    def test_autouse_cancelled_only_below_override(self, pytester: Pytester) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.fixture
+            def calls():
+                return []
+
+            @pytest.fixture(autouse=True)
+            def foo(calls):
+                calls.append("root")
+            """
+        )
+        pytester.makepyfile(
+            test_a="""
+                import pytest
+
+                class TestFoo:
+                    @pytest.fixture
+                    def foo(self):
+                        raise AssertionError("override ran")
+
+                    def test_cancelled(self, calls):
+                        assert calls == []
+
+                def test_module_level_keeps_autouse(calls):
+                    assert calls == ["root"]
+            """,
+            test_b="""
+                def test_sibling_module_keeps_autouse(calls):
+                    assert calls == ["root"]
+            """,
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=3)
+
+    def test_renamed_override_cancels_autouse(self, pytester: Pytester) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.fixture(autouse=True)
+            def foo():
+                pass
+            """
+        )
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture(name="foo")
+            def bar():
+                assert False
+
+            def test_baz():
+                pass
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=1)
+
+    @pytest.mark.parametrize(
+        "mid, leaf, leaf_autouse, expected",
+        [
+            pytest.param(
+                ", foo", ", foo", False, ["root", "mid", "leaf"], id="extend-extend"
+            ),
+            pytest.param(
+                ", foo", ", helper", False, ["root", "mid", "leaf"], id="indirect"
+            ),
+            pytest.param("", ", foo", False, [], id="replace-extend"),
+            pytest.param(", foo", "", False, [], id="extend-replace"),
+            pytest.param("", "", True, ["leaf"], id="replace-autouse"),
+        ],
+    )
+    def test_autouse_along_override_chain(
+        self,
+        pytester: Pytester,
+        mid: str,
+        leaf: str,
+        leaf_autouse: bool,
+        expected: list[str],
+    ) -> None:
+        """Autouse survives an override chain only while each override is
+        autouse or requests the fixture it overrides.
+        """
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.fixture
+            def calls():
+                return []
+
+            @pytest.fixture(autouse=True)
+            def foo(calls):
+                calls.append("root")
+
+            @pytest.fixture
+            def helper(foo):
+                pass
+            """
+        )
+        pytester.mkdir("sub")
+        pytester.makepyfile(
+            **{
+                "sub/conftest": f"""
+                    import pytest
+
+                    @pytest.fixture
+                    def foo(calls{mid}):
+                        calls.append("mid")
+                """,
+                "sub/test_it": f"""
+                    import pytest
+
+                    class TestFoo:
+                        @pytest.fixture(autouse={leaf_autouse})
+                        def foo(self, calls{leaf}):
+                            calls.append("leaf")
+
+                        def test_it(self, calls):
+                            assert calls == {expected!r}
+                """,
+            }
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=1)
+
+    @pytest.mark.parametrize("requester", ["usefixtures", "autouse"])
+    def test_override_runs_when_requested_by_marker_or_autouse(
+        self, pytester: Pytester, requester: str
+    ) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.fixture(autouse=True)
+            def foo():
+                return "parent"
+            """
+        )
+        if requester == "usefixtures":
+            test_source = """
+                import pytest
+
+                calls = []
+
+                @pytest.fixture
+                def foo():
+                    calls.append("override")
+
+                @pytest.mark.usefixtures("foo")
+                def test_it():
+                    assert calls == ["override"]
+            """
+        else:
+            test_source = """
+                import pytest
+
+                calls = []
+
+                @pytest.fixture
+                def foo():
+                    calls.append("override")
+
+                @pytest.fixture(autouse=True)
+                def bar(foo):
+                    calls.append("bar")
+
+                def test_it():
+                    assert calls == ["override", "bar"]
+            """
+        pytester.makepyfile(textwrap.dedent(test_source))
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=1)
+
+    def test_autouse_override_params_not_collected_without_request(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.fixture(autouse=True)
+            def foo():
+                return "parent"
+            """
+        )
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture(params=["sqlite", "postgres"])
+            def foo(request):
+                return request.param
+
+            def test_without_request():
+                pass
+
+            def test_with_request(foo):
+                assert foo in ("sqlite", "postgres")
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=3)
+
+    def test_autouse_override_indirect_parametrize_requires_request(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.fixture(autouse=True)
+            def foo():
+                return "parent"
+            """
+        )
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture
+            def foo(request):
+                return request.param
+
+            pytestmark = pytest.mark.parametrize(
+                "foo", ["x", "y"], indirect=True, scope="module"
+            )
+
+            def test_a():
+                pass
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(errors=1)
+        result.stdout.fnmatch_lines(["*function uses no fixture 'foo'*"])
+
+    def test_autouse_override_direct_parametrized_dependency(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            calls = []
+
+            @pytest.fixture(autouse=True)
+            def foo():
+                calls.append("root")
+
+            @pytest.fixture
+            def helper(foo):
+                pass
+            """
+        )
+        pytester.makepyfile(
+            """
+            import pytest
+            from conftest import calls
+
+            @pytest.fixture
+            def foo(helper):
+                calls.append("override")
+
+            @pytest.mark.parametrize("helper", ["param"])
+            def test_it(helper):
+                assert calls == []
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=1)
+
+    def test_autouse_override_direct_parametrized_transitive(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            calls = []
+
+            @pytest.fixture(autouse=True)
+            def username():
+                calls.append("parent")
+                return "parent"
+            """
+        )
+        pytester.makepyfile(
+            """
+            import pytest
+            from conftest import calls
+
+            @pytest.fixture
+            def username():
+                calls.append("override")
+                return "override"
+
+            @pytest.fixture
+            def other_username(username):
+                return "other-" + username
+
+            @pytest.mark.parametrize("username", ["direct"])
+            def test_it(other_username):
+                assert other_username == "other-direct"
+                assert calls == []
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=1)
+
+    def test_autouse_override_dynamic_request_does_not_keep_autouse(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            calls = []
+
+            @pytest.fixture(autouse=True)
+            def foo():
+                calls.append("parent")
+                return "parent"
+            """
+        )
+        pytester.makepyfile(
+            """
+            import pytest
+            from conftest import calls
+
+            @pytest.fixture
+            def foo():
+                calls.append("override")
+                return "override"
+
+            def test_it(request):
+                assert calls == []
+                assert request.getfixturevalue("foo") == "override"
+                assert calls == ["override"]
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=1)
+
     @pytest.mark.parametrize("param1", ["", "params=[1]"], ids=["p00", "p01"])
     @pytest.mark.parametrize("param2", ["", "params=[1]"], ids=["p10", "p11"])
     def test_ordering_dependencies_torndown_first(

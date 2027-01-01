@@ -1932,6 +1932,46 @@ a non-parametrized fixture is overridden with a parametrized version for certain
 The same applies for the test directory level obviously.
 
 
+.. _`override autouse fixture`:
+
+Override an autouse fixture
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. versionchanged:: 10.0
+
+An overriding fixture no longer runs automatically unless it sets
+``autouse=True`` or requests the fixture it overrides:
+
+::
+
+    # conftest.py
+    @pytest.fixture(autouse=True)
+    def db():
+        return 'test-db'
+
+
+    # test_database.py
+    @pytest.fixture
+    def db():
+        return 'mock-db'
+
+
+    def test_unrelated():
+        pass  # pytest doesn't run the override
+
+
+    def test_report(db):
+        assert db == 'mock-db'  # pytest runs the override here
+
+To keep the override running automatically, set ``autouse=True`` on it or
+request the fixture it overrides. Only tests that request the override use its
+``params``. Indirect parametrization and
+:meth:`request.getfixturevalue() <pytest.FixtureRequest.getfixturevalue>` do not
+make the override run automatically. Direct parametrization does not keep the
+override running, and it only replaces the fixture value when the name is in the
+test's fixture closure.
+
+
 Using fixtures from other projects
 ----------------------------------
 

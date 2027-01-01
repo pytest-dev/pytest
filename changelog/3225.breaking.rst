@@ -1,0 +1,1 @@
+An override of an ``autouse=True`` fixture no longer runs automatically unless it sets ``autouse=True`` or requests the fixture it overrides. Tests that do not request the override run neither fixture. See :ref:`override autouse fixture` for details.

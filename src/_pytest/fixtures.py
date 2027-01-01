@@ -1892,10 +1892,14 @@ class FixtureManager:
             dict[str, dict[str, list[FixtureDef[Any]]]]
         ] = {}
         # A mapping from a node to a list of autouse fixture names it defines.
-        # The Session entry holds global usefixtures from config.
-        self._node_autousenames: Final[dict[nodes.Node, list[str]]] = {
-            session: list(self.config.getini("usefixtures")),
-        }
+        self._node_autousenames: Final[dict[nodes.Node, list[str]]] = {}
+        # Only fixtures whose names are in this set can be cancelled by an override.
+        self._non_autouse_names: Final[set[str]] = set()
+        # Global usefixtures from config are explicit requests, so a fixture
+        # override never cancels them.
+        self._global_usefixtures: Final[tuple[str, ...]] = tuple(
+            self.config.getini("usefixtures")
+        )
         # Legacy fallback: nodeid string -> autouse names, for plugins still
         # using the deprecated nodeid-based API without a node reference.
         # Part of FIXTURE_NODEID_DEPRECATED deprecation.
@@ -1932,11 +1936,10 @@ class FixtureManager:
             argnames = getfuncargnames(func, name=node.name, cls=cls)
         else:
             argnames = ()
-        usefixturesnames = self._getusefixturesnames(node)
-        autousenames = self._getautousenames(node)
-        initialnames = deduplicate_names(autousenames, usefixturesnames, argnames)
-
         direct_parametrize_args = _get_direct_parametrize_args(node)
+        usefixturesnames = self._getusefixturesnames(node)
+        autousenames = self._getautousenames(node, direct_parametrize_args)
+        initialnames = deduplicate_names(autousenames, usefixturesnames, argnames)
 
         names_closure, arg2fixturedefs = self.getfixtureclosure(
             parentnode=node,
@@ -2027,16 +2030,49 @@ class FixtureManager:
         """
         self._pending_conftests.clear()
 
-    def _getautousenames(self, node: nodes.Node) -> Iterator[str]:
+    def _getautousenames(
+        self,
+        node: nodes.Node,
+        ignore_args: AbstractSet[str] = frozenset(),
+    ) -> Iterator[str]:
         """Return the names of autouse fixtures visible to node."""
+        yield from self._global_usefixtures
         for parentnode in node.listchain():
-            basenames = self._node_autousenames.get(parentnode)
-            if basenames:
-                yield from basenames
-            # Legacy fallback: check string-based nodeid autouse names.
-            nodeid_basenames = self._nodeid_autousenames.get(parentnode.nodeid)
-            if nodeid_basenames:
-                yield from nodeid_basenames
+            for names in (
+                self._node_autousenames.get(parentnode),
+                # Legacy fallback: check string-based nodeid autouse names.
+                self._nodeid_autousenames.get(parentnode.nodeid),
+            ):
+                if names:
+                    for name in names:
+                        if name not in self._non_autouse_names or self._is_autouse(
+                            name, node, ignore_args
+                        ):
+                            yield name
+
+    def _is_autouse(
+        self, name: str, node: nodes.Node, ignore_args: AbstractSet[str]
+    ) -> bool:
+        """Return whether ``name`` is still autouse for ``node``."""
+
+        def getfixturedefs(argname: str) -> Sequence[FixtureDef[Any]] | None:
+            if argname in ignore_args:
+                return None
+            return self.getfixturedefs(argname, node)
+
+        deciding = next(
+            (
+                fixturedef
+                for fixturedef in reversed(getfixturedefs(name) or ())
+                if fixturedef._autouse
+                or name
+                not in traverse_fixture_closure(
+                    fixturedef.argnames, getfixturedefs=getfixturedefs
+                )
+            ),
+            None,
+        )
+        return deciding is not None and deciding._autouse
 
     def _getusefixturesnames(self, node: nodes.Item) -> Iterator[str]:
         """Return the names of usefixtures fixtures visible to node."""
@@ -2246,15 +2282,16 @@ class FixtureManager:
             # Global plugin autouse fixtures go under Session.
             node2fixturedefs = self._arg2node2fixturedefs.setdefault(name, {})
             node2fixturedefs.setdefault(self.session, []).insert(0, fixture_def)
-        if autouse:
-            if node is not NOTSET:
-                self._node_autousenames.setdefault(node, []).append(name)
-            elif nodeid is not NOTSET and nodeid is not None:
-                # Legacy: plugin passed nodeid string without node reference.
-                self._nodeid_autousenames.setdefault(nodeid, []).append(name)
-            else:
-                # Global plugin autouse fixtures go under Session.
-                self._node_autousenames.setdefault(self.session, []).append(name)
+        if not autouse:
+            self._non_autouse_names.add(name)
+        elif node is not NOTSET:
+            self._node_autousenames.setdefault(node, []).append(name)
+        elif nodeid is not NOTSET and nodeid is not None:
+            # Legacy: plugin passed nodeid string without node reference.
+            self._nodeid_autousenames.setdefault(nodeid, []).append(name)
+        else:
+            # Global plugin autouse fixtures go under Session.
+            self._node_autousenames.setdefault(self.session, []).append(name)
 
     def _lookup_in_type_dict(
         self, owner: type | types.ModuleType, name: str
