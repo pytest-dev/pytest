@@ -47,7 +47,10 @@ def _ndiff(expected: list[str], actual: list[str]) -> Iterator[str]:
     from difflib import ndiff
 
     previous = ""
-    for line in ndiff(expected, actual):
+    # charjunk=None: difflib's default whitespace junk filter can match
+    # shifted character sequences, placing the ``?`` markers under equal
+    # characters instead of the differing ones (#4765).
+    for line in ndiff(expected, actual, charjunk=None):
         if line.startswith("? ") and not previous.isascii():
             # ndiff emits one marker per code point, omits trailing spaces
             # and copies whitespace such as tabs from the source line.
