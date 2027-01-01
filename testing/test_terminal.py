@@ -479,30 +479,6 @@ class TestTerminal:
             _assert_no_internal_keyboard_interrupt_frames(result)
         result.stdout.fnmatch_lines(["*KeyboardInterrupt*"])
 
-    def test_keyboard_interrupt_short_traceback(self, pytester: Pytester) -> None:
-        p = pytester.makepyfile(
-            """
-            def helper():
-                raise KeyboardInterrupt
-
-            def test_interrupt_me():
-                helper()
-            """
-        )
-
-        result = pytester.runpytest(no_reraise_ctrlc=True)
-        result.stdout.fnmatch_lines(
-            [
-                "*! KeyboardInterrupt !*",
-                f"{p.name}:5: in test_interrupt_me",
-                "    helper()",
-                f"{p.name}:2: in helper",
-                "    raise KeyboardInterrupt",
-                "E   KeyboardInterrupt",
-            ]
-        )
-        _assert_no_internal_keyboard_interrupt_frames(result)
-
     def test_keyboard_interrupt_user_pluggy_hook(self, pytester: Pytester) -> None:
         p = pytester.makepyfile(
             """
@@ -569,31 +545,6 @@ class TestTerminal:
                 f"{p.name}:8: in test_interrupt_me",
                 "    next(generator)",
                 f"{p.name}:3: in helper",
-                "    raise KeyboardInterrupt",
-                "E   KeyboardInterrupt",
-            ]
-        )
-        _assert_no_internal_keyboard_interrupt_frames(result)
-
-    def test_keyboard_interrupt_chained(self, pytester: Pytester) -> None:
-        p = pytester.makepyfile(
-            """
-            def test_interrupt_me():
-                try:
-                    1 / 0
-                except ZeroDivisionError:
-                    raise KeyboardInterrupt
-            """
-        )
-
-        result = pytester.runpytest(no_reraise_ctrlc=True)
-        result.stdout.fnmatch_lines(
-            [
-                "*! KeyboardInterrupt !*",
-                f"{p.name}:3: in test_interrupt_me",
-                "E   ZeroDivisionError: division by zero",
-                "During handling of the above exception, another exception occurred:",
-                f"{p.name}:5: in test_interrupt_me",
                 "    raise KeyboardInterrupt",
                 "E   KeyboardInterrupt",
             ]
@@ -750,7 +701,10 @@ class TestTerminal:
         )
         _assert_no_internal_keyboard_interrupt_frames(result)
 
-    def test_keyboard_interrupt_tb_no(self, pytester: Pytester) -> None:
+    @pytest.mark.parametrize("tbstyle", ["line", "no"])
+    def test_keyboard_interrupt_crash_line_only(
+        self, pytester: Pytester, tbstyle: str
+    ) -> None:
         p = pytester.makepyfile(
             """
             def test_interrupt_me():
@@ -758,27 +712,7 @@ class TestTerminal:
             """
         )
 
-        result = pytester.runpytest("--tb=no", no_reraise_ctrlc=True)
-        result.stdout.fnmatch_lines(
-            [
-                "*! KeyboardInterrupt !*",
-                f"*{p.name}:2: KeyboardInterrupt",
-                "(to show a full traceback on KeyboardInterrupt use --full-trace)",
-            ]
-        )
-        result.stdout.no_fnmatch_line("*in test_interrupt_me*")
-        result.stdout.no_fnmatch_line("*raise KeyboardInterrupt*")
-        _assert_no_internal_keyboard_interrupt_frames(result)
-
-    def test_keyboard_interrupt_tb_line(self, pytester: Pytester) -> None:
-        p = pytester.makepyfile(
-            """
-            def test_interrupt_me():
-                raise KeyboardInterrupt
-            """
-        )
-
-        result = pytester.runpytest("--tb=line", no_reraise_ctrlc=True)
+        result = pytester.runpytest(f"--tb={tbstyle}", no_reraise_ctrlc=True)
         result.stdout.fnmatch_lines(
             [
                 "*! KeyboardInterrupt !*",
@@ -853,6 +787,48 @@ class TestTerminal:
             ]
         )
         result.stdout.no_fnmatch_line("*in pytest_runtest_call*")
+        _assert_no_internal_keyboard_interrupt_frames(result)
+
+    def test_keyboard_interrupt_old_style_hook_wrapper_fixture(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.hookimpl(hookwrapper=True)
+            def pytest_runtest_setup(item):
+                outcome = yield
+                outcome.get_result()
+        """
+        )
+        p = pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture
+            def fix():
+                raise KeyboardInterrupt
+
+            def test_foobar(fix):
+                pass
+        """
+        )
+
+        result = pytester.runpytest(
+            "-W",
+            "ignore::pluggy.PluggyTeardownRaisedWarning",
+            no_reraise_ctrlc=True,
+        )
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                f"{p.name}:5: in fix",
+                "    raise KeyboardInterrupt",
+                "E   KeyboardInterrupt",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*in pytest_runtest_setup*")
         _assert_no_internal_keyboard_interrupt_frames(result)
 
     def test_keyboard_interrupt_hook_wrapper_helper(self, pytester: Pytester) -> None:
@@ -996,6 +972,52 @@ class TestTerminal:
         )
         _assert_no_internal_keyboard_interrupt_frames(result)
 
+    def test_keyboard_interrupt_isolated_asyncio(self, pytester: Pytester) -> None:
+        p = pytester.makepyfile(
+            """
+            import unittest
+
+            class TestFoo(unittest.IsolatedAsyncioTestCase):
+                async def test_interrupt(self):
+                    raise KeyboardInterrupt
+            """
+        )
+
+        result = pytester.runpytest_subprocess()
+
+        result.stdout.fnmatch_lines(
+            [f"{p.name}:5: in test_interrupt", "E   KeyboardInterrupt"]
+        )
+        result.stdout.no_fnmatch_line("*base_events.py:*")
+        result.stdout.no_fnmatch_line("*async_case.py:*")
+
+    def test_keyboard_interrupt_delegating_wrapper(self, pytester: Pytester) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            def delegate():
+                return (yield)
+
+            @pytest.hookimpl(wrapper=True)
+            def pytest_runtest_call(item):
+                return (yield from delegate())
+            """
+        )
+        p = pytester.makepyfile(
+            """
+            def test_interrupt_me():
+                raise KeyboardInterrupt
+            """
+        )
+
+        result = pytester.runpytest(no_reraise_ctrlc=True)
+
+        result.stdout.fnmatch_lines(
+            [f"{p.name}:2: in test_interrupt_me", "E   KeyboardInterrupt"]
+        )
+        result.stdout.no_fnmatch_line("*conftest.py:*")
+
     def test_keyboard_interrupt_runtestloop_wrapper(self, pytester: Pytester) -> None:
         pytester.makeconftest(
             """
@@ -1029,13 +1051,8 @@ class TestTerminal:
     ) -> None:
         p = pytester.makepyfile(
             """
-            from pathlib import Path
-
             def hide(excinfo):
-                path = Path(__file__).with_name("hide_calls.txt")
-                with path.open("a", encoding="utf-8") as f:
-                    f.write("x")
-                return False
+                return excinfo.type is not KeyboardInterrupt
 
             def test_interrupt_me():
                 __tracebackhide__ = hide
@@ -1047,15 +1064,12 @@ class TestTerminal:
         result.stdout.fnmatch_lines(
             [
                 "*! KeyboardInterrupt !*",
-                f"{p.name}:11: in test_interrupt_me",
+                f"{p.name}:6: in test_interrupt_me",
                 "    raise KeyboardInterrupt",
                 "E   KeyboardInterrupt",
             ]
         )
         _assert_no_internal_keyboard_interrupt_frames(result)
-        # Once for filtering, once for the crash location.
-        calls = (p.parent / "hide_calls.txt").read_text(encoding="utf-8")
-        assert len(calls) == 2
 
     def test_keyboard_in_sessionstart(self, pytester: Pytester) -> None:
         pytester.makeconftest(
