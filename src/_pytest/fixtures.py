@@ -1016,7 +1016,7 @@ class FixtureLookupError(LookupError):
             else:
                 addline(f"file {fspath}, line {lineno + 1}")
                 if self.request.config.get_verbosity() <= 2:
-                    lines, _ = fold_decorator_literals(lines)
+                    lines = fold_decorator_literals(lines)
                 for i, line in enumerate(lines):
                     line = line.rstrip()
                     addline("  " + line)

@@ -33,6 +33,7 @@ from typing import overload
 from typing import SupportsIndex
 from typing import TypeAlias
 from typing import TypeVar
+import warnings
 
 import pluggy
 
@@ -764,7 +765,8 @@ class ExceptionInfo(Generic[E]):
 
         :param bool truncate_args:
             Whether to show a size-limited truncated `repr()` of function
-            arguments, or a full pretty-printing.
+            arguments, or a full pretty-printing. Also controls whether
+            multiline literals in decorators are collapsed in the source.
 
         :param bool chain:
             If chained exceptions should be shown.
@@ -912,23 +914,25 @@ def fold_decorator_literals(
     *,
     firstlineno: int = 0,
     before_lineno: int | None = None,
-) -> tuple[list[str], int]:
+) -> list[str]:
     """Replace multiline list/tuple/set/dict literals in decorators with
     ``[...]``, ``(...)`` or ``{...}``.
     """
-    original_lines = [line.rstrip("\r\n") for line in lines]
-    if not original_lines or not original_lines[0].lstrip().startswith("@"):
-        return original_lines, 0
-    work_lines = list(original_lines)
+    folded = [line.rstrip("\r\n") for line in lines]
+    if not folded or not folded[0].lstrip().startswith("@"):
+        return folded
     if tree is None:
-        source = "\n".join(work_lines)
+        source = "\n".join(folded)
         if source[0].isspace():
             source = "if True:\n" + source
             firstlineno = 1
         try:
-            tree = ast.parse(source)
+            # Don't repeat warnings already emitted when compiling the file (#4260).
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                tree = ast.parse(source)
         except SyntaxError:
-            return original_lines, 0
+            return folded
     function = next(
         (
             node
@@ -945,33 +949,25 @@ def fold_decorator_literals(
             assert value.end_lineno is not None
             if before_lineno is None or value.end_lineno < before_lineno:
                 values.append(value)
-    removed = 0
     for value in sorted(values, key=lambda value: value.lineno, reverse=True):
         assert value.end_lineno is not None and value.end_col_offset is not None
         start = value.lineno - 1 - firstlineno
         end = value.end_lineno - 1 - firstlineno
-        if start < 0 or end >= len(work_lines):
+        if start < 0 or end >= len(folded):
             continue
-        start_col = _byte_offset_to_character_offset(
-            work_lines[start], value.col_offset
-        )
-        end_col = _byte_offset_to_character_offset(
-            work_lines[end], value.end_col_offset
-        )
+        start_col = _byte_offset_to_character_offset(folded[start], value.col_offset)
+        end_col = _byte_offset_to_character_offset(folded[end], value.end_col_offset)
         match value:
             case ast.List():
                 placeholder = "[...]"
             case ast.Tuple():
-                placeholder = "(...)"
+                placeholder = "(...)" if folded[start][start_col] == "(" else "..."
             case _:
                 placeholder = "{...}"
-        work_lines[start : end + 1] = [
-            work_lines[start][:start_col] + placeholder + work_lines[end][end_col:]
+        folded[start : end + 1] = [
+            folded[start][:start_col] + placeholder + folded[end][end_col:]
         ]
-        removed += end - start
-    if not removed:
-        return original_lines, 0
-    return work_lines, removed
+    return folded
 
 
 @dataclasses.dataclass
@@ -1232,12 +1228,13 @@ class ExceptionInfoFormatter:
                 end_line_index, colno, end_colno = entry._get_positions()
                 tree = self.astcache.get(entry.frame.code.path)
                 if self.truncate_args and tree is not None:
-                    folded, removed = fold_decorator_literals(
+                    folded = fold_decorator_literals(
                         source.raw_lines,
                         tree,
                         firstlineno=entry.getfirstlinesource(),
                         before_lineno=entry.lineno + 1,
                     )
+                    removed = len(source.raw_lines) - len(folded)
                     if removed:
                         source = Source(folded)
                         line_index -= removed

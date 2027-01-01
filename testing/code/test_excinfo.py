@@ -14,6 +14,7 @@ import textwrap
 from typing import Any
 from typing import cast
 from typing import TYPE_CHECKING
+import warnings
 
 import _pytest._code
 from _pytest._code.code import ExceptionChainRepr
@@ -2739,41 +2740,61 @@ class TestCollapseDecoratorLiterals:
             consecutive=True,
         )
 
-    def test_empty_lines_are_unchanged(self) -> None:
-        assert fold_decorator_literals([]) == ([], 0)
+    @pytest.mark.parametrize(
+        "lines",
+        [
+            pytest.param([], id="empty"),
+            pytest.param(["@"], id="invalid"),
+            pytest.param(["@d([", "    1,", "])", "class A:", "    pass"], id="class"),
+        ],
+    )
+    def test_unsupported_source_is_unchanged(self, lines: list[str]) -> None:
+        assert fold_decorator_literals(lines) == lines
 
-    def test_invalid_source_is_unchanged(self) -> None:
-        lines = ["@"]
-        assert fold_decorator_literals(lines) == (lines, 0)
+    def test_non_ascii_before_literal(self) -> None:
+        lines = ['@deco("é", [', "    1,", "])", "def test_it():", "    pass"]
+        assert fold_decorator_literals(lines)[0] == '@deco("é", [...])'
 
-    def test_class_decorator_is_unchanged(self) -> None:
-        lines = [
-            "@deco(",
-            "    [",
-            "        1,",
-            "    ]",
-            ")",
-            "class Test:",
-            "    pass",
-        ]
-        assert fold_decorator_literals(lines) == (lines, 0)
+    def test_unparenthesized_tuple_gets_no_parentheses(self) -> None:
+        lines = ["@d(Literal[", "    1,", "    2,", "])", "def f():", "    pass"]
+        assert fold_decorator_literals(lines)[:3] == ["@d(Literal[", "    ...", "])"]
 
-    def test_literal_after_before_lineno_is_unchanged(self) -> None:
-        lines = [
-            "@deco(",
-            "    [",
-            "        1,",
-            "    ]",
-            ")",
-            "def test_it():",
-            "    pass",
-        ]
-        assert fold_decorator_literals(lines, before_lineno=2) == (lines, 0)
+    def test_parsing_does_not_repeat_compile_warnings(self) -> None:
+        lines = ["@d([", "    1,", "])", "def f():", r'    "\d"']
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            assert fold_decorator_literals(lines)[0] == "@d([...])"
+
+    def test_literal_below_failing_line_is_kept(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            def call(function, values):
+                function()
+
+            def test_it():
+                @call(lambda: 1 / 0, [
+                    1,
+                ])
+                def inner():
+                    pass
+            """
+        )
+
+        result = pytester.runpytest()
+
+        result.stdout.fnmatch_lines(
+            [
+                ">   @call(lambda: 1 / 0, [[]",
+                "        1,",
+                "    ])",
+                "E   ZeroDivisionError: *",
+            ]
+        )
 
     def test_literal_outside_lines_is_unchanged(self) -> None:
         tree = ast.parse("@deco([\n    1,\n])\ndef test_it():\n    pass\n")
         lines = ["@deco(["]
-        assert fold_decorator_literals(lines, tree) == (lines, 0)
+        assert fold_decorator_literals(lines, tree) == lines
 
     def test_full_source_when_very_verbose(self, pytester: Pytester) -> None:
         pytester.makepyfile(self.SOURCE)
