@@ -550,6 +550,27 @@ class LogCaptureFixture:
 
         return original_disable_level
 
+    def _update_handler_level(self, level: int | str, logger: str | None) -> None:
+        """Lower the capture handler level so requested records are not dropped.
+
+        The handler is shared by all loggers, so raising its level for one
+        named logger would silently drop records from every other logger
+        (#7656). The named logger's own level already filters its records,
+        so the handler level only ever needs to be lowered to the requested
+        level, never raised. A root-logger request additionally sets the
+        handler level from the default ``NOTSET`` so that records below the
+        requested level from explicitly-configured child loggers are filtered.
+        """
+        level_int = logging.getLevelName(level) if isinstance(level, str) else level
+        if not isinstance(level_int, int):
+            return
+        current = self.handler.level
+        if current == logging.NOTSET:
+            if logger is None:
+                self.handler.setLevel(level_int)
+        elif level_int < current:
+            self.handler.setLevel(level_int)
+
     def set_level(self, level: int | str, logger: str | None = None) -> None:
         """Set the threshold level of a logger for the duration of a test.
 
@@ -570,7 +591,7 @@ class LogCaptureFixture:
         logger_obj.setLevel(level)
         if self._initial_handler_level is None:
             self._initial_handler_level = self.handler.level
-        self.handler.setLevel(level)
+        self._update_handler_level(level, logger)
         initial_disabled_logging_level = self._force_enable_logging(level, logger_obj)
         if self._initial_disabled_logging_level is None:
             self._initial_disabled_logging_level = initial_disabled_logging_level
@@ -590,7 +611,7 @@ class LogCaptureFixture:
         orig_level = logger_obj.level
         logger_obj.setLevel(level)
         handler_orig_level = self.handler.level
-        self.handler.setLevel(level)
+        self._update_handler_level(level, logger)
         original_disable_level = self._force_enable_logging(level, logger_obj)
         try:
             yield

@@ -1,0 +1,1 @@
+Fixed ``caplog.set_level()`` and ``caplog.at_level()`` for a named logger silently dropping log records from other loggers, by no longer raising the shared capture handler level for a named logger.
