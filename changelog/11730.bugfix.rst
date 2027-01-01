@@ -1,0 +1,1 @@
+Fixed a crash when collecting doctests with ``--doctest-modules`` from a module with a boolean ``__test__`` attribute: ``__test__ = False`` now skips the module's doctests and ``__test__ = True`` collects them normally.

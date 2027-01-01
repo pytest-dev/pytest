@@ -221,6 +221,38 @@ class TestDoctests:
         )
         result.assert_outcomes(passed=1)
 
+    def test_doctest_modules_dunder_test_false(self, pytester: Pytester) -> None:
+        """A module-level ``__test__ = False`` skips doctest collection (#11730)."""
+        pytester.makepyfile(
+            mod="""
+            __test__ = False
+
+            def f():
+                '''
+                >>> 1 + 1
+                2
+                '''
+            """
+        )
+        result = pytester.runpytest("--doctest-modules")
+        result.assert_outcomes(passed=0)
+
+    def test_doctest_modules_dunder_test_true(self, pytester: Pytester) -> None:
+        """A module-level ``__test__ = True`` does not crash collection (#11730)."""
+        pytester.makepyfile(
+            mod="""
+            __test__ = True
+
+            def f():
+                '''
+                >>> 1 + 1
+                2
+                '''
+            """
+        )
+        result = pytester.runpytest("--doctest-modules")
+        result.assert_outcomes(passed=1)
+
     def test_new_pattern(self, pytester: Pytester):
         p = pytester.maketxtfile(
             xdoc="""

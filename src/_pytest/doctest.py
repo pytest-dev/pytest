@@ -523,6 +523,26 @@ class DoctestModule(Module):
         import doctest
 
         class MockAwareDocTestFinder(doctest.DocTestFinder):
+            def _find(self, tests, obj, name, module, source_lines, globs, seen):
+                # pytest uses a boolean module-level ``__test__`` to control
+                # collection, while doctest expects ``__test__`` to be a
+                # mapping of additional doctests and crashes on a bool (#11730).
+                if inspect.ismodule(obj):
+                    dunder_test = getattr(obj, "__test__", None)
+                    if isinstance(dunder_test, bool):
+                        if not dunder_test:
+                            return
+                        obj.__test__ = {}
+                        try:
+                            return super()._find(
+                                tests, obj, name, module, source_lines, globs, seen
+                            )
+                        finally:
+                            obj.__test__ = dunder_test
+                return super()._find(
+                    tests, obj, name, module, source_lines, globs, seen
+                )
+
             py_ver_info_minor = sys.version_info[:2]
             is_find_lineno_broken = (
                 py_ver_info_minor < (3, 11)
