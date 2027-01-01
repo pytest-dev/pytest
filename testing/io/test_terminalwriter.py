@@ -118,6 +118,13 @@ class TestTerminalWriter:
         assert len(lines) == 1
         assert lines[0] == "-" * 26 + " hello " + "-" * (27 - win32) + "\n"
 
+    def test_sep_with_wide_title_fits_terminal_width(self, tw) -> None:
+        tw.sep("_", "test_订单状态", fullwidth=80)
+        (line,) = tw.getlines()
+        from _pytest._io.wcwidth import wcswidth
+
+        assert wcswidth(line.rstrip("\n")) <= 80
+
     def test_sep_longer_than_width(self, tw) -> None:
         tw.sep("-", "a" * 10, fullwidth=5)
         (line,) = tw.getlines()

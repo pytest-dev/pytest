@@ -135,21 +135,20 @@ class TerminalWriter:
             # So let's be defensive to avoid empty lines in the output.
             fullwidth -= 1
         if title is not None:
-            # we want 2 + 2*len(fill) + len(title) <= fullwidth
-            # i.e.    2 + 2*len(sepchar)*N + len(title) <= fullwidth
-            #         2*len(sepchar)*N <= fullwidth - len(title) - 2
-            #         N <= (fullwidth - len(title) - 2) // (2*len(sepchar))
-            N = max((fullwidth - len(title) - 2) // (2 * len(sepchar)), 1)
+            # We want the displayed width to fit within fullwidth.
+            # CJK characters occupy two terminal columns even though len() is one.
+            title_width = wcswidth(title)
+            sepchar_width = wcswidth(sepchar)
+            N = max((fullwidth - title_width - 2) // (2 * sepchar_width), 1)
             fill = sepchar * N
             line = f"{fill} {title} {fill}"
         else:
-            # we want len(sepchar)*N <= fullwidth
-            # i.e.    N <= fullwidth // len(sepchar)
-            line = sepchar * (fullwidth // len(sepchar))
+            # We want the displayed width to fit within fullwidth.
+            line = sepchar * (fullwidth // wcswidth(sepchar))
         # In some situations there is room for an extra sepchar at the right,
         # in particular if we consider that with a sepchar like "_ " the
         # trailing space is not important at the end of the line.
-        if len(line) + len(sepchar.rstrip()) <= fullwidth:
+        if wcswidth(line) + wcswidth(sepchar.rstrip()) <= fullwidth:
             line += sepchar.rstrip()
 
         self.line(line, **markup)
