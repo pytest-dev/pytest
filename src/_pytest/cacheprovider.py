@@ -371,8 +371,8 @@ class LFPlugin:
         their parents."""
         rootpath = self.config.rootpath
         result = set()
-        for nodeid in self.lastfailed:
-            path = rootpath / nodeid.path
+        for relative_path in {nodeid.path for nodeid in self.lastfailed}:
+            path = rootpath / relative_path
             result.add(path)
             result.update(path.parents)
         return {x for x in result if x.exists()}
