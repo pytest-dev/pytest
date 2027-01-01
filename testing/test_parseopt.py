@@ -353,12 +353,10 @@ def test_argcomplete(pytester: Pytester, monkeypatch: MonkeyPatch) -> None:
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             check=True,
-            text=True,
-            encoding=encoding,
         ).stdout
     except (OSError, subprocess.CalledProcessError):
         pytest.skip("bash is not available")
-    if "GNU bash" not in bash_version:
+    if b"GNU bash" not in bash_version:
         # See #7518.
         pytest.skip("not a real bash")
 
