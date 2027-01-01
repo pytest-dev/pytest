@@ -729,11 +729,16 @@ class Package(nodes.Directory):
         col: nodes.Collector | None
         cols: Sequence[nodes.Collector]
         ihook = self.ihook
+        only_initpaths = not self.session.isinitpath(
+            self.path
+        ) and ihook.pytest_ignore_collect(collection_path=self.path, config=config)
         for direntry in scandir(self.path, sort_key):
             if direntry.is_dir():
                 path = Path(direntry.path)
                 if not self.session.isinitpath(path, with_parents=True):
-                    if ihook.pytest_ignore_collect(collection_path=path, config=config):
+                    if only_initpaths or ihook.pytest_ignore_collect(
+                        collection_path=path, config=config
+                    ):
                         continue
                 col = ihook.pytest_collect_directory(path=path, parent=self)
                 if col is not None:
@@ -742,7 +747,9 @@ class Package(nodes.Directory):
             elif direntry.is_file():
                 path = Path(direntry.path)
                 if not self.session.isinitpath(path):
-                    if ihook.pytest_ignore_collect(collection_path=path, config=config):
+                    if only_initpaths or ihook.pytest_ignore_collect(
+                        collection_path=path, config=config
+                    ):
                         continue
                 cols = ihook.pytest_collect_file(file_path=path, parent=self)
                 yield from cols
