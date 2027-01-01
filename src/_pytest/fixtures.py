@@ -1886,10 +1886,14 @@ class FixtureManager:
             dict[str, dict[str, list[FixtureDef[Any]]]]
         ] = {}
         # A mapping from a node to a list of autouse fixture names it defines.
-        # The Session entry holds global usefixtures from config.
-        self._node_autousenames: Final[dict[nodes.Node, list[str]]] = {
-            session: list(self.config.getini("usefixtures")),
-        }
+        self._node_autousenames: Final[dict[nodes.Node, list[str]]] = {}
+        # Only fixtures whose names are in this set can be cancelled by an override.
+        self._non_autouse_names: Final[set[str]] = set()
+        # Global usefixtures from config are explicit requests, so a fixture
+        # override never cancels them.
+        self._global_usefixtures: Final[tuple[str, ...]] = tuple(
+            self.config.getini("usefixtures")
+        )
         # Legacy fallback: nodeid string -> autouse names, for plugins still
         # using the deprecated nodeid-based API without a node reference.
         # Part of FIXTURE_NODEID_DEPRECATED deprecation.
@@ -2023,39 +2027,38 @@ class FixtureManager:
 
     def _getautousenames(self, node: nodes.Node) -> Iterator[str]:
         """Return the names of autouse fixtures visible to node."""
-        config_usefixtures = set(self.config.getini("usefixtures"))
+        yield from self._global_usefixtures
         for parentnode in node.listchain():
-            basenames = self._node_autousenames.get(parentnode)
-            if basenames:
-                for name in basenames:
-                    if name in config_usefixtures or self._is_autouse(name, node):
-                        yield name
-            # Legacy fallback: check string-based nodeid autouse names.
-            nodeid_basenames = self._nodeid_autousenames.get(parentnode.nodeid)
-            if nodeid_basenames:
-                for name in nodeid_basenames:
-                    if self._is_autouse(name, node):
-                        yield name
+            for names in (
+                self._node_autousenames.get(parentnode),
+                # Legacy fallback: check string-based nodeid autouse names.
+                self._nodeid_autousenames.get(parentnode.nodeid),
+            ):
+                if names:
+                    for name in names:
+                        if name not in self._non_autouse_names or self._is_autouse(
+                            name, node
+                        ):
+                            yield name
 
     def _is_autouse(self, name: str, node: nodes.Node) -> bool:
-        """Return whether autouse for ``name`` survives its overrides."""
-        fixturedefs = self.getfixturedefs(name, node)
-        if not fixturedefs:
-            return True
+        """Return whether ``name`` is still autouse for ``node``."""
 
         def getfixturedefs(argname: str) -> Sequence[FixtureDef[Any]] | None:
             return self.getfixturedefs(argname, node)
 
-        for fixturedef in reversed(fixturedefs):
+        result = False
+        for fixturedef in reversed(getfixturedefs(name) or ()):
             if fixturedef._autouse:
-                return True
+                result = True
+                break
             if name in fixturedef.argnames:
                 continue
             if name not in traverse_fixture_closure(
                 fixturedef.argnames, getfixturedefs=getfixturedefs
             ):
-                return False
-        return False
+                break
+        return result
 
     def _getusefixturesnames(self, node: nodes.Item) -> Iterator[str]:
         """Return the names of usefixtures fixtures visible to node."""
@@ -2265,15 +2268,16 @@ class FixtureManager:
             # Global plugin autouse fixtures go under Session.
             node2fixturedefs = self._arg2node2fixturedefs.setdefault(name, {})
             node2fixturedefs.setdefault(self.session, []).insert(0, fixture_def)
-        if autouse:
-            if node is not NOTSET:
-                self._node_autousenames.setdefault(node, []).append(name)
-            elif nodeid is not NOTSET and nodeid is not None:
-                # Legacy: plugin passed nodeid string without node reference.
-                self._nodeid_autousenames.setdefault(nodeid, []).append(name)
-            else:
-                # Global plugin autouse fixtures go under Session.
-                self._node_autousenames.setdefault(self.session, []).append(name)
+        if not autouse:
+            self._non_autouse_names.add(name)
+        elif node is not NOTSET:
+            self._node_autousenames.setdefault(node, []).append(name)
+        elif nodeid is not NOTSET and nodeid is not None:
+            # Legacy: plugin passed nodeid string without node reference.
+            self._nodeid_autousenames.setdefault(nodeid, []).append(name)
+        else:
+            # Global plugin autouse fixtures go under Session.
+            self._node_autousenames.setdefault(self.session, []).append(name)
 
     def _lookup_in_type_dict(
         self, owner: type | types.ModuleType, name: str

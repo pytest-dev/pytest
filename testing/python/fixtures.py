@@ -2736,153 +2736,70 @@ class TestAutouseManagement:
         result = pytester.runpytest()
         result.assert_outcomes(passed=1)
 
-    @pytest.mark.parametrize("placement", ["module", "class", "conftest"])
-    def test_override_requesting_super_keeps_autouse(
-        self, pytester: Pytester, placement: str
+    @pytest.mark.parametrize(
+        "mid, leaf, leaf_autouse, expected",
+        [
+            pytest.param(
+                ", foo", ", foo", False, ["root", "mid", "leaf"], id="extend-extend"
+            ),
+            pytest.param(
+                ", foo", ", helper", False, ["root", "mid", "leaf"], id="indirect"
+            ),
+            pytest.param("", ", foo", False, [], id="replace-extend"),
+            pytest.param(", foo", "", False, [], id="extend-replace"),
+            pytest.param("", "", True, ["leaf"], id="replace-autouse"),
+        ],
+    )
+    def test_autouse_along_override_chain(
+        self,
+        pytester: Pytester,
+        mid: str,
+        leaf: str,
+        leaf_autouse: bool,
+        expected: list[str],
     ) -> None:
+        """Autouse survives an override chain only while each override is
+        autouse or requests the fixture it overrides.
+        """
         pytester.makeconftest(
             """
-            import builtins
             import pytest
+
+            @pytest.fixture
+            def calls():
+                return []
 
             @pytest.fixture(autouse=True)
-            def foo():
-                builtins.log.append("parent")
-            """
-        )
-        if placement == "module":
-            pytester.makepyfile(
-                """
-                import builtins
-                import pytest
-
-                builtins.log = []
-
-                @pytest.fixture
-                def foo(foo):
-                    builtins.log.append("override")
-
-                def test_it():
-                    assert builtins.log == ["parent", "override"]
-                """
-            )
-        elif placement == "class":
-            pytester.makepyfile(
-                """
-                import builtins
-                import pytest
-
-                builtins.log = []
-
-                class TestFoo:
-                    @pytest.fixture
-                    def foo(self, foo):
-                        builtins.log.append("override")
-
-                    def test_it(self):
-                        assert builtins.log == ["parent", "override"]
-                """
-            )
-        else:
-            subdir = pytester.mkdir("sub")
-            subdir.joinpath("conftest.py").write_text(
-                textwrap.dedent(
-                    """\
-                    import builtins
-                    import pytest
-
-                    @pytest.fixture
-                    def foo(foo):
-                        builtins.log.append("override")
-                    """
-                ),
-                encoding="utf-8",
-            )
-            subdir.joinpath("test_it.py").write_text(
-                textwrap.dedent(
-                    """\
-                    import builtins
-
-                    builtins.log = []
-
-                    def test_it():
-                        assert builtins.log == ["parent", "override"]
-                    """
-                ),
-                encoding="utf-8",
-            )
-        result = pytester.runpytest()
-        result.assert_outcomes(passed=1)
-
-    def test_override_requesting_super_indirectly_keeps_autouse(
-        self, pytester: Pytester
-    ) -> None:
-        pytester.makeconftest(
-            """
-            import builtins
-            import pytest
-
-            @pytest.fixture(autouse=True)
-            def foo():
-                builtins.log.append("parent")
-            """
-        )
-        pytester.makepyfile(
-            """
-            import builtins
-            import pytest
-
-            builtins.log = []
+            def foo(calls):
+                calls.append("root")
 
             @pytest.fixture
             def helper(foo):
-                builtins.log.append("helper")
-
-            @pytest.fixture
-            def foo(helper):
-                builtins.log.append("override")
-
-            def test_it():
-                assert builtins.log == ["parent", "helper", "override"]
+                pass
             """
         )
-        result = pytester.runpytest()
-        result.assert_outcomes(passed=1)
-
-    def test_chained_overrides_requesting_super_keep_autouse(
-        self, pytester: Pytester
-    ) -> None:
-        pytester.makeconftest(
-            """
-            import pytest
-
-            @pytest.fixture(autouse=True)
-            def foo():
-                return ["parent"]
-            """
-        )
+        pytester.mkdir("sub")
         pytester.makepyfile(
-            """
-            import pytest
+            **{
+                "sub/conftest": f"""
+                    import pytest
 
-            events = []
+                    @pytest.fixture
+                    def foo(calls{mid}):
+                        calls.append("mid")
+                """,
+                "sub/test_it": f"""
+                    import pytest
 
-            @pytest.fixture
-            def foo(foo):
-                assert foo == ["parent"]
-                events.append("module")
-                return foo + ["module"]
+                    class TestFoo:
+                        @pytest.fixture(autouse={leaf_autouse})
+                        def foo(self, calls{leaf}):
+                            calls.append("leaf")
 
-            class TestFoo:
-                @pytest.fixture
-                def foo(self, foo):
-                    assert foo == ["parent", "module"]
-                    events.append("class")
-                    return foo + ["class"]
-
-                def test_it(self):
-                    assert events == ["module", "class"]
-            """
+                        def test_it(self, calls):
+                            assert calls == {expected!r}
+                """,
+            }
         )
         result = pytester.runpytest()
         result.assert_outcomes(passed=1)
@@ -2935,35 +2852,93 @@ class TestAutouseManagement:
         result = pytester.runpytest()
         result.assert_outcomes(passed=1)
 
-    def test_deeper_autouse_override_runs(self, pytester: Pytester) -> None:
+    def test_autouse_override_params_not_collected_without_request(
+        self, pytester: Pytester
+    ) -> None:
         pytester.makeconftest(
             """
-            import builtins
             import pytest
 
             @pytest.fixture(autouse=True)
             def foo():
-                builtins.log.append("parent")
+                return "parent"
             """
         )
         pytester.makepyfile(
             """
-            import builtins
             import pytest
 
-            builtins.log = []
+            @pytest.fixture(params=["sqlite", "postgres"])
+            def foo(request):
+                return request.param
+
+            def test_without_request():
+                pass
+
+            def test_with_request(foo):
+                assert foo in ("sqlite", "postgres")
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(passed=3)
+
+    def test_autouse_override_indirect_parametrize_requires_request(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.fixture(autouse=True)
+            def foo():
+                return "parent"
+            """
+        )
+        pytester.makepyfile(
+            """
+            import pytest
 
             @pytest.fixture
+            def foo(request):
+                return request.param
+
+            pytestmark = pytest.mark.parametrize(
+                "foo", ["x", "y"], indirect=True, scope="module"
+            )
+
+            def test_a():
+                pass
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(errors=1)
+        result.stdout.fnmatch_lines(["*function uses no fixture 'foo'*"])
+
+    def test_autouse_override_dynamic_request_does_not_keep_autouse(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.fixture(autouse=True)
             def foo():
-                builtins.log.append("module")
+                return "parent"
+            """
+        )
+        pytester.makepyfile(
+            """
+            import pytest
 
-            class TestFoo:
-                @pytest.fixture(autouse=True)
-                def foo(self):
-                    builtins.log.append("class")
+            calls = []
 
-                def test_it(self):
-                    assert builtins.log == ["class"]
+            @pytest.fixture
+            def foo(request):
+                calls.append("override")
+                return request.getfixturevalue("foo")
+
+            def test_it():
+                assert calls == []
             """
         )
         result = pytester.runpytest()
