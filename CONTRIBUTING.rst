@@ -317,15 +317,15 @@ Short version
 
     $ git fetch --tags https://github.com/pytest-dev/pytest
 
-#. Set up the environment and the `pre-commit <https://pre-commit.com>`_ hook::
+#. Install `tox <https://tox.wiki>`_ and `pre-commit <https://pre-commit.com>`_,
+   and enable the commit hook::
 
-    $ uv sync --group dev
-    $ uv run pre-commit install
+    $ pip install --user tox pre-commit
+    $ pre-commit install
 
 #. Run the tests and the checks CI runs::
 
-    $ uv run pytest
-    $ uv run pre-commit run -a
+    $ tox -e linting,py
 
 #. Write a ``changelog`` entry, for example ``changelog/2574.bugfix.rst`` --
    see `changelog/README.rst <https://github.com/pytest-dev/pytest/blob/main/changelog/README.rst>`__
@@ -377,69 +377,51 @@ Here is a simple overview, with pytest-specific bits:
    If you need some help with Git, follow this quick start
    guide: https://git.wiki.kernel.org/index.php/QuickStart
 
-#. Create the development environment.
+#. Install the `pre-commit <https://pre-commit.com>`_ hook::
 
-   We recommend `uv <https://docs.astral.sh/uv/>`_, which resolves the pinned
-   development dependencies from ``uv.lock``::
+     $ pip install --user pre-commit
+     $ pre-commit install
 
-     $ uv sync --group dev
+   Afterwards ``pre-commit`` runs on every commit and re-formats files when
+   necessary -- it is what keeps formatting, typing and the smaller
+   project-specific checks consistent, so there is no separate style guide to
+   memorise.
 
-   This creates ``.venv`` with pytest installed in editable mode, together with
-   the ``dev`` :pep:`735` dependency group. Prefix commands with ``uv run`` to
-   use that environment, or activate it as usual.
+   Some hooks (``pyright``, ``pylint``, ``pyupgrade``) are configured for the
+   ``manual`` stage and run neither on commit nor in CI.
 
-   .. important::
+#. Install `tox <https://tox.wiki>`_, which builds the same environments CI uses::
 
-      Run the test suite from this environment, not from a pytest installed in
-      your user site-packages. Parts of the suite launch pytest in subprocesses
-      with a scrubbed environment, and an installation that is only visible via
-      the user site will disappear for those subprocesses -- with failures that
-      have nothing to do with your change.
+     $ pip install --user tox
 
-   Without ``uv``, the equivalent needs ``pip`` 25.1 or newer::
+#. Run the tests and the checks::
+
+     $ tox -e linting,py                       # all checks, and the whole suite
+     $ tox -e py -- testing/test_config.py     # a single module
+     $ tox -e py313 -- --pdb                   # another Python, pdb on failure
+
+   ``py`` is your default interpreter. ``tox.ini`` lists the other environments,
+   including the ones for optional dependencies such as ``xdist``, ``numpy`` or
+   ``twisted``. The suite is large; while working on a change it is usually enough
+   to run the modules that cover it and leave the rest to CI.
+
+#. If you prefer to run pytest directly while working on a change, install the
+   project with the ``dev`` :pep:`735` dependency group into a virtual environment
+   (requires ``pip`` 25.1+)::
 
      $ python3 -m venv .venv
      $ source .venv/bin/activate  # Linux/macOS
      $ .venv\Scripts\activate.bat  # Windows
      $ pip install -e . --group dev
+     $ pytest testing/test_config.py
 
-#. Install the `pre-commit <https://pre-commit.com>`_ hook::
+   .. important::
 
-     $ uv run pre-commit install
-
-   Afterwards ``pre-commit`` runs on every commit and re-formats files when
-   necessary -- it is what keeps formatting, typing and the smaller
-   project-specific checks consistent, so there is no separate style guide to
-   memorise. To check the whole tree the way CI does::
-
-     $ uv run pre-commit run -a
-
-   Some hooks (``pyright``, ``pylint``, ``pyupgrade``) are configured for the
-   ``manual`` stage and run neither on commit nor in CI.
-
-#. Run the tests::
-
-     $ uv run pytest                                # the whole suite
-     $ uv run pytest testing/test_config.py         # a single module
-     $ uv run pytest testing/test_config.py --pdb   # drop into pdb on failure
-
-   The suite is large; while working on a change it is usually enough to run
-   the modules that cover it and leave the rest to CI.
-
-#. Test against other interpreters and dependency combinations with
-   `tox <https://tox.wiki>`_.
-
-   ``tox`` builds the environments CI uses. Install it with the ``tox-uv``
-   plugin, which makes it reuse ``uv`` for those environments::
-
-     $ uv tool install tox --with tox-uv
-
-     $ tox -e py                             # your default interpreter
-     $ tox -e linting,py                     # plus the pre-commit checks
-     $ tox -e py313 -- testing/test_config.py
-
-   ``tox.ini`` lists the available environments, including the ones for
-   optional dependencies such as ``xdist``, ``numpy`` or ``twisted``.
+      Use a virtual environment, not a pytest installed in your user
+      site-packages. Parts of the suite launch pytest in subprocesses with a
+      scrubbed environment, and an installation that is only visible via the user
+      site will disappear for those subprocesses -- with failures that have
+      nothing to do with your change.
 
 #. Create a new changelog entry in ``changelog``. The file should be named
    ``<issueid>.<type>.rst``, where *issueid* is the number of the issue related

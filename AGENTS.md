@@ -40,28 +40,26 @@ installed:
 
 ```console
 $ git fetch --tags https://github.com/pytest-dev/pytest
-$ uv sync --group dev
 ```
 
-Run everything through that environment. Parts of the suite launch pytest in
-subprocesses with a scrubbed environment; a pytest that is only reachable
-through the user site-packages disappears for those children, and the resulting
-failures have nothing to do with the change under test.
+Run tests and checks through [tox](https://tox.wiki), the same way CI does:
 
 ```console
-$ uv run pytest testing/test_config.py    # a single module
-$ uv run pytest                           # the whole suite, a few minutes
-$ uv run pre-commit run -a                # what CI checks
+$ tox -e py -- testing/test_config.py    # a single module
+$ tox -e linting,py                      # all checks, and the whole suite
+$ tox -e py313                           # another interpreter
+$ tox -e py310-xdist                     # with an optional dependency
 ```
 
-`uv run pre-commit run -a` covers formatting (ruff), typing (mypy) and the
-project's own greps. Do not run `ruff` or `mypy` directly instead, and do not
-report checks as passing from a filtered or partial run. `pyright`, `pylint` and
-`pyupgrade` are configured for the `manual` stage and run neither locally nor in
-CI.
+`tox.ini` lists the environments. `linting` runs every `pre-commit` hook that CI
+runs: formatting, typing and the project's own greps.
 
-Other interpreters and optional dependency combinations are reached through
-`tox` (`tox -e py313`, `tox -e py310-xdist`, ...); see `tox.ini` for the list.
+**The final check before you hand work back is a `tox` run.** Do not substitute
+`pytest`, `ruff` or `mypy` called directly, and do not report checks as passing
+from a filtered or partial run. Calling `pytest` directly is a shortcut for
+troubleshooting one failure, and only from a virtual environment: parts of the
+suite launch pytest in subprocesses with a scrubbed environment, and a pytest
+installed in the user site-packages disappears for them.
 
 ## Layout
 
