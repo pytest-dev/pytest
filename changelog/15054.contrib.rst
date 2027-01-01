@@ -1,0 +1,13 @@
+The contribution documentation was reorganised: setup instructions lead with ``tox``, as used in CI,
+the process the team follows after a contribution arrives moved into a separate maintenance
+guide, and the AI/LLM policy separates its requirements from its rationale.
+
+The AI/LLM policy is also stricter: naming the AI tools used is now mandatory, for maintainers too,
+with an ``Assisted-by`` trailer on commits, and hiding it gets the account banned.
+``Co-authored-by`` is reserved for people.
+Pull requests are only accepted when they go the extra mile: the history of the issue, the cause,
+and what else the change affects.
+Agent-driven pull requests that lack human engagement and care, and batches of them, may get the account banned.
+
+A new :file:`AGENTS.md` gives coding agents the project's setup, layout and conventions,
+along with the instruction to post nothing that a supervising human has not read and approved.
