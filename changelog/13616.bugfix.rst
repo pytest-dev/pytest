@@ -1,0 +1,1 @@
+Fixed collection skipping explicit CLI subpaths located beneath an ``--ignore``d directory when an ancestor directory is also passed on the command line.
