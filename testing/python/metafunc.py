@@ -439,6 +439,10 @@ class TestMetafunc:
                 IdMaker([], [], None, None, None, None)._idval(val, "a", 6) == expected
             )
 
+        option = "disable_test_id_escaping_and_forfeit_all_rights_to_community_support"
+        config = _IdMakerConfig({option: True})
+        assert IdMaker([], [], None, None, config, None)._idval(b"\xff", "a", 6) == r"\xff"
+
     def test_class_or_function_idval(self) -> None:
         """Unit test for the expected behavior to obtain ids for parametrized
         values that are classes or functions: their __name__."""
