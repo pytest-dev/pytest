@@ -33,6 +33,22 @@ This applies to maintainers' agents as well.
 Working in a local checkout, reading the code, running the tests and preparing a
 change for a human to review is welcome and is what this file is for.
 
+## Before you write a fix: do the homework
+
+The fix that looks obvious is usually the one that already failed. Before
+changing code for an issue:
+
+1. Read the whole issue, linked issues, and every earlier pull request for it,
+   open or closed. Write down why each one failed.
+2. If an open pull request already targets the issue, stop and tell your human.
+3. Find the cause. A change that only makes the reproducer pass is not a fix.
+4. List what else goes through the code you change (plugins, pytest-xdist,
+   unittest and subtests, Windows) and check it.
+5. Write a test that fails before your change.
+
+Put the results in your hand-back, so the human can put them in the pull
+request description.
+
 ## Environment
 
 pytest derives its version from git tags, so a checkout without them cannot be
@@ -90,8 +106,8 @@ Generated, never edited by hand: `src/_pytest/_version.py`, `doc/en/changelog.rs
   [deprecation](https://docs.pytest.org/en/stable/deprecations.html) first.
 - **Comments earn their place.** Say what the code cannot: a trap, an external
   constraint, why the obvious approach is wrong. Do not restate the line below.
-- **Attribute your work.** This is required. If you produced commits, name the
-  tool and model in a `Co-authored-by` or `Assisted-by` trailer, and say so in the
-  pull request description your human sends. A comment or review you wrote starts
-  with a line saying so. The person who ends up defending the change in review
-  needs to know what they are defending.
+- **Name your tool.** Required. Every commit you produced gets an
+  `Assisted-by: <tool>` trailer; the model is optional. Never add
+  `Co-authored-by` for yourself; it is for people. Tell your human to say in the
+  pull request description which tool was used and what it did. A comment or
+  review you wrote starts with a line saying so.

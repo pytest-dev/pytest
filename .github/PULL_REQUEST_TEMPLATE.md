@@ -14,7 +14,8 @@ If this change fixes an issue, please:
 > [!IMPORTANT]
 > **Unsupervised agentic contributions are not accepted**. See our [AI/LLM-Assisted Contributions Policy](https://github.com/pytest-dev/pytest/blob/main/CONTRIBUTING.rst#aillm-assisted-contributions-policy), and [AGENTS.md](https://github.com/pytest-dev/pytest/blob/main/AGENTS.md) if you are configuring an agent to work on pytest.
 
-- [ ] AI use is disclosed: `Co-authored-by`/`Assisted-by` trailers and a note in this description.
+- [ ] AI tools are named: an `Assisted-by` trailer on each generated commit and a note in this description.
+- [ ] I read the issue history and earlier pull requests, and this description says why this fix is right where they were not.
 
 Unless your change is trivial or a small documentation fix (e.g., a typo or reword of a small section) please:
 
