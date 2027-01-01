@@ -205,8 +205,8 @@ def test_skip(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) -> Non
             "*.py::test_bar SKIPPED (skip test_bar)                         * [[]100%[]]",
             "*=== short test summary info ===*",
             "SUBSKIPPED[[]foo subtest[]] [[]1[]] *.py:*: skip foo subtest",
-            "SUBSKIPPED[[]foo subtest[]] [[]1[]] *.py:*: skip bar subtest",
-            "SUBSKIPPED[[]foo subtest[]] [[]1[]] *.py:*: skip test_bar",
+            "SUBSKIPPED[[]bar subtest[]] [[]1[]] *.py:*: skip bar subtest",
+            "SKIPPED [[]1[]] *.py:*: skip test_bar",
             "* 1 passed, 3 skipped in *",
         ]
     )
@@ -1224,3 +1224,31 @@ def test_serialization_xdist(pytester: pytest.Pytester) -> None:  # pragma: no c
     pytester.syspathinsert()
     result = pytester.runpytest("-n1", "-pxdist.plugin")
     result.assert_outcomes(passed=2)
+
+
+def test_folded_skip_summary_mixed_subtests_and_regular(
+    pytester: pytest.Pytester,
+) -> None:
+    pytester.makepyfile(
+        test_subtest_first="""
+        import pytest
+
+        def test_with_subtest(subtests):
+            with subtests.test("db", user="alice"):
+                pytest.skip("no db")
+            with subtests.test("cache", user="bob"):
+                pytest.skip("no cache")
+
+        def test_plain():
+            pytest.skip("plain skip, not a subtest")
+        """
+    )
+    result = pytester.runpytest("-v", "-rs")
+    result.stdout.fnmatch_lines(
+        [
+            "*=== short test summary info ===*",
+            "SUBSKIPPED[[]db[]] (user='alice') [[]1[]] test_subtest_first.py:*: no db",
+            "SUBSKIPPED[[]cache[]] (user='bob') [[]1[]] test_subtest_first.py:*: no cache",
+            "SKIPPED [[]1[]] test_subtest_first.py:*: plain skip, not a subtest",
+        ]
+    )
