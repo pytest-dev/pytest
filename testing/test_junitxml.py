@@ -2074,3 +2074,34 @@ def test_shorten_message_before_escaping() -> None:
     """Shortening happens on the raw text, so escapes are never split."""
     escaped = bin_xml_escape(shorten_message("\x1b" * 20, budget=5))
     assert escaped == "#x1B" * 5 + "...\n[truncated; full report in element text]"
+
+
+@parametrize_families
+def test_junit_suite_name_control_chars(
+    pytester: Pytester, run_and_parse: RunAndParse, xunit_family: _JunitFamily
+) -> None:
+    """Control characters in junit_suite_name are escaped in JUnit XML (#15880)."""
+    pytester.makepyfile("def test_ok():\n    assert True\n")
+    result, dom = run_and_parse(
+        "-o",
+        "junit_suite_name=build\x1b[32m",
+        family=xunit_family,
+        suite_name="build#x1B[32m",
+    )
+    assert result.ret == 0
+    node = dom.get_first_by_tag("testsuite")
+    node.assert_attr(name="build#x1B[32m")
+
+
+@parametrize_families
+def test_junit_prefix_control_chars(
+    pytester: Pytester, run_and_parse: RunAndParse, xunit_family: _JunitFamily
+) -> None:
+    """Control characters in --junitprefix are escaped in JUnit XML (#15880)."""
+    pytester.makepyfile("def test_ok():\n    assert True\n")
+    result, dom = run_and_parse("--junitprefix=worker\x07", family=xunit_family)
+    assert result.ret == 0
+    tnode = dom.get_first_by_tag("testcase")
+    tnode.assert_attr(
+        classname="worker#x07.test_junit_prefix_control_chars", name="test_ok"
+    )

@@ -1,0 +1,1 @@
+Escape XML-illegal control characters in ``junit_suite_name`` and ``--junitprefix`` when generating JUnit XML reports.
