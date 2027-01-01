@@ -1,0 +1,1 @@
+Fixed folded skip summary labels when a module mixes subtest skips and regular skips.
