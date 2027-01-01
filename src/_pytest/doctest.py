@@ -31,8 +31,8 @@ from _pytest._io import TerminalWriter
 from _pytest.approx import approx
 from _pytest.compat import safe_getattr
 from _pytest.config import Config
-from _pytest.config.exceptions import UsageError
 from _pytest.config.argparsing import Parser
+from _pytest.config.exceptions import UsageError
 from _pytest.fixtures import fixture
 from _pytest.fixtures import FixtureFunctionDefinition
 from _pytest.fixtures import TopRequest
