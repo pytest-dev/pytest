@@ -1947,13 +1947,16 @@ An override of an autouse fixture no longer runs automatically unless it sets
     def db():
         return "test-db"
 
+
     # test_database.py
     @pytest.fixture
     def db():
         return "mock-db"
 
+
     def test_unrelated():
         pass  # pytest does not run the override
+
 
     def test_report(db):
         assert db == "mock-db"  # pytest runs the override here only
