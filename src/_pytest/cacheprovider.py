@@ -571,7 +571,7 @@ def pytest_addoption(parser: Parser) -> None:
         "are no previously (known) failures or when no "
         "cached ``lastfailed`` data was found. "
         "``all`` (the default) runs the full test suite again. "
-        "``none`` just emits a message about no known failures and exits successfully.",
+        "``none`` just emits a message about no known failures and exits with code 5 (no tests collected).",
     )
 
 

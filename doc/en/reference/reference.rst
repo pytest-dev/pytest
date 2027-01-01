@@ -3006,7 +3006,7 @@ Test Execution Control
     With :option:`--last-failed`, determines whether to execute tests when there are no previously known failures or when no cached ``lastfailed`` data was found.
 
     * ``all`` (default): runs the full test suite again
-    * ``none``: just emits a message about no known failures and exits successfully
+    * ``none``: just emits a message about no known failures and exits with code 5 (no tests collected)
 
 .. option:: --runxfail
 

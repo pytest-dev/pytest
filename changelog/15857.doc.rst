@@ -1,0 +1,1 @@
+``--last-failed-no-failures=none`` documentation and CLI help now state that no tests are run and pytest exits with code 5.
