@@ -1871,6 +1871,24 @@ def test_set_suite_name(
     node.assert_attr(name=expected)
 
 
+@parametrize_families
+def test_escape_suite_name_and_prefix(
+    pytester: Pytester, run_and_parse: RunAndParse, xunit_family: _JunitFamily
+) -> None:
+    pytester.makepyfile("def test_ok(): pass")
+    result, dom = run_and_parse(
+        "-o",
+        "junit_suite_name=build\x1b[32m",
+        "--junitprefix=worker\x07",
+        family=xunit_family,
+        suite_name="build#x1B[32m",
+    )
+    result.assert_outcomes(passed=1)
+    dom.get_first_by_tag("testcase").assert_attr(
+        classname="worker#x07.test_escape_suite_name_and_prefix"
+    )
+
+
 def test_escaped_skipreason_issue3533(
     pytester: Pytester, run_and_parse: RunAndParse
 ) -> None:

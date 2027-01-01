@@ -1,0 +1,1 @@
+JUnit XML reports now escape invalid XML characters in ``junit_suite_name`` and ``--junitprefix`` so that XML parsers can read the reports.

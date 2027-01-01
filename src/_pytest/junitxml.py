@@ -169,7 +169,7 @@ class _NodeReporter:
         location = testreport.location
         assert location is not None
         attrs: dict[str, str] = {
-            "classname": ".".join(classnames),
+            "classname": bin_xml_escape(".".join(classnames)),
             "name": bin_xml_escape(names[-1]),
             "file": location[0].replace(os.sep, nodes.SEP),
         }
@@ -755,7 +755,7 @@ class LogXML:
 
             suite_node = ET.Element(
                 "testsuite",
-                name=self.suite_name,
+                name=bin_xml_escape(self.suite_name),
                 errors=str(self.stats["error"]),
                 failures=str(self.stats["failure"]),
                 skipped=str(self.stats["skipped"]),
