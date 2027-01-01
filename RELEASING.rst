@@ -32,7 +32,7 @@ Bug-fix and minor releases
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Bug-fix and minor releases are always done from a maintenance branch. First,
-consider double-checking the ``changelog`` directory to see if there are any
+consider checking the ``changelog`` directory to see if there are any
 breaking changes or new features.
 
 For a new minor release, first create a new maintenance branch from ``main``::
@@ -79,14 +79,13 @@ Or via the commandline::
 
 The automated workflow will publish a PR for a branch ``release-8.0.0``.
 
-At this point on, this follows the same workflow as other maintenance branches: bug-fixes are merged
-into ``main`` and ported back to the maintenance branch, even for release candidates.
-
+From this point onward, the release process follows the same workflow as other maintenance branches: bug fixes are merged
+into ``main`` and ported back to the maintenance branch, including during release candidates.
 Release candidates
 ^^^^^^^^^^^^^^^^^^
 
-To release a release candidate, set the "prerelease" input to the version number
-suffix to use. To release a ``8.0.0rc1``, proceed like under "major releases", but set:
+To release a release candidate, set the "prerelease" input to the suffix
+that should be appended to the version number. To release a ``8.0.0rc1``, proceed like under "major releases", but set:
 
 - branch: 8.0.x
 - major release: yes
@@ -107,9 +106,8 @@ to avoid introducing big changes at this stage.
 Preparing: Manual Method
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-**Important**: pytest releases must be prepared on **Linux** because the docs and examples expect
-to be executed on that platform.
-
+Important**: pytest releases must be prepared on **Linux** because the documentation and examples are designed
+to run on that platform.
 To release a version ``MAJOR.MINOR.PATCH``, follow these steps:
 
 #. For major and minor releases, create a new branch ``MAJOR.MINOR.x`` from
