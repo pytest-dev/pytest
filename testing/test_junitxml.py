@@ -2002,6 +2002,27 @@ def test_logging_passing_tests_disabled_logs_output_for_failing_test_issue5430(
         assert len(node.find_by_tag("system-out")) == 0
 
 
+def test_skipped_output_is_not_logged_twice_when_passing_logging_is_enabled(
+    pytester: Pytester,
+) -> None:
+    pytester.makeini("[pytest]\njunit_log_passing_tests=True\njunit_logging=system-out")
+    pytester.makepyfile(
+        """
+        import pytest
+
+        def test_skipped():
+            print("hello")
+            pytest.skip("skip")
+        """
+    )
+    result = pytester.runpytest("--junitxml=pytest.xml", "-q")
+    assert result.ret == 0
+    import xml.etree.ElementTree as ET
+
+    root = ET.parse(pytester.path / "pytest.xml").getroot()
+    assert len(root.find(".//testcase").findall("system-out")) == 1
+
+
 def test_no_message_quiet(pytester: Pytester) -> None:
     """Do not show the summary banner when --quiet is given (#13700)."""
     pytester.makepyfile("def test(): pass")

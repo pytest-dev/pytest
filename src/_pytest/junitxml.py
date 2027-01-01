@@ -297,7 +297,8 @@ class _NodeReporter:
             )
             skipped.text = bin_xml_escape(details)
             self.append(skipped)
-            self.write_captured_output(report)
+            if not self.xml.log_passing_tests:
+                self.write_captured_output(report)
 
     def finalize(self) -> None:
         data = self.to_xml()
