@@ -1967,9 +1967,9 @@ To keep the override running automatically, set ``autouse=True`` on it or
 request the fixture it overrides. Only tests that request the override use its
 ``params``. Indirect parametrization and
 :meth:`request.getfixturevalue() <pytest.FixtureRequest.getfixturevalue>` do not
-count as requests. Direct parametrization does not keep the override running,
-and it only replaces the fixture value when the name is in the test's fixture
-closure.
+make the override run automatically. Direct parametrization does not keep the
+override running, and it only replaces the fixture value when the name is in the
+test's fixture closure.
 
 
 Using fixtures from other projects
