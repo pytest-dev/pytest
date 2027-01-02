@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Callable
+from collections.abc import Generator
 from collections.abc import Iterable
 from collections.abc import Iterator
 from collections.abc import Sequence
@@ -315,6 +316,49 @@ def validate_basetemp(path: str) -> str:
         raise argparse.ArgumentTypeError(msg)
 
     return path
+
+
+def pytest_configure(config: Config) -> None:
+    limit = config.option.max_warnings
+    if limit is None:
+        value = config.getini("max_warnings")
+        if value is None:
+            return
+        try:
+            limit = int(value)
+        except ValueError:
+            raise UsageError(
+                f"{config.inipath}: config option 'max_warnings' expects "
+                f"an int, got {value!r}"
+            ) from None
+    if limit < 0:
+        raise UsageError("--max-warnings / max_warnings must be non-negative")
+    config.pluginmanager.register(_WarningLimit(limit))
+
+
+class _WarningLimit:
+    """Enforce the warning limit even when terminal reporting is disabled."""
+
+    def __init__(self, limit: int) -> None:
+        self.limit = limit
+        self.count = 0
+
+    def pytest_warning_recorded(self) -> None:
+        self.count += 1
+
+    @hookimpl(wrapper=True, tryfirst=True)
+    def pytest_sessionfinish(self, session: Session) -> Generator[None]:
+        # Include warnings recorded during other session finish hooks.
+        yield
+        if session.exitstatus == ExitCode.OK and self.count > self.limit:
+            session.exitstatus = ExitCode.MAX_WARNINGS_ERROR
+            reporter = session.config.pluginmanager.getplugin("terminalreporter")
+            if reporter is not None:
+                reporter.write_line(
+                    f"Tests pass, but maximum allowed warnings exceeded: "
+                    f"{self.count} > {self.limit}",
+                    red=True,
+                )
 
 
 def wrap_session(

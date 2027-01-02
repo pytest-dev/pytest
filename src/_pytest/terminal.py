@@ -44,7 +44,6 @@ from _pytest.config import _PluggyPlugin
 from _pytest.config import Config
 from _pytest.config import ExitCode
 from _pytest.config import hookimpl
-from _pytest.config import UsageError
 from _pytest.config.argparsing import Parser
 from _pytest.deprecated import TERMINAL_WRITE_LINE_BYTES
 from _pytest.nodeid import NodeId
@@ -300,7 +299,6 @@ def pytest_configure(config: Config) -> None:
     # Eagerly validate the values; they are only read lazily during reporting.
     config.getini("console_output_style")
     reporter = TerminalReporter(config, sys.stdout)
-    reporter._get_max_warnings()
     config.pluginmanager.register(reporter, "terminalreporter")
     if config.option.debug or config.option.traceconfig:
 
@@ -1018,17 +1016,6 @@ class TerminalReporter:
             self.config.hook.pytest_terminal_summary(
                 terminalreporter=self, exitstatus=exitstatus, config=self.config
             )
-        # Check --max-warnings threshold after all warnings have been collected.
-        max_warnings = self._get_max_warnings()
-        if max_warnings is not None and session.exitstatus == ExitCode.OK:
-            warning_count = len(self.stats.get("warnings", []))
-            if warning_count > max_warnings:
-                session.exitstatus = ExitCode.MAX_WARNINGS_ERROR
-                self.write_line(
-                    "Tests pass, but maximum allowed warnings exceeded: "
-                    f"{warning_count} > {max_warnings}",
-                    red=True,
-                )
         if session.shouldfail:
             self.write_sep("!", str(session.shouldfail), red=True)
         if exitstatus == ExitCode.INTERRUPTED:
@@ -1117,22 +1104,6 @@ class TerminalReporter:
                 return str(rep.longrepr)[:50]
             except AttributeError:
                 return ""
-
-    def _get_max_warnings(self) -> int | None:
-        """Return the max_warnings threshold, from CLI or INI, or None if unset."""
-        value = self.config.option.max_warnings
-        if value is not None:
-            return int(value)
-        ini_value: int | str | None = self.config.getini("max_warnings")
-        if isinstance(ini_value, str):
-            try:
-                return int(ini_value)
-            except ValueError:
-                raise UsageError(
-                    f"{self.config.inipath}: config option 'max_warnings' expects "
-                    f"an int, got {ini_value!r}"
-                ) from None
-        return ini_value
 
     #
     # Summaries for sessionfinish.
