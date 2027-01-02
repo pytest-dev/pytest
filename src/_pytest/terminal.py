@@ -12,6 +12,8 @@ from collections.abc import Callable
 from collections.abc import Generator
 from collections.abc import Mapping
 from collections.abc import Sequence
+from contextlib import contextmanager
+from contextlib import nullcontext
 import dataclasses
 import datetime
 from functools import partial
@@ -178,6 +180,13 @@ def pytest_addoption(parser: Parser) -> None:
         dest="force_short_summary",
         default=False,
         help="Force condensed summary output regardless of verbosity level.",
+    )
+    group.addoption(
+        "--instafail",
+        action="store_true",
+        dest="instafail",
+        default=False,
+        help="Show failures and errors as they occur instead of at the end of the run",
     )
     group._addoption(  # private to use reserved lower-case short option
         "-q",
@@ -418,6 +427,8 @@ class TerminalReporter:
         self._collect_report_last_write = timing.Instant()
         self._already_displayed_warnings: int | None = None
         self._keyboardinterrupt_memo: ExceptionRepr | None = None
+        self._instafail_shown: dict[int, BaseReport] = {}
+        self._instafail_failed: set[NodeId] = set()
 
     def _determine_show_progress_info(
         self,
@@ -654,6 +665,8 @@ class TerminalReporter:
         self._add_stats(category, [rep])
         if not letter and not word:
             # Probably passed setup/teardown.
+            if rep.when == "teardown" and rep.id in self._instafail_failed:
+                self._instafail_teardown_sections(rep)
             return
         if markup is None:
             was_xfail = hasattr(report, "wasxfail")
@@ -718,6 +731,51 @@ class TerminalReporter:
                 self._tw.write(" " + line)
                 self.currentfspath = -2
         self.flush()
+        if category in ("failed", "error"):
+            self._instafail_report(category, rep)
+
+    def _instafail_report(self, category: str, rep: BaseReport) -> None:
+        """Show a failure or error right away, if requested by --instafail."""
+        style = self.config.option.tbstyle
+        if not self.config.option.instafail or style == "no":
+            return
+        if self.config.getoption("usepdb", False):
+            return
+        with self._instafail_output():
+            if category == "error":
+                self._write_error(rep)
+            else:
+                self._write_failure(rep, style)
+                if style != "line":
+                    self._instafail_failed.add(rep.id)
+        self._instafail_shown[id(rep)] = rep
+
+    def _instafail_teardown_sections(self, rep: TestReport) -> None:
+        """Show the output captured during the teardown of a failed test, which
+        did not exist yet when the failure itself was shown."""
+        if self._get_teardown_sections(rep):
+            with self._instafail_output():
+                self.write_sep("_", self._getfailureheadline(rep), red=True, bold=True)
+                self.print_teardown_sections(rep)
+
+    @contextmanager
+    def _instafail_output(self) -> Generator[None]:
+        """Write to the terminal in the middle of the progress output."""
+        capman = self.config.pluginmanager.get_plugin("capturemanager")
+        with capman.global_and_fixture_disabled() if capman else nullcontext():
+            if self._tw.width_of_current_line:
+                if (
+                    self._session is not None
+                    and self._show_progress_info
+                    and not self.showlongtestinfo
+                    and self.reported_progress
+                    and not self._is_last_item
+                ):
+                    self._write_progress_information_filling_space()
+                self._tw.line()
+            self.currentfspath = None
+            yield
+            self.flush()
 
     @property
     def _is_last_item(self) -> bool:
@@ -837,6 +895,7 @@ class TerminalReporter:
     def pytest_collectreport(self, report: CollectReport) -> None:
         if report.failed:
             self._add_stats("error", [report])
+            self._instafail_report("error", report)
         elif report.skipped:
             self._add_stats("skipped", [report])
         items = [x for x in report.result if isinstance(x, Item)]
@@ -1138,7 +1197,11 @@ class TerminalReporter:
     # Summaries for sessionfinish.
     #
     def getreports(self, name: str):
-        return [x for x in self.stats.get(name, ()) if not hasattr(x, "_pdbshown")]
+        return [
+            x
+            for x in self.stats.get(name, ())
+            if not hasattr(x, "_pdbshown") and id(x) not in self._instafail_shown
+        ]
 
     def summary_warnings(self) -> None:
         if self.hasopt("w"):
@@ -1221,18 +1284,23 @@ class TerminalReporter:
                 by_id.setdefault(report.id, []).append(report)
         return by_id
 
-    def print_teardown_sections(self, rep: TestReport) -> None:
+    def _get_teardown_sections(self, rep: TestReport) -> list[tuple[str, str]]:
         showcapture = self.config.option.showcapture
         if showcapture == "no":
-            return
-        for secname, content in rep.sections:
-            if showcapture != "all" and showcapture not in secname:
-                continue
-            if "teardown" in secname:
-                self._tw.sep("-", secname)
-                if content[-1:] == "\n":
-                    content = content[:-1]
-                self._tw.line(content)
+            return []
+        return [
+            (secname, content)
+            for secname, content in rep.sections
+            if "teardown" in secname
+            and (showcapture == "all" or showcapture in secname)
+        ]
+
+    def print_teardown_sections(self, rep: TestReport) -> None:
+        for secname, content in self._get_teardown_sections(rep):
+            self._tw.sep("-", secname)
+            if content[-1:] == "\n":
+                content = content[:-1]
+            self._tw.line(content)
 
     def summary_failures(self) -> None:
         style = self.config.option.tbstyle
@@ -1259,15 +1327,11 @@ class TerminalReporter:
                 self.write_sep("=", sep_title)
                 if style == "line":
                     for rep in reports:
-                        line = self._getcrashline(rep)
-                        self._outrep_summary(rep)
-                        self.write_line(line)
+                        self._write_failure(rep, style)
                 else:
                     teardown_reports = self._get_teardown_reports()
                     for rep in reports:
-                        msg = self._getfailureheadline(rep)
-                        self.write_sep("_", msg, red=True, bold=True)
-                        self._outrep_summary(rep)
+                        self._write_failure(rep, style)
                         for report in teardown_reports.get(rep.id, ()):
                             self.print_teardown_sections(report)
 
@@ -1277,14 +1341,27 @@ class TerminalReporter:
             if not reports:
                 return
             self.write_sep("=", "ERRORS")
-            for rep in self.stats["error"]:
-                msg = self._getfailureheadline(rep)
-                if rep.when == "collect":
-                    msg = "ERROR collecting " + msg
-                else:
-                    msg = f"ERROR at {rep.when} of {msg}"
-                self.write_sep("_", msg, red=True, bold=True)
-                self._outrep_summary(rep)
+            for rep in reports:
+                self._write_error(rep)
+
+    def _write_failure(self, rep: BaseReport, style: str) -> None:
+        if style == "line":
+            line = self._getcrashline(rep)
+            self._outrep_summary(rep)
+            self.write_line(line)
+        else:
+            msg = self._getfailureheadline(rep)
+            self.write_sep("_", msg, red=True, bold=True)
+            self._outrep_summary(rep)
+
+    def _write_error(self, rep: BaseReport) -> None:
+        msg = self._getfailureheadline(rep)
+        if rep.when == "collect":
+            msg = "ERROR collecting " + msg
+        else:
+            msg = f"ERROR at {rep.when} of {msg}"
+        self.write_sep("_", msg, red=True, bold=True)
+        self._outrep_summary(rep)
 
     def _outrep_summary(self, rep: BaseReport) -> None:
         rep.toterminal(self._tw)

@@ -36,9 +36,6 @@ Here is a little annotated list for some popular plugins:
   looponfailing mode, automatically re-running failing tests
   on file changes.
 
-* :pypi:`pytest-instafail`:
-  to report failures while the test run is happening.
-
 * :pypi:`pytest-bdd`:
   to write tests using behaviour-driven testing.
 
