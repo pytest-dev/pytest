@@ -1,1 +1,1 @@
-Relative paths passed to :option:`--ignore=path` now resolve from the ``sys.path`` entry containing each package when :option:`--pyargs` is used, as well as from the current directory.
+Relative ``--ignore`` paths now match the end of collected paths inside packages resolved by ``--pyargs``.

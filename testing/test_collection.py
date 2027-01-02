@@ -1874,27 +1874,117 @@ def test_pyargs_collection_tree(pytester: Pytester, monkeypatch: MonkeyPatch) ->
     )
 
 
-def test_pyargs_ignore_package_relative_path(
+def test_pyargs_ignore_relative_path(
     pytester: Pytester, monkeypatch: MonkeyPatch
 ) -> None:
-    """A relative --ignore also applies from the sys.path entry of a --pyargs package."""
+    site_packages = pytester.path / "site-packages"
+    monkeypatch.syspath_prepend(site_packages)
+    pytester.makepyfile(
+        **{
+            "site-packages/pkg/__init__.py": "",
+            "site-packages/pkg/test_keep.py": "def test_keep(): pass",
+            "site-packages/pkg/command/__init__.py": "",
+            "site-packages/pkg/command/test_basename.py": (
+                "def test_basename(): raise AssertionError"
+            ),
+            "site-packages/pkg/sub/__init__.py": "",
+            "site-packages/pkg/sub/test_nested.py": (
+                "def test_nested(): raise AssertionError"
+            ),
+        }
+    )
+
+    result = pytester.runpytest(
+        "--pyargs",
+        "pkg",
+        "--ignore=test_basename.py",
+        "--ignore=pkg/sub/test_nested.py",
+    )
+    assert result.ret == 0
+    result.assert_outcomes(passed=1)
+
+
+def test_pyargs_ignore_doctest_module(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
     site_packages = pytester.path / "site-packages"
     monkeypatch.syspath_prepend(site_packages)
     pytester.makepyfile(
         **{
             "site-packages/pkg/__init__.py": "",
             "site-packages/pkg/develop.py": '"""\n>>> 1 + 1\n3\n"""',
-            "site-packages/pkg/tests/__init__.py": "",
-            "site-packages/pkg/tests/test_keep.py": "def test_keep(): pass",
+            "site-packages/pkg/test_keep.py": "def test_keep(): pass",
         }
     )
 
     result = pytester.runpytest(
-        "--doctest-modules",
-        "--pyargs",
-        "pkg",
-        "--ignore=pkg/develop.py",
-        "--ignore=tests",
+        "--doctest-modules", "--pyargs", "pkg", "--ignore=develop.py"
+    )
+    assert result.ret == 0
+    result.assert_outcomes(passed=1)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows is case-insensitive")
+def test_pyargs_ignore_relative_path_case_insensitive(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    site_packages = pytester.path / "site-packages"
+    monkeypatch.syspath_prepend(site_packages)
+    pytester.makepyfile(
+        **{
+            "site-packages/pkg/__init__.py": "",
+            "site-packages/pkg/test_keep.py": "def test_keep(): pass",
+            "site-packages/pkg/test_ignored.py": (
+                "def test_ignored(): raise AssertionError"
+            ),
+        }
+    )
+
+    result = pytester.runpytest("--pyargs", "pkg", "--ignore=TEST_IGNORED.PY")
+    assert result.ret == 0
+    result.assert_outcomes(passed=1)
+
+
+def test_pyargs_ignore_relative_path_local_directory(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    site_packages = pytester.path / "site-packages"
+    monkeypatch.syspath_prepend(site_packages)
+    pytester.makepyfile(
+        **{
+            "site-packages/mypkg/__init__.py": "",
+            "site-packages/mypkg/test_keep.py": "def test_keep(): pass",
+            "site-packages/mypkg/legacy/test_ignored.py": (
+                "def test_ignored(): raise AssertionError"
+            ),
+            "localtests/legacy/test_local_dir.py": "def test_local(): pass",
+        }
+    )
+
+    result = pytester.runpytest("--pyargs", "mypkg", "localtests", "--ignore=legacy")
+    assert result.ret == 0
+    result.assert_outcomes(passed=2)
+
+
+def test_pyargs_ignore_dot_slash_relative_to_invocation_dir(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    site_packages = pytester.path / "site-packages"
+    monkeypatch.syspath_prepend(site_packages)
+    pytester.makepyfile(
+        **{
+            "site-packages/mypkg/__init__.py": "",
+            "site-packages/mypkg/localtests/legacy/test_pkg.py": (
+                "def test_pkg(): pass"
+            ),
+            "localtests/legacy/test_local_dir.py": (
+                "def test_local(): raise AssertionError"
+            ),
+        }
+    )
+
+    result = pytester.runpytest(
+        "--pyargs", "mypkg", "localtests", "--ignore=./localtests/legacy"
     )
     assert result.ret == 0
     result.assert_outcomes(passed=1)

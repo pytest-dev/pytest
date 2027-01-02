@@ -437,6 +437,14 @@ def _in_venv(path: Path) -> bool:
         return False
 
 
+def _in_pyargs_package(path: Path, config: Config) -> bool:
+    session = config.pluginmanager.get_plugin("session")
+    return isinstance(session, Session) and any(
+        arg.module_name is not None and path.is_relative_to(arg.path)
+        for arg in session._initial_parts
+    )
+
+
 def pytest_ignore_collect(collection_path: Path, config: Config) -> bool | None:
     if collection_path.name == "__pycache__":
         return True
@@ -449,15 +457,20 @@ def pytest_ignore_collect(collection_path: Path, config: Config) -> bool | None:
     if excludeopt:
         ignore_paths.extend(absolutepath(x) for x in excludeopt)
 
-    session = config.pluginmanager.get_plugin("session")
-    if excludeopt and isinstance(session, Session):
-        for arg in session._initial_parts:
-            if arg.module_name is not None:
-                base = arg.path.parents[arg.module_name.count(".")]
-                ignore_paths.extend(absolutepath(base / x) for x in excludeopt)
-
     if collection_path in ignore_paths:
         return True
+
+    if excludeopt and _in_pyargs_package(collection_path, config):
+        for ignore in excludeopt:
+            if ignore.startswith(("./", f".{os.sep}")):
+                continue
+            ignore_path = Path(ignore)
+            if (
+                ignore_path.parts
+                and Path(*collection_path.parts[-len(ignore_path.parts) :])
+                == ignore_path
+            ):
+                return True
 
     ignore_globs = config._getconftest_pathlist(
         "collect_ignore_glob", path=collection_path.parent
