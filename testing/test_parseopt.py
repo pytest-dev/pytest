@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import locale
 import os
 from pathlib import Path
 import shlex
@@ -342,23 +341,16 @@ class TestParser:
 
 
 def test_argcomplete(pytester: Pytester, monkeypatch: MonkeyPatch) -> None:
-    if sys.version_info >= (3, 11):
-        # New in Python 3.11, ignores utf-8 mode
-        encoding = locale.getencoding()
-    else:
-        encoding = locale.getpreferredencoding(False)
     try:
         bash_version = subprocess.run(
             ["bash", "--version"],
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             check=True,
-            text=True,
-            encoding=encoding,
         ).stdout
     except (OSError, subprocess.CalledProcessError):
         pytest.skip("bash is not available")
-    if "GNU bash" not in bash_version:
+    if b"GNU bash" not in bash_version:
         # See #7518.
         pytest.skip("not a real bash")
 
@@ -397,6 +389,31 @@ def test_argcomplete(pytester: Pytester, monkeypatch: MonkeyPatch) -> None:
     monkeypatch.setenv("COMP_POINT", str(len("pytest " + arg)))
     result = pytester.run("bash", str(script), arg)
     result.stdout.fnmatch_lines(["test_argcomplete", "test_argcomplete.d/"])
+
+
+@pytest.mark.parametrize(
+    ("returncode", "stdout"),
+    [
+        (1, b"\x90\x00\xff\xfe"),
+        (0, b"\x90\x00\xff\xfe"),
+    ],
+)
+def test_argcomplete_skips_non_utf_bash_output(
+    pytester: Pytester,
+    monkeypatch: MonkeyPatch,
+    returncode: int,
+    stdout: bytes,
+) -> None:
+    def fake_run(cmd, **kwargs):
+        assert "encoding" not in kwargs
+        assert not kwargs.get("text")
+        if returncode != 0:
+            raise subprocess.CalledProcessError(returncode, cmd, output=stdout)
+        return subprocess.CompletedProcess(cmd, returncode, stdout=stdout)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    with pytest.raises(pytest.skip.Exception):
+        test_argcomplete(pytester, monkeypatch)
 
 
 def test_argument_repr_uninitialized() -> None:
