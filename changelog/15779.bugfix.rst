@@ -1,0 +1,1 @@
+Fix relative tolerance rounding in :func:`pytest.approx` for ``datetime.timedelta`` comparisons.
