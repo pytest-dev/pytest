@@ -327,15 +327,14 @@ class TestPython:
         duration_report: _JunitDurationReport,
         run_and_parse: RunAndParse,
     ) -> None:
-        # mock LogXML.node_reporter so it always sets a known duration to each test report object
-        original_node_reporter = LogXML.node_reporter
+        # Give every setup/call/teardown report a known duration.
+        original_logreport = LogXML.pytest_runtest_logreport
 
-        def node_reporter_wrapper(s: Any, report: TestReport) -> Any:
+        def logreport_wrapper(s: Any, report: TestReport) -> None:
             report.duration = 1.0
-            reporter = original_node_reporter(s, report)
-            return reporter
+            original_logreport(s, report)
 
-        monkeypatch.setattr(LogXML, "node_reporter", node_reporter_wrapper)
+        monkeypatch.setattr(LogXML, "pytest_runtest_logreport", logreport_wrapper)
 
         pytester.makepyfile(
             """
@@ -2074,3 +2073,234 @@ def test_shorten_message_before_escaping() -> None:
     """Shortening happens on the raw text, so escapes are never split."""
     escaped = bin_xml_escape(shorten_message("\x1b" * 20, budget=5))
     assert escaped == "#x1B" * 5 + "...\n[truncated; full report in element text]"
+
+
+def test_testcase_line_is_one_based(
+    pytester: Pytester, run_and_parse: RunAndParse
+) -> None:
+    pytester.makepyfile("import os\n\n\ndef test_func():\n    pass\n")
+    _result, dom = run_and_parse(family="xunit1")
+    dom.get_first_by_tag("testcase").assert_attr(
+        file="test_testcase_line_is_one_based.py", line=4
+    )
+
+
+@pytest.mark.parametrize("base", ["object", "unittest.TestCase"])
+def test_inherited_test_reports_collected_file(
+    pytester: Pytester, run_and_parse: RunAndParse, base: str
+) -> None:
+    """``file`` is the collected module, not the module defining the
+    inherited test function, and ``line`` is left out (#9388)."""
+    pkg = pytester.mkpydir("pkg")
+    pkg.joinpath("base.py").write_text(
+        "class Base:\n    def test_inherited(self):\n        pass\n",
+        encoding="utf-8",
+    )
+    pkg.joinpath("test_child.py").write_text(
+        f"import unittest\nfrom .base import Base\n\nclass TestChild(Base, {base}):\n    pass\n",
+        encoding="utf-8",
+    )
+    _result, dom = run_and_parse(family="xunit1")
+    tnode = dom.get_first_by_tag("testcase")
+    tnode.assert_attr(
+        classname="pkg.test_child.TestChild",
+        name="test_inherited",
+        file="pkg/test_child.py",
+    )
+    with pytest.raises(KeyError):
+        tnode["line"]
+
+
+@parametrize_families
+@pytest.mark.parametrize("when", ["call", "teardown"])
+def test_skip_writes_captured_output_once(
+    pytester: Pytester,
+    run_and_parse: RunAndParse,
+    xunit_family: _JunitFamily,
+    when: str,
+) -> None:
+    pytester.makepyfile(
+        f"""
+        import pytest
+
+        @pytest.fixture
+        def fix():
+            yield
+            if {when == "teardown"!r}:
+                pytest.skip("skip in teardown")
+
+        def test_func(fix):
+            print("hello-output")
+            if {when == "call"!r}:
+                pytest.skip("skip in call")
+        """
+    )
+    _result, dom = run_and_parse("-o", "junit_logging=system-out", family=xunit_family)
+    tnode = dom.get_first_by_tag("testcase")
+    assert len(tnode.find_by_tag("skipped")) == 1
+    (system_out,) = tnode.find_by_tag("system-out")
+    assert system_out.text.count("hello-output") == 1
+
+
+@parametrize_families
+def test_setup_error_keeps_output_without_passing_logs(
+    pytester: Pytester, run_and_parse: RunAndParse, xunit_family: _JunitFamily
+) -> None:
+    pytester.makepyfile(
+        """
+        import pytest
+
+        @pytest.fixture
+        def fix():
+            print("setup-output")
+            raise RuntimeError("setup failed")
+
+        def test_func(fix):
+            pass
+        """
+    )
+    _result, dom = run_and_parse(
+        "-o",
+        "junit_logging=system-out",
+        "-o",
+        "junit_log_passing_tests=False",
+        family=xunit_family,
+    )
+    tnode = dom.get_first_by_tag("testcase")
+    tnode.find_first_by_tag("error")
+    assert "setup-output" in tnode.get_first_by_tag("system-out").text
+
+
+def test_property_names_are_escaped(
+    pytester: Pytester, run_and_parse: RunAndParse
+) -> None:
+    pytester.makepyfile(
+        """
+        def test_func(record_property, record_testsuite_property):
+            record_property("na\\x00me", "v")
+            record_testsuite_property("su\\x00ite", "v")
+        """
+    )
+    _result, dom = run_and_parse(family="xunit1")
+    names = {p["name"] for p in dom.find_by_tag("property")}
+    assert names == {"na#x00me", "su#x00ite"}
+
+
+@parametrize_families
+def test_subtests_are_separate_testcases(
+    pytester: Pytester, run_and_parse: RunAndParse, xunit_family: _JunitFamily
+) -> None:
+    pytester.makepyfile(
+        """
+        def test_func(subtests):
+            for i in range(3):
+                with subtests.test(msg="check", i=i):
+                    assert i != 1
+        """
+    )
+    _result, dom = run_and_parse(family=xunit_family)
+    testcases = dom.find_by_tag("testcase")
+    assert [t["name"] for t in testcases] == [
+        "test_func",
+        "test_func [subtest 1] [check] (i=0)",
+        "test_func [subtest 2] [check] (i=1)",
+        "test_func [subtest 3] [check] (i=2)",
+    ]
+    assert [len(t.find_by_tag("failure")) for t in testcases] == [1, 0, 1, 0]
+
+
+@parametrize_families
+@pytest.mark.parametrize("api", ["fixture", "unittest"])
+def test_subtests_itemized(
+    pytester: Pytester,
+    run_and_parse: RunAndParse,
+    xunit_family: _JunitFamily,
+    api: str,
+) -> None:
+    if api == "fixture":
+        source = """
+        import pytest
+        def test_parent(subtests):
+            with subtests.test("check <&>", i=1):
+                pass
+            with subtests.test("check <&>", i=1):
+                assert False, "child failure"
+            with subtests.test("check <&>", i=1):
+                pytest.skip("child skip")
+        """
+        classname = "test_subtests_itemized"
+    else:
+        source = """
+        import unittest
+        class TestExample(unittest.TestCase):
+            def test_parent(self):
+                with self.subTest("check <&>", i=1):
+                    pass
+                with self.subTest("check <&>", i=1):
+                    self.fail("child failure")
+                with self.subTest("check <&>", i=1):
+                    self.skipTest("child skip")
+        """
+        classname = "test_subtests_itemized.TestExample"
+    pytester.makepyfile(source)
+    result, dom = run_and_parse("--junitprefix=prefix", family=xunit_family)
+    assert result.ret == 1
+    parent, *children = dom.find_by_tag("testcase")
+    assert len(children) == 3
+    parent.assert_attr(name="test_parent", classname=f"prefix.{classname}")
+    # Python 3.10's unittest defers reporting, emitting skips before the
+    # passing and failing subtests. The index follows report arrival order.
+    for i, child in enumerate(children, 1):
+        child.assert_attr(
+            name=f"test_parent [subtest {i}] [check <&>] (i=1)",
+            classname=f"prefix.{classname}",
+        )
+        if xunit_family == "xunit1":
+            child.assert_attr(file="test_subtests_itemized.py")
+            assert child["line"] == parent["line"]
+    (passed,) = [child for child in children if not child.children]
+    (failed,) = [child for child in children if child.find_first_by_tag("failure")]
+    (skipped,) = [child for child in children if child.find_first_by_tag("skipped")]
+    assert passed.children == []
+    assert "child failure" in failed.get_unique_child.text
+    assert failed.get_unique_child.tag == "failure"
+    skipped.get_unique_child.assert_attr(message="child skip")
+    # Since #15559 a unittest parent with a failed subTest fails too.
+    parent.get_unique_child.assert_attr(message="contains 1 failed subtest")
+    dom.get_first_by_tag("testsuite").assert_attr(
+        tests=4, failures=2, skipped=1, errors=0
+    )
+
+
+def test_subtests_xdist(
+    pytester: Pytester, monkeypatch: MonkeyPatch, run_and_parse: RunAndParse
+) -> None:
+    pytest.importorskip("xdist")
+    monkeypatch.delenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", raising=False)
+    pytester.makepyfile(
+        """
+        import pytest
+        @pytest.mark.parametrize("i", range(4))
+        def test_parent(subtests, i):
+            with subtests.test(i=i):
+                pass
+            with subtests.test(i=i):
+                assert i % 2 == 0
+        """
+    )
+    result, dom = run_and_parse("-n2", family="xunit2")
+    assert result.ret == 1
+    cases = {case["name"]: case for case in dom.find_by_tag("testcase")}
+    assert len(cases) == 12
+    for i in range(4):
+        parent = f"test_parent[{i}]"
+        assert parent in cases
+        for index in (1, 2):
+            # The current subtest serialization applies repr again on receipt.
+            child = cases[f"{parent} [subtest {index}] (i='{i}')"]
+            assert bool(child.find_first_by_tag("failure")) == (
+                index == 2 and i % 2 == 1
+            )
+    dom.get_first_by_tag("testsuite").assert_attr(
+        tests=12, failures=4, errors=0, skipped=0
+    )
