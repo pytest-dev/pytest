@@ -1636,3 +1636,10 @@ def test_teardown_session_stopped(pytester: Pytester) -> None:
     )
     result = pytester.runpytest("--stepwise")
     result.assert_outcomes(failed=1, errors=1)
+
+
+def test_negative_durations(pytester: Pytester) -> None:
+    pytester.makepyfile("def test_ok(): pass")
+    result = pytester.runpytest("--durations=-1")
+    assert result.ret == ExitCode.USAGE_ERROR
+    assert "--durations" in result.stderr.str()

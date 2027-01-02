@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import bdb
 from collections.abc import Callable
 import dataclasses
@@ -51,12 +52,22 @@ if TYPE_CHECKING:
 # pytest plugin hooks.
 
 
+def _duration_count(value: str) -> int:
+    try:
+        count = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("expected a non-negative integer") from None
+    if count < 0:
+        raise argparse.ArgumentTypeError("expected a non-negative integer")
+    return count
+
+
 def pytest_addoption(parser: Parser) -> None:
     group = parser.getgroup("terminal reporting", "Reporting", after="general")
     group.addoption(
         "--durations",
         action="store",
-        type=int,
+        type=_duration_count,
         default=None,
         metavar="N",
         help="Show N slowest setup/test durations (N=0 for all)",

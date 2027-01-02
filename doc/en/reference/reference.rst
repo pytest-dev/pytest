@@ -3251,7 +3251,7 @@ Output and Reporting
 
 .. option:: --durations=NUM
 
-    Show N slowest setup/test durations (N=0 for all).
+    Show the N slowest setup/test durations. N must be non-negative. Use 0 for all.
     See :ref:`durations`.
 
 .. option:: --durations-min=NUM
