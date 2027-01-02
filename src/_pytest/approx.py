@@ -529,22 +529,26 @@ class ApproxScalar(Approx[ExpectedT]):
         # If a sensible tolerance can't be calculated, self.tolerance will
         # raise a ValueError.  In this case, display '???'.
         try:
-            if isinstance(self.tolerance, Decimal):
+            tolerance = self.tolerance
+            if isinstance(tolerance, Decimal):
                 # Never let a Decimal meet a float literal: comparing against
                 # 1e-3/1e3 signals decimal.FloatOperation when that trap is set
                 # (#13530). Scientific notation is also the only readable choice
                 # here, because a tolerance derived from a float carries its
                 # full exact binary expansion (dozens of digits).
-                vetted_tolerance = f"{self.tolerance:.1e}"
-            elif 1e-3 <= self.tolerance < 1e3:
-                vetted_tolerance = f"{self.tolerance:n}"
+                vetted_tolerance = f"{tolerance:.1e}"
+            elif isinstance(tolerance, int) and tolerance > sys.float_info.max:
+                # Too large to format as a float; only reached for wide integers.
+                vetted_tolerance = f"{Decimal(tolerance):.1e}"
+            elif 1e-3 <= tolerance < 1e3:
+                vetted_tolerance = f"{tolerance:n}"
             else:
-                vetted_tolerance = f"{self.tolerance:.1e}"
+                vetted_tolerance = f"{tolerance:.1e}"
 
             if (
                 isinstance(self.expected, Complex)
                 and self.expected.imag
-                and not _is_inf(self.tolerance)
+                and not _is_inf(tolerance)
             ):
                 vetted_tolerance += " ∠ ±180°"
         except ValueError:
@@ -596,7 +600,9 @@ class ApproxScalar(Approx[ExpectedT]):
             return False
 
         # Return true if the two numbers are within the tolerance.
-        result: bool = abs(self.expected - actual) <= self.tolerance
+        result: bool = abs(self.expected - actual) <= self._get_tolerance(
+            allow_wide_integer=isinstance(actual, int)
+        )
         return result
 
     __hash__ = None
@@ -608,6 +614,9 @@ class ApproxScalar(Approx[ExpectedT]):
         This could be either an absolute tolerance or a relative tolerance,
         depending on what the user specified or which would be larger.
         """
+        return self._get_tolerance(allow_wide_integer=True)
+
+    def _get_tolerance(self, *, allow_wide_integer: bool):
         # Figure out what the absolute tolerance should be.  ``self.abs`` is
         # either None or a value specified by the user.
         absolute_tolerance = (
@@ -637,7 +646,27 @@ class ApproxScalar(Approx[ExpectedT]):
         # for anything else, so no relative tolerance is computed for it.
         # The typing here is not exact...
         abs_expected: ExpectedT = abs(self.expected)  # type: ignore[arg-type]
-        relative_tolerance: float | Decimal = rel * abs_expected  # type: ignore[operator]
+        try:
+            relative_tolerance: float | Decimal = rel * abs_expected  # type: ignore[operator]
+        except OverflowError:
+            # A negative tolerance is invalid however large the expected value is.
+            if isinstance(rel, float) and rel < 0:
+                raise ValueError(
+                    f"relative tolerance can't be negative: {rel}"
+                ) from None
+            expected: object = self.expected
+            if not (
+                allow_wide_integer
+                and type(expected) is int
+                and type(rel) is float
+                and math.isfinite(rel)
+            ):
+                raise
+            # Only integer differences are compared against this, and an integer is
+            # <= x exactly when it is <= floor(x). Flooring the exact product avoids
+            # float and Decimal, whose pure-Python version caps digits at 4300.
+            numerator, denominator = rel.as_integer_ratio()
+            relative_tolerance = abs(expected) * numerator // denominator
 
         if _is_nan(relative_tolerance):
             raise ValueError("relative tolerance can't be NaN.")

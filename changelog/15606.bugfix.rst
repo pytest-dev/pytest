@@ -1,0 +1,2 @@
+Fixed relative-tolerance comparisons in ``pytest.approx`` for Python integers
+too large to convert to a float.
