@@ -1,0 +1,3 @@
+An :exc:`AssertionError` raised by a ``check`` callback of an exception expected by :class:`pytest.RaisesGroup` now only rules out that pairing of expected and raised exception, instead of aborting the match. ``check`` callbacks using ``assert`` therefore work regardless of the order in which the exceptions are raised, and the assertion message is included in the failure report if no match is found.
+
+With exactly one expected and one raised exception the :exc:`AssertionError` propagates as before.
