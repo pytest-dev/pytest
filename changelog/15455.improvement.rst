@@ -1,0 +1,2 @@
+:func:`pytest.approx` failure details now measure the relative difference against the expected value for lists and numpy arrays too, as they already did for dicts and as ``rel`` is applied, so ``[1.0] == approx([2.0])`` reports ``0.5`` instead of ``1.0``.
+An infinite expected value now gives an infinite relative difference, and a NaN difference is always reported, whatever the element order.
