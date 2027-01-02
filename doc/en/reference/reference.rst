@@ -3006,7 +3006,7 @@ Test Execution Control
     With :option:`--last-failed`, determines whether to execute tests when there are no previously known failures or when no cached ``lastfailed`` data was found.
 
     * ``all`` (default): runs the full test suite again
-    * ``none``: just emits a message about no known failures and exits successfully
+    * ``none``: runs no tests, emits a message about no known failures, and exits with :ref:`exit code 5 <exit-codes>`
 
 .. option:: --runxfail
 
@@ -3552,8 +3552,8 @@ All the command-line flags can also be obtained by running ``pytest --help``::
                             when there are no previously (known) failures or
                             when no cached ``lastfailed`` data was found.
                             ``all`` (the default) runs the full test suite
-                            again. ``none`` just emits a message about no known
-                            failures and exits successfully.
+                            again. ``none`` runs no tests, emits a message about
+                            no known failures, and exits with code 5.
       --sw, --stepwise      Exit on test failure and continue from last failing
                             test next time
       --sw-skip, --stepwise-skip
