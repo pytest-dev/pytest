@@ -1,1 +1,1 @@
-Repeated ``--cache-show`` options now display each matching entry once. Absolute patterns and patterns with an embedded ``**`` produce a usage error.
+Repeated ``--cache-show`` options now display each matching entry once. Absolute patterns, and patterns that the running Python version does not support, produce a usage error.

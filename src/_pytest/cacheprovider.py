@@ -653,8 +653,6 @@ def cacheshow(config: Config, session: Session) -> int:
             raise UsageError(
                 f"--cache-show requires a relative pattern, got {pattern!r}"
             )
-        if any("**" in part and part != "**" for part in Path(pattern).parts):
-            raise UsageError("--cache-show: '**' must be an entire path component")
     if not config.cache._cachedir.is_dir():
         tw.line("cache is empty")
         return 0
@@ -668,11 +666,17 @@ def cacheshow(config: Config, session: Session) -> int:
         """
         seen: set[Path] = set()
         for pattern in patterns:
-            for x in base.rglob(pattern):
-                if x in seen or not x.is_file():
+            try:
+                matches = list(base.rglob(pattern))
+            except ValueError as e:
+                # For example, `**` inside a name before Python 3.13.
+                raise UsageError(f"--cache-show: {pattern!r}: {e}") from e
+            for x in matches:
+                normalized = Path(os.path.normpath(x))
+                if normalized in seen or not x.is_file():
                     continue
-                if Path(os.path.normpath(x)).is_relative_to(base):
-                    seen.add(x)
+                if normalized.is_relative_to(base):
+                    seen.add(normalized)
                     yield x
 
     dummy = object()
