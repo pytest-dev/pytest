@@ -539,6 +539,34 @@ class TestAssert_reprcompare:
         assert lines is not None
         assert marker in lines
 
+    def test_text_diff_markers_point_at_differing_characters(self) -> None:
+        # Regression test for #4765: difflib's default charjunk (whitespace)
+        # can match shifted sequences such as "rwxr-x" inside "drwxrwxr-x",
+        # so the "?" markers end up under equal characters.
+        left = (
+            "--w-r---wx 1 0     0     999999 2019-02-01 bar\n"
+            "drwxr-xr-x 2 0     0         64 2019-02-01 biz\n"
+            "-rw-r--r-- 1 0     0        100 2019-02-01 foo\n"
+        )
+        right = (
+            "--w-r---wx 1 0     0     999999 2019-02-01 bar\n"
+            "drwxrwxr-x 2 0     0         64 2019-02-01 biz\n"
+            "-rw-rw-r-- 1 0     0        100 2019-02-01 foo\n"
+        )
+        lines = callequal(left, right, verbose=1)
+        assert lines is not None
+        assert lines[2:] == [
+            "  --w-r---wx 1 0     0     999999 2019-02-01 bar",
+            "- drwxrwxr-x 2 0     0         64 2019-02-01 biz",
+            "?      ^",
+            "+ drwxr-xr-x 2 0     0         64 2019-02-01 biz",
+            "?      ^",
+            "- -rw-rw-r-- 1 0     0        100 2019-02-01 foo",
+            "?      ^",
+            "+ -rw-r--r-- 1 0     0        100 2019-02-01 foo",
+            "?      ^",
+        ]
+
     @pytest.mark.parametrize("space", ["\t", "\u3000"])
     def test_text_diff_preserves_whitespace_before_combining_mark(
         self, space: str

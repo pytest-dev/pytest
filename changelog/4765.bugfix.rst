@@ -1,0 +1,1 @@
+Fixed misaligned ``?`` markers in textual diffs: the markers were placed under equal characters instead of the differing ones when ``difflib``'s default whitespace ``charjunk`` matched a shifted character sequence.
