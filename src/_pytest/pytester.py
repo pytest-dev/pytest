@@ -42,6 +42,7 @@ from iniconfig import SectionWrapper
 
 from _pytest import timing
 from _pytest._code import Source
+from _pytest._final import runtime_final
 from _pytest.capture import _get_multicapture
 from _pytest.compat import NOTSET
 from _pytest.compat import NotSetType
@@ -220,6 +221,7 @@ def get_public_names(values: Iterable[str]) -> list[str]:
 
 
 @final
+@runtime_final
 class RecordedHookCall:
     """A recorded call to a hook.
 
@@ -248,6 +250,7 @@ class RecordedHookCall:
 
 
 @final
+@runtime_final
 class HookRecorder:
     """Record all hooks called in a plugin manager.
 
@@ -518,6 +521,7 @@ rex_outcome = re.compile(r"(\d+) ((?:subtests )?\w+)")
 
 
 @final
+@runtime_final
 class RunResult:
     """The result of running a command from :class:`~pytest.Pytester`."""
 
@@ -664,6 +668,7 @@ _FileContent = tuple[str | bytes, ...] | list[str | bytes] | str | bytes
 
 
 @final
+@runtime_final
 class Pytester:
     """
     Facilities to write tests/configuration files, execute pytest in isolation, and match

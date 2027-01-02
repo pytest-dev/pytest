@@ -40,6 +40,38 @@ pytest 11 a skip during teardown will be reported as an error.
 Skip during setup (before the ``yield``) or in the test itself instead, where
 the skip prevents the test from running.
 
+.. _subclassing-final-classes:
+
+Subclassing final classes
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. deprecated:: 10.0
+
+pytest marks several public classes as :func:`typing.final` because they
+are not intended for subclassing. Subclassing one of these classes emits
+a :class:`~pytest.PytestRemovedIn11Warning`, and pytest 11 will raise a
+``TypeError``.
+
+The affected classes are:
+
+* Configuration and collection: ``Config``, ``PytestPluginManager``,
+  ``Parser``, ``Session``, ``Dir``, ``Metafunc``,
+  ``CollectReport``, ``CallInfo``, ``Mark``, ``MarkGenerator``.
+* Fixtures and utilities: ``Cache``, ``FixtureLookupError``, ``MonkeyPatch``,
+  ``LogCaptureFixture``, ``TempPathFactory``, ``Testdir``, ``TempdirFactory``,
+  ``ExceptionInfo``.
+* The ``pytester`` plugin: ``Pytester``, ``RunResult``, ``HookRecorder``,
+  ``RecordedHookCall``.
+* ``pytest.raises``: ``RaisesExc``, ``RaisesGroup``.
+* Warning categories: ``PytestApproxDecimalToleranceWarning``,
+  ``PytestAssertRewriteWarning``, ``PytestCacheWarning``,
+  ``PytestCollectionWarning``, ``PytestConfigWarning``,
+  ``PytestExperimentalApiWarning``, ``PytestFDWarning``,
+  ``PytestParametrizationWarning``, ``PytestReturnNotNoneWarning``,
+  ``PytestUnhandledThreadExceptionWarning``,
+  ``PytestUnknownMarkWarning``, ``PytestUnraisableExceptionWarning``.
+
+Use composition or a documented :ref:`extension point <hook-reference>` instead.
 
 .. _toml-numeric-strings:
 

@@ -60,6 +60,7 @@ import _pytest._code
 from _pytest._code import ExceptionInfo
 from _pytest._code import filter_traceback
 from _pytest._code.code import TracebackStyle
+from _pytest._final import runtime_final
 from _pytest._io import TerminalWriter
 from _pytest.compat import assert_never
 from _pytest.compat import deprecated
@@ -494,6 +495,7 @@ def _get_legacy_hook_marks(
 
 
 @final
+@runtime_final
 class PytestPluginManager(PluginManager):
     """A :py:class:`pluggy.PluginManager <pluggy.PluginManager>` with
     additional pytest-specific functionality:
@@ -1180,6 +1182,7 @@ class RegisteredMarker(NamedTuple):
 
 
 @final
+@runtime_final
 class Config:
     """Access to configuration values, pluginmanager and plugin hooks.
 

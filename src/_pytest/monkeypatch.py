@@ -19,6 +19,7 @@ from typing import overload
 from typing import TypeVar
 import warnings
 
+from _pytest._final import runtime_final
 from _pytest.compat import NOTSET
 from _pytest.compat import NotSetType
 from _pytest.deprecated import MONKEYPATCH_LEGACY_NAMESPACE_PACKAGES
@@ -126,6 +127,7 @@ def _is_data_descriptor(cls: type, name: str) -> bool:
 
 
 @final
+@runtime_final
 class MonkeyPatch:
     """Helper to conveniently monkeypatch attributes/items/environment
     variables/syspath.

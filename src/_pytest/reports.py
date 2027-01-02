@@ -28,6 +28,7 @@ from _pytest._code.code import ReprFuncArgs
 from _pytest._code.code import ReprLocals
 from _pytest._code.code import ReprTraceback
 from _pytest._code.code import TerminalRepr
+from _pytest._final import runtime_final
 from _pytest._io import TerminalWriter
 from _pytest.config import Config
 from _pytest.nodeid import coerce_node_id
@@ -481,6 +482,7 @@ class TestReport(BaseReport):
 
 
 @final
+@runtime_final
 class CollectReport(BaseReport):
     """Collection report object.
 

@@ -26,6 +26,7 @@ from _pytest import timing
 from _pytest._code.code import ExceptionChainRepr
 from _pytest._code.code import ExceptionInfo
 from _pytest._code.code import TerminalRepr
+from _pytest._final import runtime_final
 from _pytest.config.argparsing import Parser
 from _pytest.deprecated import check_ispytest
 from _pytest.deprecated import SKIP_DURING_TEARDOWN
@@ -412,6 +413,7 @@ TResult = TypeVar("TResult", covariant=True)
 
 
 @final
+@runtime_final
 @dataclasses.dataclass
 class CallInfo(Generic[TResult]):
     """Result/Exception info of a function invocation."""
