@@ -908,6 +908,35 @@ def _iter_multiline_literals(
         yield from _iter_multiline_literals(child)
 
 
+def _find_decorated_function(
+    node: ast.AST, lineno: int
+) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
+    """Find the function whose first decorator is on the 1-based ``lineno``.
+
+    Only descends into nodes whose lines cover ``lineno``, so the cost does not
+    grow with the size of the module.
+    """
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, ast.expr):
+            continue
+        end = getattr(child, "end_lineno", None)
+        if end is not None:
+            decorators = getattr(child, "decorator_list", None)
+            start = decorators[0].lineno if decorators else getattr(child, "lineno")
+            if not start <= lineno <= end:
+                continue
+            if (
+                decorators
+                and start == lineno
+                and isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
+            ):
+                return child
+        found = _find_decorated_function(child, lineno)
+        if found is not None:
+            return found
+    return None
+
+
 def fold_decorator_literals(
     lines: Sequence[str],
     tree: ast.AST | None = None,
@@ -933,16 +962,7 @@ def fold_decorator_literals(
                 tree = ast.parse(source)
         except SyntaxError:
             return folded
-    function = next(
-        (
-            node
-            for node in ast.walk(tree)
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-            and node.decorator_list
-            and node.decorator_list[0].lineno - 1 == firstlineno
-        ),
-        None,
-    )
+    function = _find_decorated_function(tree, firstlineno + 1)
     values: list[ast.List | ast.Tuple | ast.Set | ast.Dict] = []
     for decorator in function.decorator_list if function else []:
         for value in _iter_multiline_literals(decorator):

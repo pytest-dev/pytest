@@ -350,9 +350,9 @@ Those were examples of how verbosity affects normal test session output, but ver
 situations, for example you are shown even fixtures that start with ``_`` if you use ``pytest --fixtures -v``.
 
 Using higher verbosity levels (``-vvv``, ``-vvvv``, ...) is supported.
-In pytest, ``-vvv`` also shows the full source of decorators in tracebacks
-and fixture lookup errors. Plugins might make use of higher verbosity levels
-as well.
+In pytest, ``-vvv`` shows function arguments in tracebacks without truncation,
+as well as the full source of decorators in tracebacks and fixture lookup errors.
+Plugins might make use of higher verbosity levels as well.
 
 .. _`pytest.fine_grained_verbosity`:
 
