@@ -2754,7 +2754,18 @@ class TestCollapseDecoratorLiterals:
     def test_deeply_nested_expression(self) -> None:
         chain = "x" + " + x" * 5000
         lines = ["@d([", "    1,", "], " + chain + ")", "def f():", "    pass"]
-        assert fold_decorator_literals(lines)[0] == "@d([...], " + chain + ")"
+        tree = ast.parse("@d([\n    1,\n], x)\ndef f():\n    pass\n")
+        function = tree.body[0]
+        assert isinstance(function, ast.FunctionDef)
+        decorator = function.decorator_list[0]
+        assert isinstance(decorator, ast.Call)
+        argument: ast.expr = decorator.args[1]
+        for _ in range(5000):
+            argument = ast.BinOp(
+                left=argument, op=ast.Add(), right=ast.Name(id="x", ctx=ast.Load())
+            )
+        decorator.args[1] = argument
+        assert fold_decorator_literals(lines, tree)[0] == "@d([...], " + chain + ")"
 
     def test_non_ascii_before_literal(self) -> None:
         lines = ['@deco("é", [', "    1,", "])", "def test_it():", "    pass"]
