@@ -4,6 +4,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Callable
 from collections.abc import Iterable
+from collections.abc import Iterator
 from collections.abc import Mapping
 from collections.abc import Sequence
 import dataclasses
@@ -32,6 +33,7 @@ from typing import overload
 from typing import SupportsIndex
 from typing import TypeAlias
 from typing import TypeVar
+import warnings
 
 import pluggy
 
@@ -763,7 +765,8 @@ class ExceptionInfo(Generic[E]):
 
         :param bool truncate_args:
             Whether to show a size-limited truncated `repr()` of function
-            arguments, or a full pretty-printing.
+            arguments, or a full pretty-printing. Also controls whether
+            multiline literals in decorators are collapsed in the source.
 
         :param bool chain:
             If chained exceptions should be shown.
@@ -892,6 +895,103 @@ class ExceptionInfo(Generic[E]):
 # bool: If True, it should be filtered using Traceback.filter()
 # callable: A callable that takes an ExceptionInfo and returns the filtered traceback.
 TracebackFilter: TypeAlias = bool | Callable[[ExceptionInfo[BaseException]], Traceback]
+
+
+def _iter_multiline_literals(
+    node: ast.AST,
+) -> Iterator[ast.List | ast.Tuple | ast.Set | ast.Dict]:
+    todo = [node]
+    while todo:
+        node = todo.pop()
+        if (
+            isinstance(node, (ast.List, ast.Tuple, ast.Set, ast.Dict))
+            and node.lineno != node.end_lineno
+        ):
+            yield node
+        else:
+            todo.extend(ast.iter_child_nodes(node))
+
+
+def _find_decorated_function(
+    node: ast.AST, lineno: int
+) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
+    """Find the function whose first decorator is on the 1-based ``lineno``.
+
+    Only descends into nodes whose lines cover ``lineno``, so the bodies of
+    other functions and classes are not visited.
+    """
+    todo = [node]
+    while todo:
+        for child in ast.iter_child_nodes(todo.pop()):
+            if isinstance(child, ast.expr):
+                continue
+            end = getattr(child, "end_lineno", None)
+            if end is not None:
+                decorators = getattr(child, "decorator_list", None)
+                start = decorators[0].lineno if decorators else getattr(child, "lineno")
+                if not start <= lineno <= end:
+                    continue
+                if (
+                    decorators
+                    and start == lineno
+                    and isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
+                ):
+                    return child
+            todo.append(child)
+    return None
+
+
+def fold_decorator_literals(
+    lines: Sequence[str],
+    tree: ast.AST | None = None,
+    *,
+    firstlineno: int = 0,
+    before_lineno: int | None = None,
+) -> list[str]:
+    """Replace multiline list/tuple/set/dict literals in decorators with
+    ``[...]``, ``(...)`` or ``{...}``.
+    """
+    folded = [line.rstrip("\r\n") for line in lines]
+    if not folded or not folded[0].lstrip().startswith("@"):
+        return folded
+    if tree is None:
+        source = "\n".join(folded)
+        if source[0].isspace():
+            source = "if True:\n" + source
+            firstlineno = 1
+        try:
+            # Don't repeat warnings already emitted when compiling the file (#4260).
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                tree = ast.parse(source)
+        except SyntaxError:
+            return folded
+    function = _find_decorated_function(tree, firstlineno + 1)
+    values: list[ast.List | ast.Tuple | ast.Set | ast.Dict] = []
+    for decorator in function.decorator_list if function else []:
+        for value in _iter_multiline_literals(decorator):
+            assert value.end_lineno is not None
+            if before_lineno is None or value.end_lineno < before_lineno:
+                values.append(value)
+    for value in sorted(values, key=lambda value: value.lineno, reverse=True):
+        assert value.end_lineno is not None and value.end_col_offset is not None
+        start = value.lineno - 1 - firstlineno
+        end = value.end_lineno - 1 - firstlineno
+        if start < 0 or end >= len(folded):
+            continue
+        start_col = _byte_offset_to_character_offset(folded[start], value.col_offset)
+        end_col = _byte_offset_to_character_offset(folded[end], value.end_col_offset)
+        match value:
+            case ast.List():
+                placeholder = "[...]"
+            case ast.Tuple():
+                placeholder = "(...)" if folded[start][start_col] == "(" else "..."
+            case _:
+                placeholder = "{...}"
+        folded[start : end + 1] = [
+            folded[start][:start_col] + placeholder + folded[end][end_col:]
+        ]
+    return folded
 
 
 @dataclasses.dataclass
@@ -1150,6 +1250,20 @@ class ExceptionInfoFormatter:
             else:
                 line_index = entry.relline
                 end_line_index, colno, end_colno = entry._get_positions()
+                tree = self.astcache.get(entry.frame.code.path)
+                if self.truncate_args and tree is not None:
+                    folded = fold_decorator_literals(
+                        source.raw_lines,
+                        tree,
+                        firstlineno=entry.getfirstlinesource(),
+                        before_lineno=entry.lineno + 1,
+                    )
+                    removed = len(source.raw_lines) - len(folded)
+                    if removed:
+                        source = Source(folded)
+                        line_index -= removed
+                        if end_line_index is not None:
+                            end_line_index -= removed
             short = style == "short"
             reprargs = self.repr_args(entry) if not short else None
             s = self.get_source(
