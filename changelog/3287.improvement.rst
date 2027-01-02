@@ -1,1 +1,1 @@
-Relative ``--ignore`` paths now match the end of collected paths inside packages resolved by ``--pyargs``.
+pytest now also resolves relative :option:`--ignore` paths from the ``sys.path`` entry each package was imported from when using :option:`--pyargs`.

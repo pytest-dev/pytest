@@ -437,11 +437,26 @@ def _in_venv(path: Path) -> bool:
         return False
 
 
-def _in_pyargs_package(path: Path, config: Config) -> bool:
-    session = config.pluginmanager.get_plugin("session")
-    return isinstance(session, Session) and any(
-        arg.module_name is not None and path.is_relative_to(arg.path)
-        for arg in session._initial_parts
+def _pyargs_root(collection_argument: CollectionArgument) -> Path | None:
+    """Return the sys.path entry that a --pyargs argument was imported from."""
+    if collection_argument.module_name is None:
+        return None
+    try:
+        root = collection_argument.path.parents[
+            collection_argument.module_name.count(".")
+        ]
+    except IndexError:
+        return None
+    if any(root == absolutepath(entry) for entry in sys.path):
+        return root
+    return None
+
+
+def _pyargs_roots(
+    collection_args: Sequence[CollectionArgument],
+) -> frozenset[Path]:
+    return frozenset(
+        root for arg in collection_args if (root := _pyargs_root(arg)) is not None
     )
 
 
@@ -456,21 +471,18 @@ def pytest_ignore_collect(collection_path: Path, config: Config) -> bool | None:
     excludeopt = config.getoption("ignore")
     if excludeopt:
         ignore_paths.extend(absolutepath(x) for x in excludeopt)
+        session = config.pluginmanager.get_plugin("session")
+        if isinstance(session, Session):
+            for root in session._pyargs_roots:
+                ignore_paths.extend(
+                    absolutepath(root / ignore)
+                    for ignore in excludeopt
+                    if not Path(ignore).is_absolute()
+                    and not ignore.startswith(("./", f".{os.sep}"))
+                )
 
     if collection_path in ignore_paths:
         return True
-
-    if excludeopt and _in_pyargs_package(collection_path, config):
-        for ignore in excludeopt:
-            if ignore.startswith(("./", f".{os.sep}")):
-                continue
-            ignore_path = Path(ignore)
-            if (
-                ignore_path.parts
-                and Path(*collection_path.parts[-len(ignore_path.parts) :])
-                == ignore_path
-            ):
-                return True
 
     ignore_globs = config._getconftest_pathlist(
         "collect_ignore_glob", path=collection_path.parent
@@ -642,6 +654,7 @@ class Session(nodes.Collector):
         self._initialpaths_with_parents: frozenset[Path] = frozenset()
         self._notfound: list[tuple[str, Sequence[nodes.Collector]]] = []
         self._initial_parts: list[CollectionArgument] = []
+        self._pyargs_roots: frozenset[Path] = frozenset()
         self._collection_cache: dict[nodes.Collector, CollectReport] = {}
         self.items: list[nodes.Item] = []
 
@@ -835,6 +848,7 @@ class Session(nodes.Collector):
 
         self._notfound = []
         self._initial_parts = []
+        self._pyargs_roots = frozenset()
         self._collection_cache = {}
         self.items = []
         items: Sequence[nodes.Item | nodes.Collector] = self.items
@@ -855,6 +869,7 @@ class Session(nodes.Collector):
                 )
                 for i, arg in enumerate(args)
             ]
+            self._pyargs_roots = _pyargs_roots(collection_args)
 
             if not self.config.getoption("keepduplicates"):
                 # Normalize the collection arguments -- remove duplicates and overlaps.
@@ -898,6 +913,7 @@ class Session(nodes.Collector):
         finally:
             self._notfound = []
             self._initial_parts = []
+            self._pyargs_roots = frozenset()
             self._collection_cache = {}
             hook.pytest_collection_finish(session=self)
 

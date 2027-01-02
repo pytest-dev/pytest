@@ -3023,9 +3023,9 @@ Collection
 
     Ignore path during collection (multi-allowed).
     Can be specified multiple times.
-    With ``--pyargs``, relative paths also match the end of collected paths
-    inside resolved packages. Prefix with ``./`` to match only from the
-    invocation directory.
+    With :option:`--pyargs`, pytest also resolves relative paths from the
+    ``sys.path`` entry each package was imported from. Prefix with ``./`` to
+    resolve them from the invocation directory only.
 
 .. option:: --ignore-glob=PATTERN
 
