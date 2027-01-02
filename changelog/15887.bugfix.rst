@@ -1,0 +1,1 @@
+Errors for repeated keyword arguments in ``-m`` expressions now show the expression and point to the repeated name.

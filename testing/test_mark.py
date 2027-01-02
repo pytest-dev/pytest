@@ -2170,3 +2170,11 @@ def test_module_getattr_without_attributeerror(pytester: Pytester) -> None:
     # The module is buggy (__getattr__ returns None for all attributes),
     # so no tests are collected, but pytest should NOT crash with a TypeError.
     assert result.ret != ExitCode.INTERNAL_ERROR
+
+
+def test_repeated_marker_keyword(pytester: Pytester) -> None:
+    pytester.makepyfile("def test_ok(): pass")
+    expr = "device(id=1,id=2)"
+    result = pytester.runpytest("-m", expr)
+    assert result.ret == ExitCode.USAGE_ERROR
+    assert f"{expr}: at column 13: keyword argument repeated: id" in result.stderr.str()

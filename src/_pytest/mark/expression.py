@@ -263,10 +263,20 @@ def single_kwarg(s: Scanner) -> ast.keyword:
 
 
 def all_kwargs(s: Scanner) -> list[ast.keyword]:
-    ret = [single_kwarg(s)]
-    while s.accept(TokenType.COMMA):
-        ret.append(single_kwarg(s))
-    return ret
+    ret = []
+    seen: set[str] = set()
+    while True:
+        token = s.current
+        kwarg = single_kwarg(s)
+        if token.value in seen:
+            raise SyntaxError(
+                f"keyword argument repeated: {token.value}",
+                (FILE_NAME, 1, token.pos + 1, s.input),
+            )
+        seen.add(token.value)
+        ret.append(kwarg)
+        if not s.accept(TokenType.COMMA):
+            return ret
 
 
 class ExpressionMatcher(Protocol):
