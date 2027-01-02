@@ -3033,6 +3033,10 @@ Collection
 
     Ignore path during collection (multi-allowed).
     Can be specified multiple times.
+    With :option:`--pyargs`, relative paths also resolve from each top-level
+    package's parent directory, limited to that package, for example
+    ``--ignore=setuptools/command/develop.py`` with ``--pyargs setuptools``.
+    Prefix with ``./`` for the invocation directory only.
 
 .. option:: --ignore-glob=PATTERN
 

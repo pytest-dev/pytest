@@ -1,0 +1,1 @@
+pytest now also resolves relative :option:`--ignore` paths from each top-level package's parent directory with :option:`--pyargs`, limited to that package.

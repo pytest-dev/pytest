@@ -1899,6 +1899,243 @@ def test_pyargs_collection_tree(pytester: Pytester, monkeypatch: MonkeyPatch) ->
     )
 
 
+def test_pyargs_ignore_relative_to_package_root(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    site_packages = pytester.path / "site-packages"
+    monkeypatch.syspath_prepend(site_packages)
+    pytester.makepyfile(
+        **{
+            "site-packages/setuptools/__init__.py": "",
+            "site-packages/setuptools/command/__init__.py": "",
+            "site-packages/setuptools/command/develop.py": '"""\n>>> 1 + 1\n3\n"""',
+            "site-packages/setuptools/test_keep.py": "def test_keep(): pass",
+        }
+    )
+
+    result = pytester.runpytest(
+        "--doctest-modules",
+        "--pyargs",
+        "setuptools",
+        "--ignore=setuptools/command/develop.py",
+    )
+    assert result.ret == 0
+    result.assert_outcomes(passed=1)
+
+
+def test_pyargs_ignore_does_not_match_suffix(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    site_packages = pytester.path / "site-packages"
+    monkeypatch.syspath_prepend(site_packages)
+    pytester.makepyfile(
+        **{
+            "site-packages/pkg/__init__.py": "",
+            "site-packages/pkg/test_keep.py": "def test_keep(): pass",
+            "site-packages/pkg/tests/__init__.py": "",
+            "site-packages/pkg/tests/test_nested.py": "def test_nested(): pass",
+            "site-packages/pkg/sub/__init__.py": "",
+            "site-packages/pkg/sub/tests/__init__.py": "",
+            "site-packages/pkg/sub/tests/test_sub.py": "def test_sub(): pass",
+        }
+    )
+
+    result = pytester.runpytest("--pyargs", "pkg", "--ignore=tests")
+    assert result.ret == 0
+    result.assert_outcomes(passed=3)
+
+    result = pytester.runpytest("--pyargs", "pkg", "--ignore=pkg/tests")
+    assert result.ret == 0
+    result.assert_outcomes(passed=2)
+
+
+def test_pyargs_ignore_multiple_and_nested_packages(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    site1 = pytester.path / "site1"
+    site2 = pytester.path / "site2"
+    monkeypatch.syspath_prepend(site2)
+    monkeypatch.syspath_prepend(site1)
+    pytester.makepyfile(
+        **{
+            "site1/pkg_one/__init__.py": "",
+            "site1/pkg_one/test_keep.py": "def test_keep_one(): pass",
+            "site1/pkg_one/test_ignored.py": (
+                "def test_ignored_one(): raise AssertionError"
+            ),
+            "site2/pkg_two/__init__.py": "",
+            "site2/pkg_two/sub/__init__.py": "",
+            "site2/pkg_two/sub/test_keep.py": "def test_keep_two(): pass",
+            "site2/pkg_two/sub/test_ignored.py": (
+                "def test_ignored_two(): raise AssertionError"
+            ),
+        }
+    )
+
+    result = pytester.runpytest(
+        "--pyargs",
+        "pkg_one",
+        "pkg_two.sub",
+        "--ignore=pkg_one/test_ignored.py",
+        "--ignore=pkg_two/sub/test_ignored.py",
+    )
+    assert result.ret == 0
+    result.assert_outcomes(passed=2)
+
+
+def test_pyargs_ignore_dot_slash_relative_to_invocation_dir(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    site_packages = pytester.path / "site-packages"
+    monkeypatch.syspath_prepend(site_packages)
+    pytester.makepyfile(
+        **{
+            "site-packages/mypkg/__init__.py": "",
+            "site-packages/mypkg/localtests/legacy/test_pkg.py": (
+                "def test_pkg(): pass"
+            ),
+            "mypkg/localtests/legacy/test_local.py": (
+                "def test_local(): raise AssertionError"
+            ),
+        }
+    )
+
+    result = pytester.runpytest(
+        "--pyargs",
+        "mypkg",
+        "mypkg/localtests",
+        "--ignore=./mypkg/localtests/legacy",
+    )
+    assert result.ret == 0
+    result.assert_outcomes(passed=1)
+
+
+def test_pyargs_ignore_root_survives_argument_normalization(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    site_packages = pytester.path / "work" / "site-packages"
+    monkeypatch.syspath_prepend(site_packages)
+    pytester.makepyfile(
+        **{
+            "work/site-packages/pkg/__init__.py": "",
+            "work/site-packages/pkg/test_keep.py": "def test_keep(): pass",
+            "work/site-packages/pkg/test_ignored.py": (
+                "def test_ignored(): raise AssertionError"
+            ),
+        }
+    )
+    project = pytester.mkdir("work/project")
+    monkeypatch.chdir(project)
+
+    result = pytester.runpytest("--pyargs", "pkg", "..", "--ignore=pkg/test_ignored.py")
+    assert result.ret == 0
+    result.assert_outcomes(passed=1)
+
+
+def test_pyargs_ignore_stays_inside_package(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    src = pytester.path / "src"
+    monkeypatch.syspath_prepend(src)
+    pytester.makepyfile(
+        **{
+            "src/pkg/__init__.py": "",
+            "src/pkg/test_keep.py": "def test_keep(): pass",
+            "src/pkg/test_ignored.py": "def test_ignored(): raise AssertionError",
+            "src/other/test_other.py": "def test_other(): pass",
+        }
+    )
+
+    result = pytester.runpytest(
+        "--pyargs",
+        "pkg",
+        "src/other",
+        "--ignore=pkg/test_ignored.py",
+        "--ignore=other/test_other.py",
+    )
+    assert result.ret == 0
+    result.assert_outcomes(passed=2)
+
+
+def test_pyargs_ignore_package_root_not_on_sys_path(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    checkout = pytester.path / "checkout"
+    pkg_dir = checkout / "pkg"
+    pkg_dir.mkdir(parents=True)
+    pkg_dir.joinpath("__init__.py").write_text("", encoding="utf-8")
+    pkg_dir.joinpath("test_keep.py").write_text(
+        "def test_keep(): pass", encoding="utf-8"
+    )
+    pkg_dir.joinpath("test_ignored.py").write_text(
+        "def test_ignored(): raise AssertionError", encoding="utf-8"
+    )
+    pytester.path.joinpath("conftest.py").write_text(
+        textwrap.dedent(
+            f"""
+            import importlib.util
+            import sys
+            from pathlib import Path
+
+            class Finder:
+                def find_spec(self, fullname, path=None, target=None):
+                    if fullname == "pkg":
+                        pkg_dir = Path({str(pkg_dir)!r})
+                        return importlib.util.spec_from_file_location(
+                            "pkg",
+                            pkg_dir / "__init__.py",
+                            submodule_search_locations=[str(pkg_dir)],
+                        )
+                    return None
+
+            sys.meta_path.insert(0, Finder())
+            """
+        ),
+        encoding="utf-8",
+    )
+    assert str(checkout) not in sys.path
+    monkeypatch.chdir(pytester.path)
+
+    result = pytester.runpytest("--pyargs", "pkg", "--ignore=pkg/test_ignored.py")
+    assert result.ret == 0
+    result.assert_outcomes(passed=1)
+
+
+def test_pyargs_ignore_shallow_custom_finder_path(
+    pytester: Pytester, monkeypatch: MonkeyPatch
+) -> None:
+    shallow = pytester.mkdir("shallow")
+    shallow.joinpath("__init__.py").write_text("", encoding="utf-8")
+    module_name = "pkg" + ".sub" * (len(shallow.parents) + 1)
+    pytester.path.joinpath("conftest.py").write_text(
+        textwrap.dedent(
+            f"""
+            import importlib.util
+            import sys
+            from pathlib import Path
+
+            class Finder:
+                def find_spec(self, fullname, path=None, target=None):
+                    if fullname == "pkg" or fullname.startswith("pkg."):
+                        shallow = Path({str(shallow)!r})
+                        return importlib.util.spec_from_file_location(
+                            fullname,
+                            shallow / "__init__.py",
+                            submodule_search_locations=[str(shallow)],
+                        )
+                    return None
+
+            sys.meta_path.insert(0, Finder())
+            """
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(pytester.path)
+
+    result = pytester.runpytest("--pyargs", module_name, "--ignore=pkg/test.py")
+    assert result.ret == ExitCode.NO_TESTS_COLLECTED
+
+
 def test_do_not_collect_symlink_siblings(
     pytester: Pytester, tmp_path: Path, request: pytest.FixtureRequest
 ) -> None:

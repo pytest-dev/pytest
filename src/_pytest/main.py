@@ -46,6 +46,7 @@ from _pytest.reports import CollectReport
 from _pytest.reports import TestReport
 from _pytest.runner import collect_one_node
 from _pytest.runner import SetupState
+from _pytest.stash import StashKey
 from _pytest.warning_types import PytestWarning
 
 
@@ -441,6 +442,35 @@ def _in_venv(path: Path) -> bool:
         return False
 
 
+_pyargs_ignore_paths_key = StashKey[frozenset[Path]]()
+
+
+def _pyargs_ignore_paths(
+    collection_args: Sequence[CollectionArgument],
+    ignores: Sequence[str] | None,
+) -> frozenset[Path]:
+    """Resolve relative --ignore paths from the import roots of --pyargs packages."""
+    if not ignores:
+        return frozenset()
+    ignore_paths: set[Path] = set()
+    for arg in collection_args:
+        if arg.module_name is None:
+            continue
+        top, *rest = arg.module_name.split(".")
+        try:
+            root = arg.path.parents[len(rest)]
+        except IndexError:
+            continue
+        package_root = root / top
+        ignore_paths.update(
+            path
+            for ignore in ignores
+            if not ignore.startswith(("./", f".{os.sep}"))
+            and (path := absolutepath(root / ignore)).is_relative_to(package_root)
+        )
+    return frozenset(ignore_paths)
+
+
 def pytest_ignore_collect(collection_path: Path, config: Config) -> bool | None:
     if collection_path.name == "__pycache__":
         return True
@@ -452,6 +482,10 @@ def pytest_ignore_collect(collection_path: Path, config: Config) -> bool | None:
     excludeopt = config.getoption("ignore")
     if excludeopt:
         ignore_paths.extend(absolutepath(x) for x in excludeopt)
+        pyargs_ignore_paths: frozenset[Path] = config.stash.get(
+            _pyargs_ignore_paths_key, frozenset()
+        )
+        ignore_paths.extend(pyargs_ignore_paths)
 
     if collection_path in ignore_paths:
         return True
@@ -819,6 +853,7 @@ class Session(nodes.Collector):
 
         self._notfound = []
         self._initial_parts = []
+        self.config.stash[_pyargs_ignore_paths_key] = frozenset()
         self._collection_cache = {}
         self.items = []
         items: Sequence[nodes.Item | nodes.Collector] = self.items
@@ -839,6 +874,10 @@ class Session(nodes.Collector):
                 )
                 for i, arg in enumerate(args)
             ]
+            self.config.stash[_pyargs_ignore_paths_key] = _pyargs_ignore_paths(
+                collection_args,
+                self.config.getoption("ignore"),
+            )
 
             if not self.config.getoption("keepduplicates"):
                 # Normalize the collection arguments -- remove duplicates and overlaps.
@@ -882,6 +921,7 @@ class Session(nodes.Collector):
         finally:
             self._notfound = []
             self._initial_parts = []
+            self.config.stash[_pyargs_ignore_paths_key] = frozenset()
             self._collection_cache = {}
             hook.pytest_collection_finish(session=self)
 
