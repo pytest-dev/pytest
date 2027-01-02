@@ -3294,7 +3294,8 @@ Cache
 .. option:: --cache-show[=PATTERN]
 
     Show cache contents, don't perform collection or tests.
-    Default glob pattern: ``'*'``.
+    Use a relative glob pattern (default ``'*'``). Repeat the option to show
+    entries matching any of the patterns. Each match is listed once.
 
 .. option:: --cache-clear
 
@@ -3545,7 +3546,8 @@ All the command-line flags can also be obtained by running ``pytest --help``::
                             tests sorted by file mtime
       --cache-show=[CACHESHOW]
                             Show cache contents, don't perform collection or
-                            tests. Optional argument: glob (default: '*').
+                            tests. Optional argument: glob (default: '*'). Repeat
+                            to match any of several patterns.
       --cache-clear         Remove all cache contents at start of test run
       --lfnf, --last-failed-no-failures={all,none}
                             With ``--lf``, determines whether to execute tests

@@ -1628,3 +1628,43 @@ def test_make_cachedir_cleans_up_on_base_exception(
 
     # Verify the target directory was not created
     assert not target.exists()
+
+
+def test_cache_show_absolute_pattern(pytester: Pytester) -> None:
+    result = pytester.runpytest("--cache-show", str(pytester.path / "*.json"))
+    assert result.ret == ExitCode.USAGE_ERROR
+    assert "--cache-show" in result.stderr.str()
+
+
+def test_cache_show_double_star_inside_name(pytester: Pytester) -> None:
+    """Python 3.13 and newer accept ``**`` inside a name, older versions reject it."""
+    pytester.makeconftest("""
+        def pytest_configure(config):
+            config.cache.set("abXcd", 1)
+    """)
+    result = pytester.runpytest("--cache-show=ab**cd")
+    if sys.version_info >= (3, 13):
+        assert result.ret == ExitCode.OK
+        assert "abXcd contains:" in result.stdout.str()
+    else:
+        assert result.ret == ExitCode.USAGE_ERROR
+        assert "--cache-show: 'ab**cd'" in result.stderr.str()
+
+
+def test_cache_show_multiple(pytester: Pytester) -> None:
+    pytester.makeconftest("""
+        def pytest_configure(config):
+            for key in ("alpha", "beta", "gamma"):
+                config.cache.set("sample/" + key, 1)
+    """)
+    result = pytester.runpytest(
+        "--cache-show=a*",
+        "--cache-show=beta",
+        "--cache-show=alpha",
+        "--cache-show=sample/../sample/alpha",
+    )
+    assert result.ret == ExitCode.OK
+    output = result.stdout.str()
+    assert output.count("alpha contains:") == 1
+    assert output.count("beta contains:") == 1
+    assert "gamma contains:" not in output
