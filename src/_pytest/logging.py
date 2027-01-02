@@ -748,10 +748,11 @@ class LoggingPlugin:
             monkeypatch.setattr(logging.getLogger(name), "disabled", True)
 
     def _create_formatter(self, log_format, log_date_format, auto_indent):
-        # Color option doesn't exist if terminal plugin is disabled.
-        color = getattr(self._config.option, "color", "no")
-        if color != "no" and ColoredLevelFormatter.LEVELNAME_FMT_REGEX.search(
-            log_format
+        # Keep it plaintext when not using terminalreporter.
+        if (
+            self._config.pluginmanager.has_plugin("terminalreporter")
+            and self._config.option.color != "no"
+            and ColoredLevelFormatter.LEVELNAME_FMT_REGEX.search(log_format)
         ):
             formatter: logging.Formatter = ColoredLevelFormatter(
                 create_terminal_writer(self._config), log_format, log_date_format

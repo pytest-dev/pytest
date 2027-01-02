@@ -346,6 +346,7 @@ essential_plugins = (
     "runner",
     "fixtures",
     "helpconfig",  # Provides -p.
+    "terminaloptions",
 )
 
 default_plugins = (
