@@ -3316,7 +3316,8 @@ Warnings
 .. option:: --max-warnings=NUM
 
     Exit with :class:`pytest.ExitCode` ``MAX_WARNINGS_ERROR`` (code ``6``) if all the tests pass, but the number
-    of warnings exceeds the given threshold. By default there is no limit.
+    of warnings exceeds the given non-negative threshold. By default there is no limit.
+    Disabling the terminal reporter does not disable this limit.
     Can also be set via the :confval:`max_warnings` configuration option.
 
 Doctest

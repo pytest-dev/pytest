@@ -1,0 +1,1 @@
+The ``--max-warnings`` limit now applies even when terminal reporting is disabled. Negative warning limits produce a usage error.

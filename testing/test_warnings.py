@@ -1279,3 +1279,20 @@ def test_pythonwarnings_not_duplicated(pytester: Pytester) -> None:
     warnings_list = config.known_args_namespace.pythonwarnings
     assert warnings_list is not None
     assert warnings_list == ["error"]
+
+
+@pytest.mark.parametrize("limit", [0, 1])
+def test_warning_limit_without_terminal(pytester: Pytester, limit: int) -> None:
+    pytester.makepyfile("import warnings\ndef test_warn(): warnings.warn('sample')")
+    result = pytester.runpytest(
+        "-p", "no:terminal", f"--max-warnings={limit}", "-Walways"
+    )
+    assert result.ret == (ExitCode.OK if limit else ExitCode.MAX_WARNINGS_ERROR)
+
+
+@pytest.mark.parametrize("args", [("--max-warnings=-1",), ("-o", "max_warnings=-1")])
+def test_negative_warning_limit(pytester: Pytester, args: tuple[str, ...]) -> None:
+    pytester.makepyfile("def test_ok(): pass")
+    result = pytester.runpytest(*args)
+    assert result.ret == ExitCode.USAGE_ERROR
+    assert "non-negative" in result.stderr.str()
