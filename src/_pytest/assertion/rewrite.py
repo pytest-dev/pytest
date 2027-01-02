@@ -5,7 +5,6 @@ from __future__ import annotations
 import ast
 from collections.abc import Callable
 from collections.abc import Iterable
-from collections.abc import Iterator
 from collections.abc import Sequence
 import errno
 import functools
@@ -603,13 +602,6 @@ if hasattr(ast, "Coalesce"):
     BOOLOP_MAP[ast.Coalesce] = "??"
 
 
-def traverse_node(node: ast.AST) -> Iterator[ast.AST]:
-    """Recursively yield node and all its children in depth-first order."""
-    yield node
-    for child in ast.iter_child_nodes(node):
-        yield from traverse_node(child)
-
-
 def _walrus_targets(nodes: Iterable[ast.expr]) -> set[str]:
     """Return the names any walrus operator in *nodes* rebinds."""
     return {
@@ -917,7 +909,7 @@ class AssertionRewriter(ast.NodeVisitor):
             # Warn on import, even when loading cached bytecode.
             call = self.helper("_warn_about_tuple", ast.Constant(assert_.lineno))
             warning = ast.Expr(call)
-            for part in traverse_node(warning):
+            for part in ast.walk(warning):
                 ast.copy_location(part, self._preamble[0])
             self._preamble.append(warning)
 
@@ -1009,13 +1001,18 @@ class AssertionRewriter(ast.NodeVisitor):
             variables = [ast.Name(name, ast.Store()) for name in self.variables]
             clear = ast.Assign(variables, ast.Constant(None))
             self.statements.append(clear)
-        # Fix locations (line numbers/column offsets).
-        for stmt in self.statements:
-            for node in traverse_node(stmt):
-                if getattr(node, "lineno", None) is None:
-                    # apply the assertion location to all generated ast nodes without source location
-                    # and preserve the location of existing nodes or generated nodes with an correct location.
-                    ast.copy_location(node, assert_)
+        # Give nodes without a location the one of the assert. This visits every
+        # node, so it avoids the slower ast.walk() and ast.copy_location().
+        location = {name: getattr(assert_, name) for name in assert_._attributes}
+        pending: list[object] = [*self.statements]
+        while pending:
+            node = pending.pop()
+            if isinstance(node, list):
+                pending.extend(node)
+            elif isinstance(node, ast.AST):
+                if node._attributes and getattr(node, "lineno", None) is None:
+                    vars(node).update(location)
+                pending.extend([getattr(node, field, None) for field in node._fields])
         return self.statements
 
     def visit_NamedExpr(self, name: ast.NamedExpr) -> tuple[ast.NamedExpr, str]:

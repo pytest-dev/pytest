@@ -1,0 +1,1 @@
+Improved the speed of assertion rewriting, which makes collection faster when no cached bytecode is available.
