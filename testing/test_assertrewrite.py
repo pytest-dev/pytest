@@ -50,9 +50,17 @@ def rewrite(src: str) -> ast.Module:
 
 
 def getmsg(
-    f, extra_ns: Mapping[str, object] | None = None, *, must_pass: bool = False
+    f,
+    extra_ns: Mapping[str, object] | None = None,
+    *,
+    must_pass: bool = False,
+    verbosity: int = 0,
 ) -> str | None:
-    """Rewrite the assertions in f, run it, and get the failure message."""
+    """Rewrite the assertions in f, run it, and get the failure message.
+
+    The assertion verbosity is pinned to ``verbosity`` while f runs, so the
+    message does not depend on how the outer pytest run was invoked.
+    """
     src = "\n".join(_pytest._code.Code.from_function(f).source().lines)
     mod = rewrite(src)
     code = compile(mod, "<test>", "exec")
@@ -62,7 +70,14 @@ def getmsg(
     exec(code, ns)
     func = ns[f.__name__]
     try:
-        func()  # type: ignore[operator]
+        with pytest.MonkeyPatch.context() as mp:
+            assert util._config is not None
+            mp.setattr(
+                util._config,
+                "get_verbosity",
+                lambda verbosity_type=None: verbosity,
+            )
+            func()  # type: ignore[operator]
     except AssertionError:
         if must_pass:
             pytest.fail("shouldn't have raised")
@@ -74,7 +89,6 @@ def getmsg(
         if not must_pass:
             pytest.fail("function didn't raise at all")
         return None
-
 
 class TestAssertionRewrite:
     def test_place_initial_imports(self) -> None:
@@ -428,25 +442,34 @@ class TestAssertionRewrite:
         lines = msg.splitlines()
         assert lines == ["assert cls == 42"]
 
-    def test_assertrepr_compare_same_width(self, request) -> None:
+    @pytest.mark.parametrize(
+        ("verbosity", "expected_line"),
+        [
+            pytest.param(
+                0,
+                "assert '123456789012...901234567890A' "
+                "== '123456789012...901234567890B'",
+                id="default",
+            ),
+            pytest.param(
+                2,
+                "assert '12345678901234567890123456789012345678901234567890A' "
+                "== '12345678901234567890123456789012345678901234567890B'",
+                id="vv",
+            ),
+        ],
+    )
+    def test_assertrepr_compare_same_width(
+        self, verbosity: int, expected_line: str
+    ) -> None:
         """Should use same width/truncation with same initial width."""
 
         def f() -> None:
             assert "1234567890" * 5 + "A" == "1234567890" * 5 + "B"
 
-        msg = getmsg(f)
+        msg = getmsg(f, verbosity=verbosity)
         assert msg is not None
-        line = msg.splitlines()[0]
-        if request.config.getoption("verbose") > 1:
-            assert line == (
-                "assert '12345678901234567890123456789012345678901234567890A' "
-                "== '12345678901234567890123456789012345678901234567890B'"
-            )
-        else:
-            assert line == (
-                "assert '123456789012...901234567890A' "
-                "== '123456789012...901234567890B'"
-            )
+        assert msg.splitlines()[0] == expected_line
 
     def test_dont_rewrite_if_hasattr_fails(self, request) -> None:
         class Y:
@@ -961,13 +984,27 @@ class TestAssertionRewrite:
 
         getmsg(f5, must_pass=True)
 
-    def test_len(self, request) -> None:
+    @pytest.mark.parametrize(
+        ("verbosity", "expected"),
+        [
+            pytest.param(
+                0,
+                "assert 10 == 11\n +  where 10 = len([0, 1, 2, 3, 4, 5, ...])",
+                id="default",
+            ),
+            pytest.param(
+                2,
+                "assert 10 == 11\n +  where 10 = len([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])",
+                id="vv",
+            ),
+        ],
+    )
+    def test_len(self, verbosity: int, expected: str) -> None:
         def f():
             values = list(range(10))
             assert len(values) == 11
 
-        msg = getmsg(f)
-        assert msg == "assert 10 == 11\n +  where 10 = len([0, 1, 2, 3, 4, 5, ...])"
+        assert getmsg(f, verbosity=verbosity) == expected
 
     def test_custom_reprcompare(self, monkeypatch) -> None:
         def my_reprcompare1(op, left, right) -> str:
