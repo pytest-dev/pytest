@@ -1679,6 +1679,10 @@ if _PLUGGY_DIR.name == "__init__.py":
 _PYTEST_DIR = Path(_pytest.__file__).parent
 
 
+def _is_pluggy_entry(entry: TracebackEntry) -> bool:
+    return _PLUGGY_DIR in Path(entry.path).parents
+
+
 def filter_traceback(entry: TracebackEntry) -> bool:
     """Return True if a TracebackEntry instance should be included in tracebacks.
 

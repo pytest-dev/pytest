@@ -34,7 +34,12 @@ import pluggy
 from _pytest import compat
 from _pytest import nodes
 from _pytest import timing
+from _pytest._code import Code
 from _pytest._code import ExceptionInfo
+from _pytest._code import filter_traceback
+from _pytest._code import Traceback
+from _pytest._code import TracebackEntry
+from _pytest._code.code import _is_pluggy_entry
 from _pytest._code.code import ExceptionRepr
 from _pytest._io import TerminalWriter
 from _pytest._io.wcwidth import wcswidth
@@ -418,6 +423,7 @@ class TerminalReporter:
         self._collect_report_last_write = timing.Instant()
         self._already_displayed_warnings: int | None = None
         self._keyboardinterrupt_memo: ExceptionRepr | None = None
+        self._current_item: nodes.Item | None = None
 
     def _determine_show_progress_info(
         self,
@@ -1059,7 +1065,30 @@ class TerminalReporter:
                 # Display any extra warnings from teardown here (if any).
                 self.summary_warnings()
 
+    @hookimpl(wrapper=True)
+    def pytest_runtest_protocol(
+        self, item: nodes.Item
+    ) -> Generator[None, object, object]:
+        self._current_item = item
+        result = yield
+        self._current_item = None
+        return result
+
     def pytest_keyboard_interrupt(self, excinfo: ExceptionInfo[BaseException]) -> None:
+        if (
+            isinstance(excinfo.value, KeyboardInterrupt)
+            and not self.config.option.fulltrace
+            and self.config.option.tbstyle not in ("line", "no")
+            and self.config.pluginmanager.getplugin("dsession") is None
+        ):
+            tbfilter = partial(
+                _filter_keyboard_interrupt_traceback, item=self._current_item
+            )
+            if tbfilter(excinfo):
+                self._keyboardinterrupt_memo = excinfo.getrepr(
+                    style="short", tbfilter=tbfilter
+                )
+                return
         self._keyboardinterrupt_memo = excinfo.getrepr(funcargs=True)
 
     def pytest_unconfigure(self) -> None:
@@ -1076,6 +1105,8 @@ class TerminalReporter:
             if self.config.option.fulltrace:
                 excrepr.toterminal(self._tw)
             else:
+                if excrepr.reprtraceback.style == "short":
+                    excrepr.toterminal(self._tw)
                 excrepr.reprcrash.toterminal(self._tw)
                 self._tw.line(
                     "(to show a full traceback on KeyboardInterrupt use --full-trace)",
@@ -1572,6 +1603,49 @@ class TerminalReporter:
             parts += [("%d %s" % pluralize(errors, "error"), {main_color: True})]  # noqa: UP031
 
         return parts, main_color
+
+
+def _filter_keyboard_interrupt_entry(entry: TracebackEntry) -> bool:
+    if entry.frame.code.raw.co_filename.startswith("<doctest "):
+        return True
+    if entry.frame.f_globals.get("__unittest"):
+        return False
+    return filter_traceback(entry)
+
+
+def _is_pluggy_hook_wrapper(tb: Traceback, index: int) -> bool:
+    if index == 0 or index + 1 >= len(tb):
+        return False
+    entry = tb[index]
+    if not entry.frame.code.raw.co_flags & inspect.CO_GENERATOR:
+        return False
+    previous, following = tb[index - 1], tb[index + 1]
+    if not (_is_pluggy_entry(previous) and _is_pluggy_entry(following)):
+        return False
+    if previous.frame.raw is following.frame.raw:
+        return True
+    return (
+        previous.frame.code.raw.co_name == "run_old_style_hookwrapper"
+        and following.frame.code.raw.co_name == "get_result"
+    )
+
+
+def _filter_keyboard_interrupt_traceback(
+    excinfo: ExceptionInfo[BaseException], item: nodes.Item | None = None
+) -> Traceback:
+    tb = excinfo.traceback
+    obj = getattr(item, "_obj", None)
+    if inspect.isfunction(obj) or inspect.ismethod(obj):
+        code = Code.from_function(compat.get_real_func(obj))
+        cut = tb.cut(path=code.path, firstlineno=code.firstlineno)
+        if cut != tb:
+            return cut.filter(_filter_keyboard_interrupt_entry).filter(excinfo)
+    entries = [
+        entry
+        for index, entry in enumerate(tb)
+        if index == len(tb) - 1 or not _is_pluggy_hook_wrapper(tb, index)
+    ]
+    return Traceback(entries).filter(_filter_keyboard_interrupt_entry).filter(excinfo)
 
 
 def _get_node_id_with_markup(

@@ -22,6 +22,7 @@ from _pytest.config import Config
 from _pytest.config import ExitCode
 from _pytest.monkeypatch import MonkeyPatch
 from _pytest.pytester import Pytester
+from _pytest.pytester import RunResult
 from _pytest.reports import BaseReport
 from _pytest.reports import CollectReport
 from _pytest.reports import TestReport
@@ -83,6 +84,16 @@ def test_plugin_nameversion(input, expected):
     pluginlist = [(None, x) for x in input]
     result = _plugin_nameversions(pluginlist)
     assert result == expected
+
+
+def _assert_no_internal_keyboard_interrupt_frames(result: RunResult) -> None:
+    result.stdout.no_fnmatch_line("*_pytest*")
+    result.stdout.no_fnmatch_line("*_caller.py*")
+    result.stdout.no_fnmatch_line("*_callers.py*")
+    result.stdout.no_fnmatch_line("*_execution.py*")
+    result.stdout.no_fnmatch_line("*_hooks.py*")
+    result.stdout.no_fnmatch_line("*_manager.py*")
+    result.stdout.no_fnmatch_line("*_result.py*")
 
 
 class TestTerminal:
@@ -450,13 +461,615 @@ class TestTerminal:
         )
         if fulltrace:
             result.stdout.fnmatch_lines(
-                ["*raise KeyboardInterrupt   # simulating the user*"]
+                [
+                    "*! KeyboardInterrupt !*",
+                    "*_pytest*",
+                    "*raise KeyboardInterrupt   # simulating the user*",
+                ]
             )
         else:
             result.stdout.fnmatch_lines(
-                ["(to show a full traceback on KeyboardInterrupt use --full-trace)"]
+                [
+                    "*test_keyboard_interrupt.py:6: in test_interrupt_me",
+                    "    raise KeyboardInterrupt   # simulating the user",
+                    "E   KeyboardInterrupt",
+                    "(to show a full traceback on KeyboardInterrupt use --full-trace)",
+                ]
             )
+            _assert_no_internal_keyboard_interrupt_frames(result)
         result.stdout.fnmatch_lines(["*KeyboardInterrupt*"])
+
+    def test_keyboard_interrupt_user_pluggy_hook(self, pytester: Pytester) -> None:
+        p = pytester.makepyfile(
+            """
+            import pluggy
+
+            hookspec = pluggy.HookspecMarker("app")
+            hookimpl = pluggy.HookimplMarker("app")
+
+            class Hooks:
+                @hookspec
+                def do_work(self):
+                    pass
+
+            class Plugin:
+                @hookimpl
+                def do_work(self):
+                    raise KeyboardInterrupt
+
+            pm = pluggy.PluginManager("app")
+            pm.add_hookspecs(Hooks)
+            pm.register(Plugin())
+
+            def business_logic():
+                pm.hook.do_work()
+
+            def test_app():
+                business_logic()
+            """
+        )
+
+        result = pytester.runpytest(no_reraise_ctrlc=True)
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                f"{p.name}:24: in test_app",
+                "    business_logic()",
+                f"{p.name}:21: in business_logic",
+                "    pm.hook.do_work()",
+                f"{p.name}:14: in do_work",
+                "    raise KeyboardInterrupt",
+                "E   KeyboardInterrupt",
+            ]
+        )
+        _assert_no_internal_keyboard_interrupt_frames(result)
+
+    def test_keyboard_interrupt_user_generator(self, pytester: Pytester) -> None:
+        p = pytester.makepyfile(
+            """
+            def helper():
+                yield
+                raise KeyboardInterrupt
+
+            def test_interrupt_me():
+                generator = helper()
+                next(generator)
+                next(generator)
+            """
+        )
+
+        result = pytester.runpytest(no_reraise_ctrlc=True)
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                f"{p.name}:8: in test_interrupt_me",
+                "    next(generator)",
+                f"{p.name}:3: in helper",
+                "    raise KeyboardInterrupt",
+                "E   KeyboardInterrupt",
+            ]
+        )
+        _assert_no_internal_keyboard_interrupt_frames(result)
+
+    def test_keyboard_interrupt_chained_pluggy(self, pytester: Pytester) -> None:
+        p = pytester.makepyfile(
+            """
+            import pluggy
+
+            hookspec = pluggy.HookspecMarker("app")
+            hookimpl = pluggy.HookimplMarker("app")
+
+            class Hooks:
+                @hookspec
+                def do_work(self):
+                    pass
+
+            class Plugin:
+                @hookimpl
+                def do_work(self):
+                    raise ValueError("boom")
+
+            pm = pluggy.PluginManager("app")
+            pm.add_hookspecs(Hooks)
+            pm.register(Plugin())
+
+            def test_interrupt_me():
+                try:
+                    pm.hook.do_work()
+                except ValueError:
+                    raise KeyboardInterrupt
+            """
+        )
+
+        result = pytester.runpytest(no_reraise_ctrlc=True)
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                f"{p.name}:22: in test_interrupt_me",
+                "    pm.hook.do_work()",
+                f"{p.name}:14: in do_work",
+                '    raise ValueError("boom")',
+                "E   ValueError: boom",
+                "During handling of the above exception, another exception occurred:",
+                f"{p.name}:24: in test_interrupt_me",
+                "    raise KeyboardInterrupt",
+                "E   KeyboardInterrupt",
+            ]
+        )
+        _assert_no_internal_keyboard_interrupt_frames(result)
+
+    def test_keyboard_interrupt_exit_message(self, pytester: Pytester) -> None:
+        p = pytester.makepyfile(
+            """
+            import pytest
+
+            def test_exit():
+                pytest.exit("KeyboardInterrupt")
+            """
+        )
+
+        result = pytester.runpytest(no_reraise_ctrlc=True)
+        assert result.ret == 2
+        result.stdout.fnmatch_lines(["*! *Exit: KeyboardInterrupt !*"])
+        result.stdout.no_fnmatch_line(f"*{p.name}:* in test_exit*")
+        result.stdout.no_fnmatch_line("*pytest.exit*")
+
+    def test_keyboard_interrupt_unittest(self, pytester: Pytester) -> None:
+        p = pytester.makepyfile(
+            """
+            import unittest
+
+            class TestFoo(unittest.TestCase):
+                def test_interrupt(self):
+                    raise KeyboardInterrupt
+            """
+        )
+
+        result = pytester.runpytest(no_reraise_ctrlc=True)
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                f"{p.name}:5: in test_interrupt",
+                "    raise KeyboardInterrupt",
+                "E   KeyboardInterrupt",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*unittest*case.py*")
+        _assert_no_internal_keyboard_interrupt_frames(result)
+
+    def test_keyboard_interrupt_internal_frames(self, pytester: Pytester) -> None:
+        pytester.makeconftest(
+            """
+            def pytest_sessionstart():
+                __tracebackhide__ = True
+                raise KeyboardInterrupt
+        """
+        )
+        pytester.makepyfile("def test_foobar(): pass")
+
+        result = pytester.runpytest(no_reraise_ctrlc=True)
+        assert result.ret == 2
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                "(to show a full traceback on KeyboardInterrupt use --full-trace)",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*in pytest_sessionstart*")
+
+    def test_keyboard_interrupt_xdist_controller(self, pytester: Pytester) -> None:
+        pytest.importorskip("xdist")
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.hookimpl(wrapper=True)
+            def pytest_runtestloop(session):
+                if session.config.pluginmanager.getplugin("dsession") is not None:
+                    raise KeyboardInterrupt
+                return (yield)
+        """
+        )
+        pytester.makepyfile("def test_foobar(): pass")
+
+        result = pytester.runpytest("-p", "xdist", "-n", "1", no_reraise_ctrlc=True)
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                "(to show a full traceback on KeyboardInterrupt use --full-trace)",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*in pytest_runtestloop*")
+
+    def test_keyboard_interrupt_doctest(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            mod="""
+            def func():
+                '''
+                >>> raise KeyboardInterrupt
+                '''
+        """
+        )
+
+        result = pytester.runpytest("--doctest-modules", no_reraise_ctrlc=True)
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                "*<doctest mod.func*>:1: in <module>",
+                "E   KeyboardInterrupt",
+            ]
+        )
+        _assert_no_internal_keyboard_interrupt_frames(result)
+
+    @pytest.mark.parametrize("tbstyle", ["line", "no"])
+    def test_keyboard_interrupt_crash_line_only(
+        self, pytester: Pytester, tbstyle: str
+    ) -> None:
+        p = pytester.makepyfile(
+            """
+            def test_interrupt_me():
+                raise KeyboardInterrupt
+            """
+        )
+
+        result = pytester.runpytest(f"--tb={tbstyle}", no_reraise_ctrlc=True)
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                f"*{p.name}:2: KeyboardInterrupt",
+                "(to show a full traceback on KeyboardInterrupt use --full-trace)",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*in test_interrupt_me*")
+        result.stdout.no_fnmatch_line("*raise KeyboardInterrupt*")
+        _assert_no_internal_keyboard_interrupt_frames(result)
+
+    def test_keyboard_interrupt_hook_wrapper(self, pytester: Pytester) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.hookimpl(wrapper=True)
+            def pytest_runtest_call(item):
+                return (yield)
+        """
+        )
+        p = pytester.makepyfile(
+            """
+            def test_interrupt_me():
+                raise KeyboardInterrupt
+            """
+        )
+
+        result = pytester.runpytest(no_reraise_ctrlc=True)
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                f"{p.name}:2: in test_interrupt_me",
+                "    raise KeyboardInterrupt",
+                "E   KeyboardInterrupt",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*in pytest_runtest_call*")
+        _assert_no_internal_keyboard_interrupt_frames(result)
+
+    def test_keyboard_interrupt_old_style_hook_wrapper(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.hookimpl(hookwrapper=True)
+            def pytest_runtest_call(item):
+                outcome = yield
+                outcome.get_result()
+        """
+        )
+        p = pytester.makepyfile(
+            """
+            def test_interrupt_me():
+                raise KeyboardInterrupt
+            """
+        )
+
+        result = pytester.runpytest(
+            "-W",
+            "ignore::pluggy.PluggyTeardownRaisedWarning",
+            no_reraise_ctrlc=True,
+        )
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                f"{p.name}:2: in test_interrupt_me",
+                "    raise KeyboardInterrupt",
+                "E   KeyboardInterrupt",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*in pytest_runtest_call*")
+        _assert_no_internal_keyboard_interrupt_frames(result)
+
+    def test_keyboard_interrupt_old_style_hook_wrapper_fixture(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.hookimpl(hookwrapper=True)
+            def pytest_runtest_setup(item):
+                outcome = yield
+                outcome.get_result()
+        """
+        )
+        p = pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture
+            def fix():
+                raise KeyboardInterrupt
+
+            def test_foobar(fix):
+                pass
+        """
+        )
+
+        result = pytester.runpytest(
+            "-W",
+            "ignore::pluggy.PluggyTeardownRaisedWarning",
+            no_reraise_ctrlc=True,
+        )
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                f"{p.name}:5: in fix",
+                "    raise KeyboardInterrupt",
+                "E   KeyboardInterrupt",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*in pytest_runtest_setup*")
+        _assert_no_internal_keyboard_interrupt_frames(result)
+
+    def test_keyboard_interrupt_hook_wrapper_helper(self, pytester: Pytester) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            def helper():
+                raise KeyboardInterrupt
+
+            @pytest.hookimpl(wrapper=True)
+            def pytest_runtest_call(item):
+                helper()
+                return (yield)
+        """
+        )
+        pytester.makepyfile("def test_foobar(): pass")
+
+        result = pytester.runpytest(no_reraise_ctrlc=True)
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                "*conftest.py:8: in pytest_runtest_call",
+                "    helper()",
+                "*conftest.py:4: in helper",
+                "    raise KeyboardInterrupt",
+                "E   KeyboardInterrupt",
+            ]
+        )
+        _assert_no_internal_keyboard_interrupt_frames(result)
+
+    def test_keyboard_interrupt_old_style_hook_wrapper_teardown(
+        self, pytester: Pytester
+    ) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            def helper():
+                raise KeyboardInterrupt
+
+            @pytest.hookimpl(hookwrapper=True)
+            def pytest_runtest_call(item):
+                yield
+                helper()
+        """
+        )
+        pytester.makepyfile("def test_foobar(): pass")
+
+        result = pytester.runpytest(
+            "-W",
+            "ignore::pluggy.PluggyTeardownRaisedWarning",
+            no_reraise_ctrlc=True,
+        )
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                "*conftest.py:*: in pytest_runtest_call",
+                "    helper()",
+                "*conftest.py:*: in helper",
+                "    raise KeyboardInterrupt",
+                "E   KeyboardInterrupt",
+            ]
+        )
+        _assert_no_internal_keyboard_interrupt_frames(result)
+
+    @pytest.mark.parametrize(
+        ("impl", "tail"),
+        [
+            pytest.param("wrapper=True", "return (yield)", id="wrapper"),
+            pytest.param("hookwrapper=True", "yield", id="hookwrapper"),
+        ],
+    )
+    def test_keyboard_interrupt_hook_wrapper_calls_hook(
+        self, pytester: Pytester, impl: str, tail: str
+    ) -> None:
+        pytester.makeconftest(
+            f"""
+            import pluggy
+            import pytest
+
+            hookspec = pluggy.HookspecMarker("app")
+            hookimpl = pluggy.HookimplMarker("app")
+
+            class Hooks:
+                @hookspec
+                def do_work(self):
+                    pass
+
+            class Plugin:
+                @hookimpl
+                def do_work(self):
+                    raise KeyboardInterrupt
+
+            pm = pluggy.PluginManager("app")
+            pm.add_hookspecs(Hooks)
+            pm.register(Plugin())
+
+            @pytest.hookimpl({impl})
+            def pytest_runtest_call(item):
+                pm.hook.do_work()
+                {tail}
+        """
+        )
+        pytester.makepyfile("def test_foobar(): pass")
+
+        result = pytester.runpytest(no_reraise_ctrlc=True)
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                "*conftest.py:*: in pytest_runtest_call",
+                "    pm.hook.do_work()",
+                "*conftest.py:*: in do_work",
+                "    raise KeyboardInterrupt",
+                "E   KeyboardInterrupt",
+            ]
+        )
+        _assert_no_internal_keyboard_interrupt_frames(result)
+
+    def test_keyboard_interrupt_hook_wrapper_origin(self, pytester: Pytester) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.hookimpl(wrapper=True)
+            def pytest_runtest_call(item):
+                raise KeyboardInterrupt
+                yield
+            """
+        )
+        pytester.makepyfile("def test_foobar(): pass")
+
+        result = pytester.runpytest(no_reraise_ctrlc=True)
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                "*conftest.py:5: in pytest_runtest_call",
+                "    raise KeyboardInterrupt",
+                "E   KeyboardInterrupt",
+            ]
+        )
+        _assert_no_internal_keyboard_interrupt_frames(result)
+
+    def test_keyboard_interrupt_isolated_asyncio(self, pytester: Pytester) -> None:
+        p = pytester.makepyfile(
+            """
+            import unittest
+
+            class TestFoo(unittest.IsolatedAsyncioTestCase):
+                async def test_interrupt(self):
+                    raise KeyboardInterrupt
+            """
+        )
+
+        result = pytester.runpytest_subprocess()
+
+        result.stdout.fnmatch_lines(
+            [f"{p.name}:5: in test_interrupt", "E   KeyboardInterrupt"]
+        )
+        result.stdout.no_fnmatch_line("*base_events.py:*")
+        result.stdout.no_fnmatch_line("*async_case.py:*")
+
+    def test_keyboard_interrupt_delegating_wrapper(self, pytester: Pytester) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            def delegate():
+                return (yield)
+
+            @pytest.hookimpl(wrapper=True)
+            def pytest_runtest_call(item):
+                return (yield from delegate())
+            """
+        )
+        p = pytester.makepyfile(
+            """
+            def test_interrupt_me():
+                raise KeyboardInterrupt
+            """
+        )
+
+        result = pytester.runpytest(no_reraise_ctrlc=True)
+
+        result.stdout.fnmatch_lines(
+            [f"{p.name}:2: in test_interrupt_me", "E   KeyboardInterrupt"]
+        )
+        result.stdout.no_fnmatch_line("*conftest.py:*")
+
+    def test_keyboard_interrupt_runtestloop_wrapper(self, pytester: Pytester) -> None:
+        pytester.makeconftest(
+            """
+            import pytest
+
+            @pytest.hookimpl(wrapper=True)
+            def pytest_runtestloop(session):
+                return (yield)
+
+            @pytest.hookimpl(tryfirst=True)
+            def pytest_runtest_call(item):
+                __tracebackhide__ = True
+                raise KeyboardInterrupt
+        """
+        )
+        pytester.makepyfile("def test_foobar(): pass")
+
+        result = pytester.runpytest(no_reraise_ctrlc=True)
+        assert result.ret == 2
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                "(to show a full traceback on KeyboardInterrupt use --full-trace)",
+            ]
+        )
+        result.stdout.no_fnmatch_line("*in pytest_runtestloop*")
+        result.stdout.no_fnmatch_line("*in pytest_runtest_call*")
+
+    def test_keyboard_interrupt_tracebackhide_callable(
+        self, pytester: Pytester
+    ) -> None:
+        p = pytester.makepyfile(
+            """
+            def hide(excinfo):
+                return excinfo.type is not KeyboardInterrupt
+
+            def test_interrupt_me():
+                __tracebackhide__ = hide
+                raise KeyboardInterrupt
+            """
+        )
+
+        result = pytester.runpytest(no_reraise_ctrlc=True)
+        result.stdout.fnmatch_lines(
+            [
+                "*! KeyboardInterrupt !*",
+                f"{p.name}:6: in test_interrupt_me",
+                "    raise KeyboardInterrupt",
+                "E   KeyboardInterrupt",
+            ]
+        )
+        _assert_no_internal_keyboard_interrupt_frames(result)
 
     def test_keyboard_in_sessionstart(self, pytester: Pytester) -> None:
         pytester.makeconftest(
@@ -475,6 +1088,7 @@ class TestTerminal:
         result = pytester.runpytest(no_reraise_ctrlc=True)
         assert result.ret == 2
         result.stdout.fnmatch_lines(["*KeyboardInterrupt*"])
+        _assert_no_internal_keyboard_interrupt_frames(result)
 
     def test_collect_single_item(self, pytester: Pytester) -> None:
         """Use singular 'item' when reporting a single test item"""
