@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import locale
 import os
 from pathlib import Path
 import shlex
@@ -341,26 +340,35 @@ class TestParser:
         assert "--preferences=value1 value2 value3" in help
 
 
-def test_argcomplete(pytester: Pytester, monkeypatch: MonkeyPatch) -> None:
-    if sys.version_info >= (3, 11):
-        # New in Python 3.11, ignores utf-8 mode
-        encoding = locale.getencoding()
-    else:
-        encoding = locale.getpreferredencoding(False)
+def _require_gnu_bash(version_cmd: list[str]) -> None:
     try:
         bash_version = subprocess.run(
-            ["bash", "--version"],
+            version_cmd,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             check=True,
-            text=True,
-            encoding=encoding,
         ).stdout
     except (OSError, subprocess.CalledProcessError):
         pytest.skip("bash is not available")
-    if "GNU bash" not in bash_version:
+    if b"GNU bash" not in bash_version:
         # See #7518.
         pytest.skip("not a real bash")
+
+
+@pytest.mark.parametrize(
+    ("returncode", "reason"),
+    [(1, "bash is not available"), (0, "not a real bash")],
+)
+def test_argcomplete_skips_non_bash_output(returncode: int, reason: str) -> None:
+    # The Windows WSL launcher can print a UTF-16LE diagnostic (#15844).
+    output = "适用于 Linux 的 Windows 子系统".encode("utf-16-le")
+    script = f"import sys; sys.stdout.buffer.write({output!r}); sys.exit({returncode})"
+    with pytest.raises(pytest.skip.Exception, match=reason):
+        _require_gnu_bash([sys.executable, "-c", script])
+
+
+def test_argcomplete(pytester: Pytester, monkeypatch: MonkeyPatch) -> None:
+    _require_gnu_bash(["bash", "--version"])
 
     script = str(pytester.path.joinpath("test_argcomplete"))
 
