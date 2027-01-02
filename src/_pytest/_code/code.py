@@ -900,12 +900,16 @@ TracebackFilter: TypeAlias = bool | Callable[[ExceptionInfo[BaseException]], Tra
 def _iter_multiline_literals(
     node: ast.AST,
 ) -> Iterator[ast.List | ast.Tuple | ast.Set | ast.Dict]:
-    if isinstance(node, (ast.List, ast.Tuple, ast.Set, ast.Dict)):
-        if node.lineno != node.end_lineno:
+    todo = [node]
+    while todo:
+        node = todo.pop()
+        if (
+            isinstance(node, (ast.List, ast.Tuple, ast.Set, ast.Dict))
+            and node.lineno != node.end_lineno
+        ):
             yield node
-            return
-    for child in ast.iter_child_nodes(node):
-        yield from _iter_multiline_literals(child)
+        else:
+            todo.extend(ast.iter_child_nodes(node))
 
 
 def _find_decorated_function(
@@ -913,27 +917,27 @@ def _find_decorated_function(
 ) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
     """Find the function whose first decorator is on the 1-based ``lineno``.
 
-    Only descends into nodes whose lines cover ``lineno``, so the cost does not
-    grow with the size of the module.
+    Only descends into nodes whose lines cover ``lineno``, so the bodies of
+    other functions and classes are not visited.
     """
-    for child in ast.iter_child_nodes(node):
-        if isinstance(child, ast.expr):
-            continue
-        end = getattr(child, "end_lineno", None)
-        if end is not None:
-            decorators = getattr(child, "decorator_list", None)
-            start = decorators[0].lineno if decorators else getattr(child, "lineno")
-            if not start <= lineno <= end:
+    todo = [node]
+    while todo:
+        for child in ast.iter_child_nodes(todo.pop()):
+            if isinstance(child, ast.expr):
                 continue
-            if (
-                decorators
-                and start == lineno
-                and isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
-            ):
-                return child
-        found = _find_decorated_function(child, lineno)
-        if found is not None:
-            return found
+            end = getattr(child, "end_lineno", None)
+            if end is not None:
+                decorators = getattr(child, "decorator_list", None)
+                start = decorators[0].lineno if decorators else getattr(child, "lineno")
+                if not start <= lineno <= end:
+                    continue
+                if (
+                    decorators
+                    and start == lineno
+                    and isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
+                ):
+                    return child
+            todo.append(child)
     return None
 
 

@@ -2751,6 +2751,11 @@ class TestCollapseDecoratorLiterals:
     def test_unsupported_source_is_unchanged(self, lines: list[str]) -> None:
         assert fold_decorator_literals(lines) == lines
 
+    def test_deeply_nested_expression(self) -> None:
+        chain = "x" + " + x" * 5000
+        lines = ["@d([", "    1,", "], " + chain + ")", "def f():", "    pass"]
+        assert fold_decorator_literals(lines)[0] == "@d([...], " + chain + ")"
+
     def test_non_ascii_before_literal(self) -> None:
         lines = ['@deco("é", [', "    1,", "])", "def test_it():", "    pass"]
         assert fold_decorator_literals(lines)[0] == '@deco("é", [...])'
