@@ -398,13 +398,16 @@ class TestCustomConftests:
         assert result.ret == ExitCode.NO_TESTS_COLLECTED
         result.stdout.fnmatch_lines(["*collected 0 items*"])
 
+    @pytest.mark.parametrize("is_package", [False, True])
     def test_explicit_subpath_collected_under_ignored_parent(
-        self, pytester: Pytester
+        self, pytester: Pytester, is_package: bool
     ) -> None:
         proj = pytester.mkdir("my-project")
         (proj / "test_root.py").write_text("def test_root(): pass\n", encoding="utf-8")
         sub = proj / "subproject"
         sub.mkdir()
+        if is_package:
+            (sub / "__init__.py").write_text("", encoding="utf-8")
         (sub / "test_sub.py").write_text("def test_sub(): pass\n", encoding="utf-8")
         ignored_child = sub / "2501"
         ignored_child.mkdir()
