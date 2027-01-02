@@ -24,6 +24,7 @@ from _pytest._io import TerminalWriter
 from _pytest.config import Config
 from _pytest.config import ExitCode
 from _pytest.config import hookimpl
+from _pytest.config import UsageError
 from _pytest.config.argparsing import Parser
 from _pytest.deprecated import check_ispytest
 from _pytest.fixtures import fixture
@@ -547,7 +548,7 @@ def pytest_addoption(parser: Parser) -> None:
         dest="cacheshow",
         help=(
             "Show cache contents, don't perform collection or tests. "
-            "Optional argument: glob (default: '*')."
+            "Optional argument: glob (default: '*'). Repeat to match any of several patterns."
         ),
     )
     group.addoption(
@@ -646,27 +647,38 @@ def cacheshow(config: Config, session: Session) -> int:
 
     tw = TerminalWriter()
     tw.line("cachedir: " + str(config.cache._cachedir))
+    patterns = [pattern or "*" for pattern in config.option.cacheshow]
+    for pattern in patterns:
+        if Path(pattern).anchor:
+            raise UsageError(
+                f"--cache-show requires a relative pattern, got {pattern!r}"
+            )
+        if any("**" in part and part != "**" for part in Path(pattern).parts):
+            raise UsageError("--cache-show: '**' must be an entire path component")
     if not config.cache._cachedir.is_dir():
         tw.line("cache is empty")
         return 0
 
-    glob = config.option.cacheshow[0]
-    if glob is None:
-        glob = "*"
+    label = ", ".join(map(repr, patterns))
 
     def globfiles(base: Path) -> Iterable[Path]:
         """Glob for files under `base`, discarding matches that escape it.
 
         A glob may contain `..` segments, which `rglob()` happily follows.
         """
-        for x in base.rglob(glob):
-            if x.is_file() and Path(os.path.normpath(x)).is_relative_to(base):
-                yield x
+        seen: set[Path] = set()
+        for pattern in patterns:
+            for x in base.rglob(pattern):
+                if x in seen or not x.is_file():
+                    continue
+                if Path(os.path.normpath(x)).is_relative_to(base):
+                    seen.add(x)
+                    yield x
 
     dummy = object()
     basedir = config.cache._cachedir
     vdir = basedir / Cache._CACHE_PREFIX_VALUES
-    tw.sep("-", f"cache values for {glob!r}")
+    tw.sep("-", f"cache values for {label}")
     for valpath in sorted(globfiles(vdir)):
         key = str(valpath.relative_to(vdir))
         val = config.cache.get(key, dummy)
@@ -679,7 +691,7 @@ def cacheshow(config: Config, session: Session) -> int:
 
     ddir = basedir / Cache._CACHE_PREFIX_DIRS
     if ddir.is_dir():
-        tw.sep("-", f"cache directories for {glob!r}")
+        tw.sep("-", f"cache directories for {label}")
         for p in sorted(globfiles(ddir)):
             key = str(p.relative_to(basedir))
             tw.line(f"{key} is a file of length {p.stat().st_size}")

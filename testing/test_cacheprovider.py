@@ -1628,3 +1628,28 @@ def test_make_cachedir_cleans_up_on_base_exception(
 
     # Verify the target directory was not created
     assert not target.exists()
+
+
+@pytest.mark.parametrize("pattern", ["ab**cd", "absolute"])
+def test_cache_show_invalid_pattern(pytester: Pytester, pattern: str) -> None:
+    if pattern == "absolute":
+        pattern = str(pytester.path / "*.json")
+    result = pytester.runpytest("--cache-show", pattern)
+    assert result.ret == ExitCode.USAGE_ERROR
+    assert "--cache-show" in result.stderr.str()
+
+
+def test_cache_show_multiple(pytester: Pytester) -> None:
+    pytester.makeconftest("""
+        def pytest_configure(config):
+            for key in ("alpha", "beta", "gamma"):
+                config.cache.set("sample/" + key, 1)
+    """)
+    result = pytester.runpytest(
+        "--cache-show=a*", "--cache-show=beta", "--cache-show=alpha"
+    )
+    assert result.ret == ExitCode.OK
+    output = result.stdout.str()
+    assert output.count("alpha contains:") == 1
+    assert output.count("beta contains:") == 1
+    assert "gamma contains:" not in output
