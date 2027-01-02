@@ -818,6 +818,85 @@ class TestFixtureReporting:
         )
         assert result.ret != 0
 
+    @pytest.mark.parametrize(
+        "show_capture, expected_streams",
+        [
+            ("all", ("stdout", "stderr")),
+            ("stdout", ("stdout",)),
+            ("stderr", ("stderr",)),
+            ("no", ()),
+        ],
+    )
+    def test_teardown_output_after_setup_error(
+        self, pytester: Pytester, show_capture: str, expected_streams: tuple[str, ...]
+    ) -> None:
+        pytester.makepyfile(
+            """
+            import sys
+            import pytest
+
+            @pytest.fixture
+            def resource():
+                yield
+                print("teardown stdout")
+                print("teardown stderr", file=sys.stderr)
+
+            @pytest.fixture
+            def broken(resource):
+                raise RuntimeError("setup failed")
+
+            def test_example(broken):
+                pass
+            """
+        )
+        result = pytester.runpytest(f"--show-capture={show_capture}")
+        result.assert_outcomes(errors=1)
+        expected_lines = ["*= ERRORS =*", "*_ ERROR at setup of test_example _*"]
+        for stream in ("stdout", "stderr"):
+            heading = f"*- Captured {stream} teardown -*"
+            output = f"teardown {stream}"
+            if stream in expected_streams:
+                expected_lines.extend([heading, output])
+            else:
+                result.stdout.no_fnmatch_line(heading)
+                result.stdout.no_fnmatch_line(output)
+        result.stdout.fnmatch_lines(expected_lines)
+
+    def test_setup_and_teardown_errors(self, pytester: Pytester) -> None:
+        pytester.makepyfile(
+            """
+            import pytest
+
+            @pytest.fixture
+            def resource():
+                yield
+                print("resource teardown output")
+                raise RuntimeError("teardown failed")
+
+            @pytest.fixture
+            def broken(resource):
+                raise RuntimeError("setup failed")
+
+            def test_example(broken):
+                pass
+            """
+        )
+        result = pytester.runpytest()
+        result.assert_outcomes(errors=2)
+        result.stdout.fnmatch_lines(
+            [
+                "*= ERRORS =*",
+                "*_ ERROR at setup of test_example _*",
+                "*RuntimeError: setup failed",
+                "*_ ERROR at teardown of test_example _*",
+                "*RuntimeError: teardown failed",
+                "*- Captured stdout teardown -*",
+                "resource teardown output",
+            ]
+        )
+        assert result.stdout.str().count("Captured stdout teardown") == 1
+        assert result.stdout.lines.count("resource teardown output") == 1
+
     def test_teardown_fixture_error(self, pytester: Pytester) -> None:
         pytester.makepyfile(
             """
