@@ -1,0 +1,1 @@
+Added the official Allure plugins, :pypi:`allure-pytest` and :pypi:`allure-pytest-bdd`, to the :ref:`plugin list <plugin-list>`.

@@ -2,9 +2,13 @@
 from __future__ import annotations
 
 import abc
+import ast
 from collections import defaultdict
 from collections import deque
 from collections import OrderedDict
+from collections.abc import AsyncGenerator
+from collections.abc import AsyncIterable
+from collections.abc import AsyncIterator
 from collections.abc import Callable
 from collections.abc import Generator
 from collections.abc import Iterable
@@ -16,6 +20,7 @@ from collections.abc import Set as AbstractSet
 import dataclasses
 import functools
 import inspect
+import itertools
 import math
 import os
 from pathlib import Path
@@ -26,6 +31,8 @@ from typing import cast
 from typing import Final
 from typing import final
 from typing import Generic
+from typing import get_args
+from typing import get_origin
 from typing import Literal
 from typing import NoReturn
 from typing import overload
@@ -64,6 +71,7 @@ from _pytest.deprecated import FIXTURE_NODEID_DEPRECATED
 from _pytest.deprecated import FIXTUREDEF_HAS_LOCATION_DEPRECATED
 from _pytest.deprecated import PARSEFACTORIES_NODEID_DEPRECATED
 from _pytest.deprecated import YIELD_FIXTURE
+from _pytest.main import _raise_on_collection_errors
 from _pytest.main import Session
 from _pytest.mark import Mark
 from _pytest.mark import ParameterSet
@@ -1754,11 +1762,9 @@ def pytest_addoption(parser: Parser) -> None:
 
 def pytest_cmdline_main(config: Config) -> int | ExitCode | None:
     if config.option.showfixtures:
-        showfixtures(config)
-        return 0
+        return showfixtures(config)
     if config.option.show_fixtures_per_test:
-        show_fixtures_per_test(config)
-        return 0
+        return show_fixtures_per_test(config)
     return None
 
 
@@ -1829,6 +1835,11 @@ def deduplicate_names(*seqs: Iterable[str]) -> tuple[str, ...]:
     """De-duplicate the sequence of names while keeping the original order."""
     # Ideally we would use a set, but it does not preserve insertion order.
     return tuple(dict.fromkeys(name for seq in seqs for name in seq))
+
+
+# Upper bound for following ``__wrapped__`` chains when looking for fixtures
+# hidden behind decorators; real decorator stacks are far shallower.
+_MAX_UNWRAP_DEPTH: Final = 100
 
 
 class FixtureManager:
@@ -2273,14 +2284,12 @@ class FixtureManager:
         not continue past :class:`FixtureFunctionDefinition` (which itself sets
         ``__wrapped__`` via :func:`functools.update_wrapper`).
 
-        Returns the definition if found, else ``None``. Loops, excessive depth,
-        and objects that raise on attribute access are treated as not found.
+        Returns the definition if found, else ``None``. Loops, chains longer
+        than ``_MAX_UNWRAP_DEPTH`` (such as ``unittest.mock.call``'s endless
+        one), and objects that raise on attribute access are treated as not
+        found.
         """
-        # Skip mock objects to avoid false positives when traversing
-        # their wrapper chains (they have a _mock_name attribute).
-        if safe_getattr(obj, "_mock_name", None) is not None:
-            return None
-
+        steps = itertools.count()
         try:
             # unwrap is typed for callables, but we also pass descriptors
             # (classmethod/staticmethod) that expose __wrapped__/__func__.
@@ -2288,7 +2297,13 @@ class FixtureManager:
             # isinstance via a broken __class__ (see pytest#4266).
             unwrapped = inspect.unwrap(
                 cast(Callable[..., Any], obj),
-                stop=lambda o: type(o) is FixtureFunctionDefinition,
+                # Cap the walk: objects such as unittest.mock.call return a
+                # fresh __wrapped__ on every access, and inspect.unwrap would
+                # otherwise follow them up to sys.getrecursionlimit() (#15281).
+                stop=lambda o: (
+                    type(o) is FixtureFunctionDefinition
+                    or next(steps) >= _MAX_UNWRAP_DEPTH
+                ),
             )
         except Exception:
             # ValueError for wrapper loops / depth; also "evil objects"
@@ -2568,7 +2583,7 @@ def _get_fixtures_per_test(test: nodes.Item) -> Iterator[FixtureDef[object]]:
         yield fixturedef
 
 
-def _show_fixtures_per_test(config: Config, session: Session) -> None:
+def _show_fixtures_per_test(config: Config, session: Session) -> int | ExitCode:
     import _pytest.config
 
     session.perform_collect()
@@ -2586,10 +2601,15 @@ def _show_fixtures_per_test(config: Config, session: Session) -> None:
             return
         prettypath = _pretty_fixture_path(invocation_dir, fixture_def.func)
         tw.write(f"{argname}", green=True)
+        return_annotation = _format_return_annotation(fixture_def.func)
+        if return_annotation:
+            tw.write(f" -> {return_annotation}", cyan=True)
         if fixture_def._autouse:
             tw.write(" [autouse]", cyan=True)
         tw.write(f" -- {prettypath}", yellow=True)
         tw.write("\n")
+        if return_annotation is None:
+            _write_unshowable_return_annotation(tw, prettypath)
         fixture_doc = inspect.getdoc(fixture_def.func)
         if fixture_doc:
             write_docstring(
@@ -2618,6 +2638,9 @@ def _show_fixtures_per_test(config: Config, session: Session) -> None:
     for session_item in session.items:
         write_item(session_item)
 
+    _raise_on_collection_errors(session)
+    return ExitCode.TESTS_FAILED if session.testsfailed else ExitCode.OK
+
 
 def showfixtures(config: Config) -> int | ExitCode:
     from _pytest.main import wrap_session
@@ -2625,7 +2648,7 @@ def showfixtures(config: Config) -> int | ExitCode:
     return wrap_session(config, _showfixtures_main)
 
 
-def _showfixtures_main(config: Config, session: Session) -> None:
+def _showfixtures_main(config: Config, session: Session) -> int | ExitCode:
     import _pytest.config
 
     session.perform_collect()
@@ -2666,10 +2689,15 @@ def _showfixtures_main(config: Config, session: Session) -> None:
         if verbose <= 0 and argname.startswith("_"):
             continue
         tw.write(f"{argname}", green=True)
+        return_annotation = _format_return_annotation(fixturedef.func)
+        if return_annotation:
+            tw.write(f" -> {return_annotation}", cyan=True)
         if fixturedef.scope != "function":
             tw.write(f" [{fixturedef.scope} scope]", cyan=True)
         tw.write(f" -- {prettypath}", yellow=True)
         tw.write("\n")
+        if return_annotation is None:
+            _write_unshowable_return_annotation(tw, prettypath)
         doc = inspect.getdoc(fixturedef.func)
         if doc:
             write_docstring(
@@ -2678,6 +2706,86 @@ def _showfixtures_main(config: Config, session: Session) -> None:
         else:
             tw.line("    no docstring available", red=True)
         tw.line()
+
+    _raise_on_collection_errors(session)
+    return ExitCode.TESTS_FAILED if session.testsfailed else ExitCode.OK
+
+
+# What a yield fixture's annotation wraps around the value it yields.
+_YIELD_WRAPPERS: Final = (
+    Generator,
+    Iterator,
+    Iterable,
+    AsyncGenerator,
+    AsyncIterator,
+    AsyncIterable,
+)
+
+
+def _format_return_annotation(func: Callable[..., object]) -> str | None:
+    """Return the return annotation of a fixture function as text, ``""`` if
+    it has none, or ``None`` if it can't be read or formatted.
+
+    For a yield fixture this is the type it yields: ``Path`` rather than
+    ``Generator[Path]``."""
+    try:
+        if sys.version_info >= (3, 14):
+            import annotationlib
+
+            # Read the annotation as written instead of evaluating it, so names
+            # the fixture's module cannot resolve at runtime, such as imports
+            # made only under TYPE_CHECKING, are shown rather than raising.
+            annotations = annotationlib.get_annotations(
+                func, format=annotationlib.Format.STRING
+            )
+        else:
+            annotations = inspect.get_annotations(func)
+        if "return" not in annotations:
+            return ""
+        annotation = annotations["return"]
+        if inspect.isgeneratorfunction(func) or inspect.isasyncgenfunction(func):
+            annotation = _yielded_annotation(annotation)
+        if isinstance(annotation, str):
+            # Already as written: always on 3.14+, and before that with
+            # ``from __future__ import annotations``.
+            return annotation
+        return inspect.formatannotation(annotation, base_module=func.__module__)
+    except Exception:
+        return None
+
+
+def _yielded_annotation(annotation: object) -> object:
+    """Unwrap a yield fixture's ``Generator[T, ...]``, ``Iterator[T]`` or
+    ``Iterable[T]`` annotation (or an async one) to ``T``; anything else is
+    returned unchanged."""
+    if isinstance(annotation, str):
+        try:
+            node = ast.parse(annotation, mode="eval").body
+        except SyntaxError:
+            return annotation
+        if not isinstance(node, ast.Subscript):
+            return annotation
+        wrapper = node.value
+        name = (
+            wrapper.attr
+            if isinstance(wrapper, ast.Attribute)
+            else getattr(wrapper, "id", None)
+        )
+        if name not in {cls.__name__ for cls in _YIELD_WRAPPERS}:
+            return annotation
+        index = node.slice
+        return ast.unparse(index.elts[0] if isinstance(index, ast.Tuple) else index)
+    args = get_args(annotation)
+    if get_origin(annotation) in _YIELD_WRAPPERS and args:
+        return args[0]
+    return annotation
+
+
+def _write_unshowable_return_annotation(tw: TerminalWriter, location: str) -> None:
+    tw.line(
+        f"    the return type of the fixture defined at {location} can't be shown",
+        red=True,
+    )
 
 
 def write_docstring(tw: TerminalWriter, doc: str, indent: str = "    ") -> None:

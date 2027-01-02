@@ -15,6 +15,7 @@ from typing import Generic
 from typing import Literal
 from typing import TYPE_CHECKING
 from typing import TypeVar
+import warnings
 
 from .config import Config
 from .reports import BaseReport
@@ -27,6 +28,7 @@ from _pytest._code.code import ExceptionInfo
 from _pytest._code.code import TerminalRepr
 from _pytest.config.argparsing import Parser
 from _pytest.deprecated import check_ispytest
+from _pytest.deprecated import SKIP_DURING_TEARDOWN
 from _pytest.nodes import Collector
 from _pytest.nodes import Directory
 from _pytest.nodes import Item
@@ -35,6 +37,7 @@ from _pytest.outcomes import Exit
 from _pytest.outcomes import OutcomeException
 from _pytest.outcomes import Skipped
 from _pytest.outcomes import TEST_OUTCOME
+from _pytest.warning_types import PytestRemovedIn11Warning
 
 
 if sys.version_info < (3, 11):
@@ -271,26 +274,53 @@ def pytest_runtest_call(item: Item) -> None:
 def pytest_runtest_teardown(item: Item, nextitem: Item | None) -> None:
     _update_current_test_var(item, "teardown")
     try:
-        try:
-            item.session._setupstate.teardown_exact(nextitem)
-        except Exit:
-            raise
-        except TEST_OUTCOME as teardown_error:
+        _teardown_and_finalize_parametrized(item, nextitem)
+    except (Skipped, BaseExceptionGroup) as e:
+        if isinstance(e, Skipped) or e.split(Skipped)[1] is None:
             try:
-                item.session._fixturemanager._finalize_parametrized_fixtures(
-                    item, nextitem
-                )
-            except Exit:
-                raise
-            except TEST_OUTCOME as finalizer_error:
-                raise BaseExceptionGroup(
-                    "errors during test teardown",
-                    [teardown_error, finalizer_error],
-                ) from None
-            raise
-        item.session._fixturemanager._finalize_parametrized_fixtures(item, nextitem)
+                _warn_skip_during_teardown(e)
+            except PytestRemovedIn11Warning as w:
+                # The warning was turned into an error by a warnings filter:
+                # report it where the skip was raised, instead of the skip.
+                raise w.with_traceback(e.__traceback__) from None
+        raise
     finally:
         _update_current_test_var(item, None)
+
+
+def _teardown_and_finalize_parametrized(item: Item, nextitem: Item | None) -> None:
+    try:
+        item.session._setupstate.teardown_exact(nextitem)
+    except Exit:
+        raise
+    except TEST_OUTCOME as teardown_error:
+        try:
+            item.session._fixturemanager._finalize_parametrized_fixtures(item, nextitem)
+        except Exit:
+            raise
+        except TEST_OUTCOME as finalizer_error:
+            raise BaseExceptionGroup(
+                "errors during test teardown",
+                [teardown_error, finalizer_error],
+            ) from None
+        raise
+    item.session._fixturemanager._finalize_parametrized_fixtures(item, nextitem)
+
+
+def _warn_skip_during_teardown(exc: BaseException) -> None:
+    """Warn about a skip raised during teardown, pointing at the skip call."""
+    while isinstance(exc, BaseExceptionGroup):
+        exc = exc.exceptions[0]
+    warning = SKIP_DURING_TEARDOWN.format()
+    crash = ExceptionInfo.from_exception(exc)._getreprcrash()
+    # The traceback starts at pytest_runtest_teardown, which is never hidden.
+    assert crash is not None, "A skip raised during teardown always has a location."
+    warnings.warn_explicit(
+        warning,
+        category=type(warning),
+        filename=crash.path,
+        lineno=crash.lineno,
+    )
 
 
 def _update_current_test_var(
@@ -671,6 +701,7 @@ class SetupState:
         """
         needed_collectors = (nextitem and nextitem.listchain()) or []
         exceptions: list[BaseException] = []
+        exit_exc: Exit | None = None
         while self.stack:
             if list(self.stack.keys()) == needed_collectors[: len(self.stack)]:
                 break
@@ -682,6 +713,10 @@ class SetupState:
                     fin()
                 except TEST_OUTCOME as e:
                     these_exceptions.append(e)
+                except Exit as e:
+                    # Not collected with the others, because wrapped in an
+                    # exception group it would no longer stop the session.
+                    exit_exc = e
 
             if len(these_exceptions) == 1:
                 exceptions.extend(these_exceptions)
@@ -689,6 +724,8 @@ class SetupState:
                 msg = f"errors while tearing down {node!r}"
                 exceptions.append(BaseExceptionGroup(msg, these_exceptions[::-1]))
 
+        if exit_exc is not None:
+            raise exit_exc
         if len(exceptions) == 1:
             raise exceptions[0]
         elif exceptions:

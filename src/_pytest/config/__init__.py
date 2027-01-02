@@ -72,6 +72,7 @@ from _pytest.config.argparsing import Parser
 import _pytest.deprecated
 import _pytest.hookspec
 from _pytest.nodeid import NodeId
+from _pytest.outcomes import Exit
 from _pytest.outcomes import fail
 from _pytest.outcomes import Skipped
 from _pytest.pathlib import absolutepath
@@ -239,12 +240,11 @@ def _main(
 ) -> int | ExitCode:
     # Handle a single `--version`/`-V` argument early to avoid starting up the entire pytest infrastructure.
     new_args = sys.argv[1:] if args is None else args
-    if (
-        isinstance(new_args, Sequence)
-        and (new_args.count("--version") + new_args.count("-V")) == 1
-    ):
-        sys.stdout.write(f"pytest {__version__}\n")
-        return ExitCode.OK
+    if isinstance(new_args, Sequence):
+        option_args = new_args[: new_args.index("--")] if "--" in new_args else new_args
+        if option_args.count("--version") + option_args.count("-V") == 1:
+            sys.stdout.write(f"pytest {__version__}\n")
+            return ExitCode.OK
 
     old_pytest_version = os.environ.get("PYTEST_VERSION")
     try:
@@ -269,6 +269,10 @@ def _main(
     except UsageError as e:
         print_usage_error(e, file=sys.stderr)
         return ExitCode.USAGE_ERROR
+    except Exit as e:
+        # pytest.exit() before the session started, e.g. in an initial conftest.
+        sys.stderr.write(f"{type(e).__name__}: {e.msg}\n")
+        return ExitCode.INTERRUPTED if e.returncode is None else e.returncode
     finally:
         if old_pytest_version is None:
             os.environ.pop("PYTEST_VERSION", None)

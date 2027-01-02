@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from _pytest.config import ExitCode
 from _pytest.pytester import Pytester
 
 
@@ -7,6 +8,38 @@ def test_should_show_no_output_when_zero_items(pytester: Pytester) -> None:
     result = pytester.runpytest("--fixtures-per-test")
     result.stdout.no_fnmatch_line("*fixtures used by*")
     assert result.ret == 0
+
+
+def test_fixtures_per_test_collection_error(pytester: Pytester) -> None:
+    pytester.makepyfile(
+        """
+        def test_broken(:
+            pass
+        """
+    )
+
+    result = pytester.runpytest("--fixtures-per-test")
+
+    assert result.ret == ExitCode.INTERRUPTED
+    result.stdout.fnmatch_lines(["*Interrupted: 1 error during collection*"])
+
+
+def test_fixtures_per_test_continue_on_collection_errors(
+    pytester: Pytester,
+) -> None:
+    pytester.makepyfile(
+        """
+        def test_broken(:
+            pass
+        """
+    )
+
+    result = pytester.runpytest(
+        "--fixtures-per-test", "--continue-on-collection-errors"
+    )
+
+    assert result.ret == ExitCode.TESTS_FAILED
+    result.stdout.no_fnmatch_line("*Interrupted:*")
 
 
 def test_fixtures_in_module(pytester: Pytester) -> None:
@@ -36,6 +69,59 @@ def test_fixtures_in_module(pytester: Pytester) -> None:
         ]
     )
     result.stdout.no_fnmatch_line("*_arg0*")
+
+
+def test_fixtures_return_annotation(pytester: Pytester) -> None:
+    p = pytester.makepyfile(
+        '''
+        import pytest
+        @pytest.fixture
+        def arg1() -> int:
+            """arg1 docstring"""
+        @pytest.fixture
+        def arg2():
+            """arg2 docstring"""
+        def test_args(arg1, arg2):
+            pass
+    '''
+    )
+
+    result = pytester.runpytest("--fixtures-per-test", p)
+    assert result.ret == 0
+
+    result.stdout.fnmatch_lines(
+        [
+            "*fixtures used by test_args*",
+            "arg1 -> int -- test_fixtures_return_annotation.py:2",
+            "    arg1 docstring",
+            "arg2 -- test_fixtures_return_annotation.py:5",
+            "    arg2 docstring",
+        ]
+    )
+
+
+def test_fixtures_return_annotation_autouse(pytester: Pytester) -> None:
+    p = pytester.makepyfile(
+        '''
+        import pytest
+        @pytest.fixture(autouse=True)
+        def auto() -> int:
+            """auto docstring"""
+        def test_one():
+            pass
+    '''
+    )
+
+    result = pytester.runpytest("--fixtures-per-test", p)
+    assert result.ret == 0
+
+    result.stdout.fnmatch_lines(
+        [
+            "*fixtures used by test_one*",
+            "auto -> int [[]autouse[]] -- test_fixtures_return_annotation_autouse.py:2",
+            "    auto docstring",
+        ]
+    )
 
 
 def test_fixtures_in_conftest(pytester: Pytester) -> None:
