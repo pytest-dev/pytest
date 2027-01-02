@@ -985,7 +985,7 @@ class Pytester:
         :rtype: pathlib.Path
         """
         example_dir_ = self._request.config.getini("pytester_example_dir")
-        if example_dir_ is None:
+        if not example_dir_:
             raise ValueError("pytester_example_dir is unset, can't copy examples")
         example_dir: Path = self._request.config.rootpath / example_dir_
 

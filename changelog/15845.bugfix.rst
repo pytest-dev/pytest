@@ -1,0 +1,2 @@
+:meth:`Pytester.copy_example() <pytest.Pytester.copy_example>` now reports that ``pytester_example_dir`` is unset, instead of copying from the rootdir and reporting a missing example file.
+An unset string ini option reads back as ``""`` rather than ``None``, so the existing check never matched and ``rootpath / ""`` resolved to the rootdir itself.
