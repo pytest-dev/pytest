@@ -1,0 +1,1 @@
+Fixed :option:`--stepwise-skip` stopping again at the test it should ignore when that test reported more than one failure, for example in both call and teardown, or in subtests.

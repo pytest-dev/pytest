@@ -105,6 +105,8 @@ class StepwisePlugin:
         assert config.cache is not None
         self.cache: Cache = config.cache
         self.skip: bool = config.getoption("stepwise_skip")
+        # The failing test ignored because of --stepwise-skip, if any.
+        self.skipped_test: NodeId | None = None
         self.reset: bool = config.getoption("stepwise_reset")
         self.cached_info = self._load_cached_info()
 
@@ -175,13 +177,13 @@ class StepwisePlugin:
 
     def pytest_runtest_logreport(self, report: TestReport) -> None:
         if report.failed:
-            if self.skip:
-                # Remove test from the failed ones (if it exists) and unset the skip option
-                # to make sure the following tests will not be skipped.
+            if self.skip and self.skipped_test in (None, report.id):
+                # Ignore all failures of the first failing test, as a single test might
+                # report more than one (for example in call and teardown, or in subtests).
+                self.skipped_test = report.id
+                # Remove test from the failed ones (if it exists).
                 if report.id == self.cached_info.last_failed:
                     self.cached_info.last_failed = None
-
-                self.skip = False
             else:
                 # Mark test as the last failing and interrupt the test session.
                 self.cached_info.last_failed = report.id
