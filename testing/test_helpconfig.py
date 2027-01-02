@@ -25,6 +25,14 @@ def test_version_less_verbose(pytester: Pytester, flag: str) -> None:
     assert result.stdout.str().strip() == f"pytest {pytest.__version__}"
 
 
+@pytest.mark.parametrize("flag", ["--version", "-V"])
+def test_version_flag_after_end_of_options(pytester: Pytester, flag: str) -> None:
+    pytester.makepyfile(**{f"{flag}/test_example.py": "def test_example():\n    pass"})
+    result = pytester.runpytest_subprocess("-q", "--", flag)
+    assert result.ret == ExitCode.OK
+    result.assert_outcomes(passed=1)
+
+
 def test_versions() -> None:
     """Regression check for the public version attributes in pytest."""
     assert isinstance(pytest.__version__, str)
@@ -37,7 +45,8 @@ def test_help(pytester: Pytester) -> None:
     result.stdout.fnmatch_lines(
         """
           -m MARKEXPR           Only run tests matching given mark expression. For
-                                example: -m 'mark1 and not mark2'.
+                                example: -m 'mark1 and not mark2'. If given more than
+                                once, only the last expression is used.
         Reporting:
           --durations=N *
           -V, --version         Display pytest version and information about plugins.

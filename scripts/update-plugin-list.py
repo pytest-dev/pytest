@@ -65,13 +65,17 @@ ADDITIONAL_PROJECTS = {  # set of additional projects to consider as plugins
     "agentest-ai",
     "agentprobe-toolkit",
     "agentverify",
+    "allure-pytest",
+    "allure-pytest-bdd",
     "logassert",
     "logot",
+    "llmtap-proxy",
     "nuts",
     "flask_fixture",
     "databricks-labs-pytester",
     "tursu",
     "syrupy",
+    "httpx2-respx",
 }
 
 
