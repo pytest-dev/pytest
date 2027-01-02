@@ -112,11 +112,20 @@ class TestTerminalWriter:
         assert len(lines) == 1
         assert lines[0] == "-" * (60 - win32) + "\n"
 
-    def test_sep_with_title(self, tw) -> None:
-        tw.sep("-", "hello", fullwidth=60)
-        lines = tw.getlines()
-        assert len(lines) == 1
-        assert lines[0] == "-" * 26 + " hello " + "-" * (27 - win32) + "\n"
+    @pytest.mark.parametrize("text", ["hello", "你好!", "cafe\u0301!"])
+    @pytest.mark.parametrize("hasmarkup", [False, True])
+    def test_sep_with_title(self, tw, text: str, hasmarkup: bool) -> None:
+        # Each title occupies five terminal columns.
+        tw.hasmarkup = hasmarkup
+        title = tw.markup(text, red=True)
+        # TerminalReporter.summary_stats includes the escape sequences in fullwidth.
+        tw.sep("-", title, fullwidth=60 + len(title) - len(text))
+        assert tw.getvalue() == "-" * 26 + f" {title} " + "-" * (27 - win32) + "\n"
+
+    def test_sep_with_tab_in_title(self, tw) -> None:
+        # A tab has no fixed width, so fall back to the title's length.
+        tw.sep("-", "foo\tbar", fullwidth=15 + win32)
+        assert tw.getvalue() == "--- foo\tbar ---\n"
 
     def test_sep_longer_than_width(self, tw) -> None:
         tw.sep("-", "a" * 10, fullwidth=5)
