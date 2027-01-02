@@ -1,0 +1,3 @@
+With :confval:`tmp_path_retention_policy` set to ``"none"`` or :confval:`tmp_path_retention_count` set to ``0``, a session that finished could remove the base temporary directory of another session still running in the same temporary root.
+
+New base temporary directories are now created and locked under a temporary name and only then given their number, so a cleanup by another session never finds one numbered but unlocked.
