@@ -1,0 +1,1 @@
+Fixed :confval:`consider_namespace_packages` probing parent directories above a directory whose name is not a valid Python identifier (such as ``jaraco.xonsh``), which could construct bogus dotted module names and cause ``importlib.util.find_spec()`` to import unrelated modules during collection.

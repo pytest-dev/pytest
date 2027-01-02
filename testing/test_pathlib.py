@@ -1742,6 +1742,69 @@ def test_ns_import_same_name_directory_12592(
     assert result.ret == ExitCode.OK
 
 
+@pytest.mark.parametrize("with_init", [False, True])
+def test_ns_stops_at_non_identifier_parent_12276(
+    tmp_path: Path, monkeypatch: MonkeyPatch, with_init: bool
+) -> None:
+    """Stop probing namespace packages at non-identifier directories (#12276)."""
+    conf_py = tmp_path / "jaraco.xonsh/docs/conf.py"
+    conf_py.parent.mkdir(parents=True)
+    conf_py.touch()
+    if with_init:
+        (conf_py.parent / "__init__.py").touch()
+
+    site = tmp_path / "site"
+    (site / "jaraco").mkdir(parents=True)
+    (site / "jaraco/xonsh.py").write_text(
+        "raise AssertionError('jaraco.xonsh should not be imported')\n",
+        encoding="UTF-8",
+    )
+    monkeypatch.syspath_prepend(site)
+    monkeypatch.delitem(sys.modules, "jaraco", raising=False)
+    monkeypatch.delitem(sys.modules, "jaraco.xonsh", raising=False)
+
+    if with_init:
+        assert resolve_pkg_root_and_module_name(
+            conf_py, consider_namespace_packages=True
+        ) == (tmp_path / "jaraco.xonsh", "docs.conf")
+    else:
+        with pytest.raises(CouldNotResolvePathError):
+            resolve_pkg_root_and_module_name(conf_py, consider_namespace_packages=True)
+
+    # A non-identifier directory can still be the namespace package root itself.
+    monkeypatch.syspath_prepend(tmp_path / "jaraco.xonsh")
+    assert resolve_pkg_root_and_module_name(
+        conf_py, consider_namespace_packages=True
+    ) == (tmp_path / "jaraco.xonsh", "docs.conf")
+
+
+@pytest.mark.parametrize("import_mode", ["prepend", "importlib"])
+def test_collect_under_dotted_dir_does_not_import_sibling_module_12276(
+    pytester: Pytester, monkeypatch: MonkeyPatch, import_mode: str
+) -> None:
+    """Do not import a sibling module when collecting under a dotted dir (#12276)."""
+    conf_py = pytester.path / "jaraco.xonsh/jaraco.xonsh/docs/conf.py"
+    conf_py.parent.mkdir(parents=True)
+    conf_py.touch()
+
+    site = pytester.path / "site"
+    (site / "jaraco").mkdir(parents=True)
+    (site / "jaraco/xonsh.py").write_text(
+        "raise RuntimeError('jaraco.xonsh should not be imported')\n",
+        encoding="UTF-8",
+    )
+    monkeypatch.setenv("PYTHONPATH", str(site))
+
+    result = pytester.runpytest_subprocess(
+        "--doctest-modules",
+        "-o",
+        "consider_namespace_packages=true",
+        f"--import-mode={import_mode}",
+        str(conf_py),
+    )
+    assert result.ret == ExitCode.NO_TESTS_COLLECTED
+
+
 def test_is_importable(pytester: Pytester) -> None:
     pytester.syspathinsert()
 
