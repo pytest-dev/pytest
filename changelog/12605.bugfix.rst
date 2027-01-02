@@ -1,0 +1,1 @@
+Fixed collection dropping nested :confval:`testpaths` or command-line arguments when recursion from the parent directory is blocked by :confval:`norecursedirs` or ``--ignore`` (for example ``norecursedirs = *`` with ``testpaths = . plugins plugins/tests``).
